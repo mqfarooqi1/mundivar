@@ -1,0 +1,274 @@
+//! Runtime values and lexical environments.
+
+use crate::evidence::Evidence;
+use crate::hash::Fnv;
+use aevora_syntax::ast::FnDef;
+use std::cell::RefCell;
+use std::collections::{BTreeMap, HashMap};
+use std::rc::Rc;
+
+#[derive(Clone)]
+pub enum Value {
+    None,
+    Bool(bool),
+    Int(i64),
+    Float(f64),
+    Str(Rc<str>),
+    List(Rc<Vec<Value>>),
+    Record(Rc<BTreeMap<String, Value>>),
+    Func(Rc<Closure>),
+    Builtin(&'static str),
+    World(Rc<WorldHandle>),
+    /// A value that carries its recorded evidence.
+    Tracked(Rc<Tracked>),
+}
+
+pub struct Closure {
+    pub def: Rc<FnDef>,
+    pub env: Env,
+    pub id: u64,
+}
+
+/// Shared handle so that renaming a forked world (`s = fork base {...}`)
+/// is visible through every copy of the value.
+pub struct WorldHandle {
+    pub id: usize,
+    pub name: RefCell<String>,
+}
+
+pub struct Tracked {
+    pub value: Value,
+    pub evidence: Rc<Evidence>,
+}
+
+impl Value {
+    pub fn str(s: &str) -> Value {
+        Value::Str(Rc::from(s))
+    }
+
+    pub fn list(items: Vec<Value>) -> Value {
+        Value::List(Rc::new(items))
+    }
+
+    /// The plain value underneath any evidence wrapper.
+    pub fn plain(&self) -> &Value {
+        match self {
+            Value::Tracked(t) => t.value.plain(),
+            v => v,
+        }
+    }
+
+    pub fn type_name(&self) -> &'static str {
+        match self.plain() {
+            Value::None => "none",
+            Value::Bool(_) => "bool",
+            Value::Int(_) => "int",
+            Value::Float(_) => "float",
+            Value::Str(_) => "string",
+            Value::List(_) => "list",
+            Value::Record(_) => "record",
+            Value::Func(_) | Value::Builtin(_) => "function",
+            Value::World(_) => "world",
+            Value::Tracked(_) => unreachable!(),
+        }
+    }
+
+    pub fn as_f64(&self) -> Option<f64> {
+        match self.plain() {
+            Value::Int(i) => Some(*i as f64),
+            Value::Float(f) => Some(*f),
+            _ => None,
+        }
+    }
+
+    pub fn is_numeric(&self) -> bool {
+        matches!(self.plain(), Value::Int(_) | Value::Float(_))
+    }
+
+    /// Text for `print`/`show`: strings appear without quotes.
+    pub fn display(&self) -> String {
+        match self.plain() {
+            Value::Str(s) => s.to_string(),
+            v => v.repr(),
+        }
+    }
+
+    /// Text inside collections and evidence: strings are quoted.
+    pub fn repr(&self) -> String {
+        match self.plain() {
+            Value::None => "none".into(),
+            Value::Bool(b) => b.to_string(),
+            Value::Int(i) => i.to_string(),
+            Value::Float(f) => fmt_float(*f),
+            Value::Str(s) => format!("{:?}", &**s),
+            Value::List(xs) => {
+                let inner: Vec<String> = xs.iter().map(|x| x.repr()).collect();
+                format!("[{}]", inner.join(", "))
+            }
+            Value::Record(fs) => {
+                let inner: Vec<String> = fs.iter().map(|(k, v)| format!("{k}: {}", v.repr())).collect();
+                format!("{{{}}}", inner.join(", "))
+            }
+            Value::Func(c) => match &c.def.name {
+                Some(n) => format!("<fn {n}>"),
+                None => "<fn>".into(),
+            },
+            Value::Builtin(n) => format!("<builtin {n}>"),
+            Value::World(h) => format!("<world {}>", h.name.borrow()),
+            Value::Tracked(_) => unreachable!(),
+        }
+    }
+
+    /// Structural equality; `1 == 1.0` holds.
+    pub fn equals(&self, other: &Value) -> bool {
+        match (self.plain(), other.plain()) {
+            (Value::None, Value::None) => true,
+            (Value::Bool(a), Value::Bool(b)) => a == b,
+            (Value::Int(a), Value::Int(b)) => a == b,
+            (Value::Int(_), Value::Float(_))
+            | (Value::Float(_), Value::Int(_))
+            | (Value::Float(_), Value::Float(_)) => self.as_f64() == other.as_f64(),
+            (Value::Str(a), Value::Str(b)) => a == b,
+            (Value::List(a), Value::List(b)) => a.len() == b.len() && a.iter().zip(b.iter()).all(|(x, y)| x.equals(y)),
+            (Value::Record(a), Value::Record(b)) => {
+                a.len() == b.len()
+                    && a.iter()
+                        .zip(b.iter())
+                        .all(|((ka, va), (kb, vb))| ka == kb && va.equals(vb))
+            }
+            (Value::Func(a), Value::Func(b)) => Rc::ptr_eq(a, b),
+            (Value::Builtin(a), Value::Builtin(b)) => a == b,
+            (Value::World(a), Value::World(b)) => a.id == b.id,
+            _ => false,
+        }
+    }
+
+    /// Feed a canonical encoding into `h`. Numbers hash by value so that
+    /// `1` and `1.0` (which compare equal) also hash equally.
+    pub fn hash_into(&self, h: &mut Fnv) {
+        match self.plain() {
+            Value::None => h.u64(0),
+            Value::Bool(b) => {
+                h.u64(1);
+                h.u64(*b as u64)
+            }
+            Value::Int(i) => {
+                h.u64(2);
+                h.u64((*i as f64).to_bits())
+            }
+            Value::Float(f) => {
+                h.u64(2);
+                let f = if *f == 0.0 { 0.0 } else { *f };
+                h.u64(f.to_bits())
+            }
+            Value::Str(s) => {
+                h.u64(3);
+                h.str(s)
+            }
+            Value::List(xs) => {
+                h.u64(4);
+                h.u64(xs.len() as u64);
+                xs.iter().for_each(|x| x.hash_into(h));
+            }
+            Value::Record(fs) => {
+                h.u64(5);
+                h.u64(fs.len() as u64);
+                for (k, v) in fs.iter() {
+                    h.str(k);
+                    v.hash_into(h);
+                }
+            }
+            Value::Func(c) => {
+                h.u64(6);
+                h.u64(c.id)
+            }
+            Value::Builtin(n) => {
+                h.u64(7);
+                h.str(n)
+            }
+            Value::World(w) => {
+                h.u64(8);
+                h.u64(w.id as u64)
+            }
+            Value::Tracked(_) => unreachable!(),
+        }
+    }
+}
+
+/// Display text for a float. Values are rounded to 12 significant digits
+/// for display only (so `55.00000000000001` shows as `55`); computation and
+/// equality always use the exact binary value.
+pub fn fmt_float(f: f64) -> String {
+    if !f.is_finite() || f == 0.0 {
+        return format!("{f}");
+    }
+    let rounded: f64 = format!("{f:.11e}").parse().unwrap_or(f);
+    format!("{rounded}")
+}
+
+/// Human formatting for report numbers: integers without decimals, other
+/// values with up to six decimals, trailing zeros removed.
+pub fn fmt_num(x: f64) -> String {
+    if !x.is_finite() {
+        return format!("{x}");
+    }
+    if (x - x.round()).abs() < 1e-9 && x.abs() < 1e15 {
+        let r = x.round();
+        return format!("{}", if r == 0.0 { 0 } else { r as i64 });
+    }
+    let s = format!("{x:.6}");
+    s.trim_end_matches('0').trim_end_matches('.').to_string()
+}
+
+pub fn fmt_signed(x: f64) -> String {
+    let s = fmt_num(x);
+    if s.starts_with('-') {
+        s
+    } else {
+        format!("+{s}")
+    }
+}
+
+// ---------------------------------------------------------------- environments
+
+/// When a scope has a `world` frame, free names are looked up in that world
+/// after the scope's own variables.
+#[derive(Clone)]
+pub struct WorldFrame {
+    pub world: usize,
+    /// While evaluating binding `name` defined in world D, a reference to
+    /// `name` itself resolves starting at D's parent (`super` semantics).
+    pub shadow: Option<(String, Option<usize>)>,
+}
+
+pub struct Scope {
+    pub vars: RefCell<HashMap<String, Value>>,
+    pub parent: Option<Env>,
+    pub world: Option<WorldFrame>,
+}
+
+pub type Env = Rc<Scope>;
+
+impl Scope {
+    pub fn root() -> Env {
+        Rc::new(Scope {
+            vars: RefCell::new(HashMap::new()),
+            parent: None,
+            world: None,
+        })
+    }
+    pub fn child(parent: &Env) -> Env {
+        Rc::new(Scope {
+            vars: RefCell::new(HashMap::new()),
+            parent: Some(parent.clone()),
+            world: None,
+        })
+    }
+    pub fn world(parent: &Env, frame: WorldFrame) -> Env {
+        Rc::new(Scope {
+            vars: RefCell::new(HashMap::new()),
+            parent: Some(parent.clone()),
+            world: Some(frame),
+        })
+    }
+}

@@ -1,0 +1,10 @@
+[package]
+name = "aevora-runtime"
+description = "World-aware interpreter, evidence tracking and change attribution for Aevora"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+aevora-syntax = { path = "../aevora-syntax" }

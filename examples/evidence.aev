@@ -1,0 +1,12 @@
+# `track` keeps a record of how a value was computed.
+world q1 { visitors = 12000  conversion = 0.031  order_value = 42 }
+world q2 extends q1 { conversion = 0.027 }
+
+metric revenue = visitors * conversion * order_value
+
+r = track q2.revenue
+explain r
+
+# Decompose the change into contributions (Shapley values over definitions).
+world q3 extends q1 { visitors = 15000  conversion = 0.026  order_value = 45 }
+explain change revenue between q1 and q3

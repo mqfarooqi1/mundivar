@@ -1,0 +1,733 @@
+//! Built-in functions and the effect policy they are subject to.
+//!
+//! Every effectful builtin calls `effect()` first. Inside a world (during
+//! `compare`, `eval ... in`, field access on a world, `explain change`) the
+//! policy is:
+//!
+//! | effect    | inside a world                                   |
+//! |-----------|--------------------------------------------------|
+//! | console   | allowed, recorded                                |
+//! | fs_read   | needs `allow fs_read` in the world or an ancestor |
+//! | fs_write  | needs `allow fs_write`                           |
+//! | random    | needs a `seed`; the stream is per world          |
+//! | clock     | `now()` returns the world's `asof`; error if none |
+//!
+//! At top level every effect is permitted (that is the program's own,
+//! non-hypothetical context), and still recorded inside `track`.
+
+use crate::evidence::SourceRecord;
+use crate::hash::Fnv;
+use crate::interp::{err, fail, fail_hint, Interp, Unwind, R};
+use crate::value::Value;
+use aevora_syntax::Span;
+use std::collections::BTreeMap;
+use std::rc::Rc;
+
+pub const BUILTINS: &[&str] = &[
+    "print",
+    "len",
+    "sum",
+    "mean",
+    "min",
+    "max",
+    "abs",
+    "round",
+    "sqrt",
+    "floor",
+    "ceil",
+    "range",
+    "map",
+    "filter",
+    "reduce",
+    "sort",
+    "reverse",
+    "keys",
+    "values",
+    "str",
+    "int",
+    "float",
+    "type",
+    "push",
+    "join",
+    "contains",
+    "read_file",
+    "write_file",
+    "load_csv",
+    "random",
+    "now",
+    "seed",
+    "semantic_id",
+    "worlds",
+];
+
+pub const CAPABILITIES: &[&str] = &["fs_read", "fs_write"];
+
+/// Largest list `range` will build.
+pub const MAX_RANGE: i64 = 10_000_000;
+
+pub fn lookup(name: &str) -> Option<&'static str> {
+    BUILTINS.iter().find(|b| **b == name).copied()
+}
+
+pub fn seed_state(seed: u64) -> u64 {
+    seed ^ 0x9E37_79B9_7F4A_7C15
+}
+
+fn splitmix(state: &mut u64) -> u64 {
+    *state = state.wrapping_add(0x9E37_79B9_7F4A_7C15);
+    let mut z = *state;
+    z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+    z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+    z ^ (z >> 31)
+}
+
+fn effect(it: &mut Interp, kind: &'static str, span: Span) -> R<()> {
+    if let Some(&w) = it.world_stack.last() {
+        let ok = match kind {
+            "console" => true,
+            "fs_read" | "fs_write" => it.allowed(w, kind),
+            "random" => it.find_def(Some(w), "@seed").is_some(),
+            _ => false,
+        };
+        if !ok {
+            let wname = it.worlds[w].name();
+            let hint = match kind {
+                "random" => format!("give the world a seed, e.g. `world {wname} {{ seed 42 }}`, so results are reproducible"),
+                _ => format!(
+                    "worlds are isolated by default; add `allow {kind}` to `{wname}` (or an ancestor) if this is intended"
+                ),
+            };
+            return fail_hint(
+                "E0601",
+                format!("effect `{kind}` is not permitted inside world `{wname}`"),
+                hint,
+                span,
+            );
+        }
+    }
+    if let Some(top) = it.recorders.last_mut() {
+        top.effects.insert(kind);
+    }
+    Ok(())
+}
+
+fn arity(name: &str, args: &[Value], min: usize, max: usize, span: Span) -> R<()> {
+    if args.len() < min || args.len() > max {
+        let want = if min == max {
+            format!("{min}")
+        } else {
+            format!("{min} to {max}")
+        };
+        return fail(
+            "E0321",
+            format!("`{name}` takes {want} arguments but {} were given", args.len()),
+            span,
+        );
+    }
+    Ok(())
+}
+
+fn list_arg<'a>(name: &str, v: &'a Value, span: Span) -> R<&'a Rc<Vec<Value>>> {
+    match v.plain() {
+        Value::List(xs) => Ok(xs),
+        other => fail(
+            "E0207",
+            format!("`{name}` needs a list, found a {}", other.type_name()),
+            span,
+        ),
+    }
+}
+
+fn str_arg<'a>(name: &str, v: &'a Value, span: Span) -> R<&'a str> {
+    match v.plain() {
+        Value::Str(s) => Ok(s),
+        other => fail(
+            "E0207",
+            format!("`{name}` needs a string, found a {}", other.type_name()),
+            span,
+        ),
+    }
+}
+
+fn num_arg(name: &str, v: &Value, span: Span) -> R<f64> {
+    v.as_f64().ok_or_else(|| {
+        err(
+            "E0207",
+            format!("`{name}` needs a number, found a {}", v.type_name()),
+            span,
+        )
+    })
+}
+
+fn sum_values(xs: &[Value], span: Span) -> R<Value> {
+    let mut int_sum: Option<i64> = Some(0);
+    let mut f = 0.0;
+    for x in xs {
+        match x.plain() {
+            Value::Int(i) => {
+                int_sum = int_sum.and_then(|s| s.checked_add(*i));
+                f += *i as f64;
+                if int_sum.is_none() && xs.iter().all(|x| matches!(x.plain(), Value::Int(_))) {
+                    return fail("E0201", "integer overflow in sum", span);
+                }
+            }
+            Value::Float(v) => {
+                int_sum = None;
+                f += v;
+            }
+            Value::None => {
+                return fail_hint(
+                    "E0208",
+                    "`sum` met a missing value (none)",
+                    "filter missing values first, e.g. `filter(xs, fn(x) { return x != none })`",
+                    span,
+                )
+            }
+            other => {
+                return fail(
+                    "E0207",
+                    format!("`sum` needs numbers, found a {}", other.type_name()),
+                    span,
+                )
+            }
+        }
+    }
+    Ok(match int_sum {
+        Some(s) if xs.iter().all(|x| matches!(x.plain(), Value::Int(_))) => Value::Int(s),
+        _ => Value::Float(f),
+    })
+}
+
+fn order(a: &Value, b: &Value, span: Span) -> R<std::cmp::Ordering> {
+    match (a.plain(), b.plain()) {
+        (Value::Str(x), Value::Str(y)) => Ok(x.cmp(y)),
+        _ if a.is_numeric() && b.is_numeric() => a
+            .as_f64()
+            .unwrap()
+            .partial_cmp(&b.as_f64().unwrap())
+            .ok_or_else(|| err("E0206", "cannot order NaN", span)),
+        _ => fail(
+            "E0206",
+            format!("cannot order a {} and a {}", a.type_name(), b.type_name()),
+            span,
+        ),
+    }
+}
+
+fn fnv_hex(bytes: &[u8]) -> String {
+    let mut h = Fnv::new();
+    h.bytes(bytes);
+    format!("{:016x}", h.finish())
+}
+
+fn read_text(it: &mut Interp, path: &str, span: Span) -> R<String> {
+    effect(it, "fs_read", span)?;
+    std::fs::read_to_string(path).map_err(|e| err("E0701", format!("cannot read `{path}`: {e}"), span))
+}
+
+fn record_source(it: &mut Interp, path: &str, text: &str, rows: Option<usize>) {
+    if let Some(top) = it.recorders.last_mut() {
+        let rec = SourceRecord {
+            path: path.to_string(),
+            fnv64: fnv_hex(text.as_bytes()),
+            bytes: text.len(),
+            rows,
+        };
+        if !top.sources.contains(&rec) {
+            top.sources.push(rec);
+        }
+    }
+}
+
+/// Split one CSV line, honouring double quotes and `""` escapes.
+fn split_csv(line: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut cur = String::new();
+    let mut quoted = false;
+    let mut chars = line.chars().peekable();
+    while let Some(c) = chars.next() {
+        match c {
+            '"' if quoted && chars.peek() == Some(&'"') => {
+                cur.push('"');
+                chars.next();
+            }
+            '"' => quoted = !quoted,
+            ',' if !quoted => out.push(std::mem::take(&mut cur)),
+            c => cur.push(c),
+        }
+    }
+    out.push(cur);
+    out
+}
+
+fn csv_value(s: &str) -> Value {
+    let t = s.trim();
+    if t.is_empty() {
+        Value::None
+    } else if let Ok(i) = t.parse::<i64>() {
+        Value::Int(i)
+    } else if let Ok(f) = t.parse::<f64>() {
+        Value::Float(f)
+    } else if t == "true" || t == "false" {
+        Value::Bool(t == "true")
+    } else {
+        Value::str(t)
+    }
+}
+
+pub fn parse_csv(text: &str) -> Result<Vec<Value>, String> {
+    let mut lines = text.lines().filter(|l| !l.trim().is_empty());
+    let header: Vec<String> = match lines.next() {
+        Some(h) => split_csv(h).into_iter().map(|s| s.trim().to_string()).collect(),
+        None => return Ok(Vec::new()),
+    };
+    let mut rows = Vec::new();
+    for (i, line) in lines.enumerate() {
+        let fields = split_csv(line);
+        if fields.len() != header.len() {
+            return Err(format!(
+                "row {} has {} fields but the header has {}",
+                i + 1,
+                fields.len(),
+                header.len()
+            ));
+        }
+        let rec: BTreeMap<String, Value> = header
+            .iter()
+            .cloned()
+            .zip(fields.iter().map(|f| csv_value(f)))
+            .collect();
+        rows.push(Value::Record(Rc::new(rec)));
+    }
+    Ok(rows)
+}
+
+/// Days since 1970-01-01 to (year, month, day), proleptic Gregorian.
+fn civil_from_days(z: i64) -> (i64, u32, u32) {
+    let z = z + 719_468;
+    let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
+    let doe = (z - era * 146_097) as u64;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let y = yoe as i64 + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = (doy - (153 * mp + 2) / 5 + 1) as u32;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 } as u32;
+    (if m <= 2 { y + 1 } else { y }, m, d)
+}
+
+pub fn call(it: &mut Interp, name: &'static str, args: Vec<Value>, span: Span) -> R<Value> {
+    match name {
+        "print" => {
+            effect(it, "console", span)?;
+            let text: Vec<String> = args.iter().map(|a| a.display()).collect();
+            it.emit(&format!("{}\n", text.join(" ")))?;
+            Ok(Value::None)
+        }
+        "len" => {
+            arity(name, &args, 1, 1, span)?;
+            Ok(Value::Int(match args[0].plain() {
+                Value::List(xs) => xs.len() as i64,
+                Value::Str(s) => s.chars().count() as i64,
+                Value::Record(fs) => fs.len() as i64,
+                other => {
+                    return fail(
+                        "E0207",
+                        format!("`len` needs a list, string or record, found a {}", other.type_name()),
+                        span,
+                    )
+                }
+            }))
+        }
+        "sum" => {
+            arity(name, &args, 1, 1, span)?;
+            sum_values(list_arg(name, &args[0], span)?, span)
+        }
+        "mean" => {
+            arity(name, &args, 1, 1, span)?;
+            let xs = list_arg(name, &args[0], span)?.clone();
+            if xs.is_empty() {
+                return fail("E0702", "`mean` of an empty list is undefined", span);
+            }
+            let s = sum_values(&xs, span)?;
+            Ok(Value::Float(s.as_f64().unwrap() / xs.len() as f64))
+        }
+        "min" | "max" => {
+            if args.is_empty() {
+                return fail("E0321", format!("`{name}` needs a list or at least one argument"), span);
+            }
+            let items: Vec<Value> = if args.len() == 1 {
+                list_arg(name, &args[0], span)?.to_vec()
+            } else {
+                args.clone()
+            };
+            if items.is_empty() {
+                return fail("E0702", format!("`{name}` of an empty list is undefined"), span);
+            }
+            let mut best = items[0].clone();
+            for x in &items[1..] {
+                let o = order(x, &best, span)?;
+                if (name == "min" && o.is_lt()) || (name == "max" && o.is_gt()) {
+                    best = x.clone();
+                }
+            }
+            Ok(best.plain().clone())
+        }
+        "abs" => {
+            arity(name, &args, 1, 1, span)?;
+            match args[0].plain() {
+                Value::Int(i) => i
+                    .checked_abs()
+                    .map(Value::Int)
+                    .ok_or_else(|| err("E0201", "integer overflow", span)),
+                _ => Ok(Value::Float(num_arg(name, &args[0], span)?.abs())),
+            }
+        }
+        "sqrt" => {
+            arity(name, &args, 1, 1, span)?;
+            let x = num_arg(name, &args[0], span)?;
+            if x < 0.0 {
+                return fail("E0703", "`sqrt` of a negative number", span);
+            }
+            Ok(Value::Float(x.sqrt()))
+        }
+        "floor" | "ceil" | "round" => {
+            arity(name, &args, 1, if name == "round" { 2 } else { 1 }, span)?;
+            if let Value::Int(i) = args[0].plain() {
+                return Ok(Value::Int(*i));
+            }
+            let x = num_arg(name, &args[0], span)?;
+            if name == "round" && args.len() == 2 {
+                let d = match args[1].plain() {
+                    Value::Int(d) if (0..=15).contains(d) => *d,
+                    _ => return fail("E0207", "`round` digits must be an int from 0 to 15", span),
+                };
+                let m = 10f64.powi(d as i32);
+                return Ok(Value::Float((x * m).round() / m));
+            }
+            let r = match name {
+                "floor" => x.floor(),
+                "ceil" => x.ceil(),
+                _ => x.round(),
+            };
+            if r.abs() < 9.0e18 {
+                Ok(Value::Int(r as i64))
+            } else {
+                Ok(Value::Float(r))
+            }
+        }
+        "range" => {
+            arity(name, &args, 1, 2, span)?;
+            let ints: Vec<i64> = args
+                .iter()
+                .map(|a| match a.plain() {
+                    Value::Int(i) => Ok(*i),
+                    other => fail(
+                        "E0207",
+                        format!("`range` needs ints, found a {}", other.type_name()),
+                        span,
+                    ),
+                })
+                .collect::<R<_>>()?;
+            let (lo, hi) = if ints.len() == 1 {
+                (0, ints[0])
+            } else {
+                (ints[0], ints[1])
+            };
+            if hi.saturating_sub(lo) > MAX_RANGE {
+                return fail(
+                    "E0704",
+                    format!("`range` would build more than {MAX_RANGE} items"),
+                    span,
+                );
+            }
+            Ok(Value::list((lo..hi.max(lo)).map(Value::Int).collect()))
+        }
+        "map" | "filter" => {
+            arity(name, &args, 2, 2, span)?;
+            let xs = list_arg(name, &args[0], span)?.clone();
+            let f = args[1].clone();
+            let mut out = Vec::with_capacity(xs.len());
+            for x in xs.iter() {
+                let r = it.call(&f, vec![x.clone()], span)?;
+                if name == "map" {
+                    out.push(r);
+                } else {
+                    match r.plain() {
+                        Value::Bool(true) => out.push(x.clone()),
+                        Value::Bool(false) => {}
+                        other => {
+                            return fail(
+                                "E0203",
+                                format!(
+                                    "`filter` needs a function returning true or false, got a {}",
+                                    other.type_name()
+                                ),
+                                span,
+                            )
+                        }
+                    }
+                }
+            }
+            Ok(Value::list(out))
+        }
+        "reduce" => {
+            arity(name, &args, 3, 3, span)?;
+            let xs = list_arg(name, &args[0], span)?.clone();
+            let mut acc = args[1].clone();
+            for x in xs.iter() {
+                acc = it.call(&args[2], vec![acc, x.clone()], span)?;
+            }
+            Ok(acc)
+        }
+        "sort" => {
+            arity(name, &args, 1, 1, span)?;
+            let mut xs = list_arg(name, &args[0], span)?.to_vec();
+            let mut failure = None;
+            xs.sort_by(|a, b| match order(a, b, span) {
+                Ok(o) => o,
+                Err(e) => {
+                    failure.get_or_insert(e);
+                    std::cmp::Ordering::Equal
+                }
+            });
+            match failure {
+                Some(e) => Err(e),
+                None => Ok(Value::list(xs)),
+            }
+        }
+        "reverse" => {
+            arity(name, &args, 1, 1, span)?;
+            let mut xs = list_arg(name, &args[0], span)?.to_vec();
+            xs.reverse();
+            Ok(Value::list(xs))
+        }
+        "keys" | "values" => {
+            arity(name, &args, 1, 1, span)?;
+            match args[0].plain() {
+                Value::Record(fs) => Ok(Value::list(if name == "keys" {
+                    fs.keys().map(|k| Value::str(k)).collect()
+                } else {
+                    fs.values().cloned().collect()
+                })),
+                other => fail(
+                    "E0207",
+                    format!("`{name}` needs a record, found a {}", other.type_name()),
+                    span,
+                ),
+            }
+        }
+        "str" => {
+            arity(name, &args, 1, 1, span)?;
+            Ok(Value::str(&args[0].display()))
+        }
+        "int" => {
+            arity(name, &args, 1, 1, span)?;
+            match args[0].plain() {
+                Value::Int(i) => Ok(Value::Int(*i)),
+                Value::Float(f) if f.is_finite() && f.abs() < 9.0e18 => Ok(Value::Int(f.trunc() as i64)),
+                Value::Bool(b) => Ok(Value::Int(*b as i64)),
+                Value::Str(s) => s
+                    .trim()
+                    .parse::<i64>()
+                    .map(Value::Int)
+                    .map_err(|_| err("E0705", format!("cannot convert {:?} to an int", &**s), span)),
+                other => fail(
+                    "E0705",
+                    format!("cannot convert a {} to an int", other.type_name()),
+                    span,
+                ),
+            }
+        }
+        "float" => {
+            arity(name, &args, 1, 1, span)?;
+            match args[0].plain() {
+                Value::Str(s) => s
+                    .trim()
+                    .parse::<f64>()
+                    .map(Value::Float)
+                    .map_err(|_| err("E0705", format!("cannot convert {:?} to a float", &**s), span)),
+                v => Ok(Value::Float(num_arg(name, v, span)?)),
+            }
+        }
+        "type" => {
+            arity(name, &args, 1, 1, span)?;
+            Ok(Value::str(args[0].type_name()))
+        }
+        "push" => {
+            arity(name, &args, 2, 2, span)?;
+            let mut xs = list_arg(name, &args[0], span)?.to_vec();
+            xs.push(args[1].clone());
+            Ok(Value::list(xs))
+        }
+        "join" => {
+            arity(name, &args, 2, 2, span)?;
+            let xs = list_arg(name, &args[0], span)?;
+            let sep = str_arg(name, &args[1], span)?;
+            let parts: Vec<String> = xs.iter().map(|x| x.display()).collect();
+            Ok(Value::str(&parts.join(sep)))
+        }
+        "contains" => {
+            arity(name, &args, 2, 2, span)?;
+            Ok(Value::Bool(match args[0].plain() {
+                Value::List(xs) => xs.iter().any(|x| x.equals(&args[1])),
+                Value::Str(s) => s.contains(str_arg(name, &args[1], span)?),
+                Value::Record(fs) => fs.contains_key(str_arg(name, &args[1], span)?),
+                other => {
+                    return fail(
+                        "E0207",
+                        format!(
+                            "`contains` needs a list, string or record, found a {}",
+                            other.type_name()
+                        ),
+                        span,
+                    )
+                }
+            }))
+        }
+        "read_file" => {
+            arity(name, &args, 1, 1, span)?;
+            let path = str_arg(name, &args[0], span)?.to_string();
+            let text = read_text(it, &path, span)?;
+            record_source(it, &path, &text, None);
+            Ok(Value::str(&text))
+        }
+        "write_file" => {
+            arity(name, &args, 2, 2, span)?;
+            let path = str_arg(name, &args[0], span)?.to_string();
+            let text = args[1].display();
+            effect(it, "fs_write", span)?;
+            std::fs::write(&path, text).map_err(|e| err("E0706", format!("cannot write `{path}`: {e}"), span))?;
+            Ok(Value::None)
+        }
+        "load_csv" => {
+            arity(name, &args, 1, 1, span)?;
+            let path = str_arg(name, &args[0], span)?.to_string();
+            let text = read_text(it, &path, span)?;
+            let rows = parse_csv(&text).map_err(|m| err("E0707", format!("`{path}`: {m}"), span))?;
+            record_source(it, &path, &text, Some(rows.len()));
+            Ok(Value::list(rows))
+        }
+        "random" => {
+            arity(name, &args, 0, 0, span)?;
+            effect(it, "random", span)?;
+            let bits = match it.world_stack.last().copied() {
+                Some(w) => {
+                    let seed_world = it.find_def(Some(w), "@seed").expect("checked by effect()");
+                    let seed = it.worlds[seed_world].seed.unwrap();
+                    let sid = it.semantic_id(w);
+                    let state = it.world_rng.entry(w).or_insert_with(|| seed_state(seed as u64 ^ sid));
+                    splitmix(state)
+                }
+                None => splitmix(&mut it.rng),
+            };
+            Ok(Value::Float((bits >> 11) as f64 / (1u64 << 53) as f64))
+        }
+        "now" => {
+            arity(name, &args, 0, 0, span)?;
+            if let Some(&w) = it.world_stack.last() {
+                return match it.find_def(Some(w), "@asof") {
+                    Some(d) => {
+                        if let Some(top) = it.recorders.last_mut() {
+                            top.add_dep(crate::evidence::Dep {
+                                world: w,
+                                name: "@asof".into(),
+                                start: Some(w),
+                                def: Some(d),
+                            });
+                        }
+                        Ok(it.worlds[d].asof.clone().unwrap())
+                    }
+                    None => {
+                        let wname = it.worlds[w].name();
+                        fail_hint(
+                            "E0602",
+                            format!("`now()` inside world `{wname}` has no fixed time"),
+                            format!("declare the world's time, e.g. `world {wname} {{ asof \"2026-01-01\" }}`, so the result is reproducible"),
+                            span,
+                        )
+                    }
+                };
+            }
+            effect(it, "clock", span)?;
+            let secs = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_secs() as i64)
+                .unwrap_or(0);
+            let (y, m, d) = civil_from_days(secs.div_euclid(86_400));
+            let rem = secs.rem_euclid(86_400);
+            Ok(Value::str(&format!(
+                "{y:04}-{m:02}-{d:02}T{:02}:{:02}:{:02}Z",
+                rem / 3600,
+                rem % 3600 / 60,
+                rem % 60
+            )))
+        }
+        "seed" => {
+            arity(name, &args, 1, 1, span)?;
+            if !it.world_stack.is_empty() {
+                return fail(
+                    "E0603",
+                    "`seed()` sets the top-level random stream; inside a world declare `seed N` instead",
+                    span,
+                );
+            }
+            match args[0].plain() {
+                Value::Int(s) => {
+                    it.set_seed(*s);
+                    Ok(Value::None)
+                }
+                other => fail(
+                    "E0207",
+                    format!("`seed` needs an int, found a {}", other.type_name()),
+                    span,
+                ),
+            }
+        }
+        "semantic_id" => {
+            arity(name, &args, 1, 1, span)?;
+            match args[0].plain() {
+                Value::World(h) => Ok(Value::str(&format!("{:016x}", it.semantic_id(h.id)))),
+                other => fail(
+                    "E0317",
+                    format!("expected a world, found a {}", other.type_name()),
+                    span,
+                ),
+            }
+        }
+        "worlds" => {
+            arity(name, &args, 0, 0, span)?;
+            let ids = it.world_ids();
+            Ok(Value::list(
+                ids.into_iter()
+                    .map(|i| Value::World(it.worlds[i].handle.clone()))
+                    .collect(),
+            ))
+        }
+        _ => Err(Unwind::Err(aevora_syntax::Diagnostic::error(
+            "E0399",
+            format!("builtin `{name}` is not implemented"),
+            Some(span),
+        ))),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn csv_quotes_and_types() {
+        let rows = parse_csv("name,amount,ok\n\"Smith, J\",12,true\nLee,3.5,\n").unwrap();
+        assert_eq!(rows.len(), 2);
+        assert_eq!(rows[0].repr(), "{amount: 12, name: \"Smith, J\", ok: true}");
+        assert_eq!(rows[1].repr(), "{amount: 3.5, name: \"Lee\", ok: none}");
+        assert!(parse_csv("a,b\n1\n").is_err());
+    }
+
+    #[test]
+    fn civil_dates() {
+        assert_eq!(civil_from_days(0), (1970, 1, 1));
+        assert_eq!(civil_from_days(20_454), (2026, 1, 1));
+    }
+}

@@ -1,0 +1,15 @@
+[package]
+name = "aevora-cli"
+description = "The `aevora` command-line tool"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "aevora"
+path = "src/main.rs"
+
+[dependencies]
+aevora-syntax = { path = "../aevora-syntax" }
+aevora-runtime = { path = "../aevora-runtime" }

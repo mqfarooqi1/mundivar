@@ -1,0 +1,5 @@
+region,orders,avg_value,returns
+north,1200,38.5,40
+south,950,41.0,22
+east,1430,35.2,61
+west,780,44.8,18
