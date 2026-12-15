@@ -1,0 +1,7 @@
+$ weltra run examples/queries.wlt
+--- stdout ---
+[{region: "south", revenue: 38950}, {region: "west", revenue: 34944}]
+team a: 7 people in 2 squads
+team b: 5 people in 1 squads
+--- stderr ---
+--- exit 0 ---

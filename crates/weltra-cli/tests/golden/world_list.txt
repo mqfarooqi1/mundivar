@@ -1,0 +1,8 @@
+$ weltra world list examples/merge_worlds.wlt
+--- stdout ---
+plan                 parent -                    semantic id cf7ece0bf860abf9
+engineering          parent plan                 semantic id 394b02e26248b6f7
+it_team              parent plan                 semantic id cdaaaa5360ea7d67
+combined             parent engineering          semantic id 954813884451b645
+--- stderr ---
+--- exit 0 ---

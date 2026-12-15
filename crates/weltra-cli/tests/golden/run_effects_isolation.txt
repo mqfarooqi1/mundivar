@@ -1,0 +1,11 @@
+$ weltra run examples/effects_isolation.wlt
+--- stdout ---
+0.197435665661
+--- stderr ---
+error[E0601]: effect `fs_write` is not permitted inside world `leaky`
+  --> examples/effects_isolation.wlt:13:14
+    |
+ 13 |     report = write_file("out.txt", "x")
+    |              ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  = hint: worlds are isolated by default; add `allow fs_write` to `leaky` (or an ancestor) if this is intended
+--- exit 1 ---

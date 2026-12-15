@@ -11,7 +11,8 @@ USAGE:
     weltra run <file.wlt> [--evidence <out.json>] [--stats] [--seed <n>]
     weltra check <file.wlt>
     weltra explain <file.wlt>            run, then print the evidence log as JSON
-    weltra world list <file.wlt>         run, then list the worlds it declared
+    weltra world list <file.wlt> [--json]
+                                         run, then list the worlds it declared
     weltra world compare <file.wlt> <a> <b>
                                          run, then show how two worlds' definitions differ
     weltra replay <file.wlt> <evidence.json>
@@ -222,13 +223,20 @@ fn cmd_replay(args: &[String]) -> ExitCode {
 fn cmd_world(args: &[String]) -> ExitCode {
     match args.first().map(String::as_str) {
         Some("list") => {
-            let [_, file] = args else {
-                return usage_error("usage: weltra world list <file>");
+            let (file, json) = match args {
+                [_, file] => (file, false),
+                [_, file, flag] if flag == "--json" => (file, true),
+                [_, flag, file] if flag == "--json" => (file, true),
+                _ => return usage_error("usage: weltra world list <file> [--json]"),
             };
             let it = match execute(file, 0, true) {
                 Ok(it) => it,
                 Err(c) => return c,
             };
+            if json {
+                println!("{}", it.worlds_json().pretty());
+                return ExitCode::SUCCESS;
+            }
             let ids = it.world_ids();
             if ids.is_empty() {
                 println!("(no worlds)");

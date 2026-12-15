@@ -46,8 +46,16 @@ converts back out (E0216 across dimensions).
 interpretation over two values: *a number with a known unit* (empty for
 plain numbers) and *unknown*. Literals, quantities, `+-`, arithmetic,
 powers with literal exponents, `if … then … else` with agreeing branches,
-one-line functions, `w.name`, `e at w`, `with` worlds, `do` interventions
-and `unit` definitions propagate known units; everything else is unknown.
+functions, `w.name`, `e at w`, `with` worlds, `do` interventions and `unit`
+definitions propagate known units; everything else is unknown.
+
+Function calls are inferred by following the body with the argument units,
+for `fn` definitions and for lambdas assigned once at top level
+(`double = x => x * 2`). In a block function, assignments update local
+units; a local that holds different units on the two branches of an `if`,
+or is assigned inside a loop, becomes unknown; the result is known only
+when the body ends in `return` and every `return` gives the same unit.
+Functions passed as values (`map(f, xs)`) are not followed.
 Every world definition is inferred in every world that inherits it, so an
 override in a child world that breaks an inherited formula is reported
 against that child (W0210).
@@ -71,9 +79,9 @@ test-suite.
 
 ## Planned design (not implemented)
 
-1. **Unit polymorphism.** Give block functions and higher-order functions
-   unit signatures, in the manner of F# units of measure (Kennedy, see
-   RESEARCH_AND_PRIOR_ART.md), instead of treating their results as unknown.
+1. **Unit polymorphism.** Declared unit signatures, and units through
+   functions passed as values (`map`, `filter`, `reduce`), in the manner of
+   F# units of measure (Kennedy, see RESEARCH_AND_PRIOR_ART.md).
 2. **Base types and inference** for `int float bool str none list[T]
    record{…} fn(T…) -> U`, Hindley–Milner style with records as rows.
 3. **World types.** A world's type is the record of its definitions' types;

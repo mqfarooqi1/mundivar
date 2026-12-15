@@ -1,0 +1,9 @@
+$ weltra run crates/weltra-cli/tests/fixtures/unit_mistakes.wlt
+--- stdout ---
+--- stderr ---
+error[E0317]: expected a world, found a float
+  --> crates/weltra-cli/tests/fixtures/unit_mistakes.wlt:17:34
+    |
+ 17 | compare net across home, abroad, margin
+    |                                  ^^^^^^
+--- exit 1 ---

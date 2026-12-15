@@ -1,0 +1,15 @@
+$ weltra run examples/mvp_profit.wlt --stats
+--- stdout ---
+World: baseline
+Profit: 800
+
+World: expansion
+Profit: 1800
+
+Change: +1000
+
+Changed input:
+    quantity: 20 -> 30
+--- stderr ---
+stats: binding evaluations 4, cache hits 6, inherited reuses 2, target calls 2, target cache hits 0
+--- exit 0 ---

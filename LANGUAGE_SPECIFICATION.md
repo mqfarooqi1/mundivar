@@ -354,11 +354,12 @@ undefined names (W0301), unknown or duplicate parent worlds (E0318, E0314),
 the compare and world-name warnings above, and unit mismatches.
 
 The unit check follows every world definition in every world that inherits
-it, through one-line functions (including functions compared across
-worlds), `with` worlds, `do` interventions, `w.name`, `e at w`, the
+it, through calls to named functions and top-level lambdas, one-line or
+block (including functions compared across worlds), `with` worlds, `do` interventions, `w.name`, `e at w`, the
 distribution builtins and `unit` definitions. A value whose unit cannot be
 known without running the program (data from files, values assigned more
-than once, results of most builtins, block functions) is treated as unknown
+than once, results of most builtins, functions passed as values, block-function
+locals that differ by branch or change in a loop) is treated as unknown
 and never warned about. The check is designed so that every warning is an
 error the program would raise if the line ran in that world; this is tested
 on examples, not proven.

@@ -1,0 +1,99 @@
+$ weltra explain examples/evidence.wlt
+--- stdout ---
+{
+  "weltra_evidence_version": 2,
+  "seed": 0,
+  "source_fnv64": "829aca6b12b8e33a",
+  "records": [
+    {
+      "kind": "explain",
+      "target": "r",
+      "evidence": {
+        "id": 1,
+        "expression": "q2.revenue",
+        "line": 12,
+        "world": null,
+        "value": "13608 usd",
+        "recorded": {
+          "dependencies": [
+            {
+              "world": "q2",
+              "name": "visitors",
+              "value": "12000",
+              "defined_in": "q1",
+              "kind": "input"
+            },
+            {
+              "world": "q2",
+              "name": "conversion",
+              "value": "0.027",
+              "defined_in": "q2",
+              "kind": "input"
+            },
+            {
+              "world": "q2",
+              "name": "order_value",
+              "value": "42 usd",
+              "defined_in": "q1",
+              "kind": "input"
+            },
+            {
+              "world": "q2",
+              "name": "revenue",
+              "value": "13608 usd",
+              "defined_in": "metric",
+              "kind": "metric"
+            }
+          ],
+          "functions": [],
+          "effects": [],
+          "checks": [],
+          "sources": []
+        },
+        "derived_from": []
+      }
+    },
+    {
+      "kind": "explain_change",
+      "target": "revenue",
+      "from_world": "q1",
+      "to_world": "q3",
+      "before": 15624,
+      "after": 17550.000000000004,
+      "method": {
+        "type": "exact_shapley",
+        "evaluations": 8
+      },
+      "players": [
+        {
+          "player": "visitors",
+          "members": [
+            "visitors"
+          ],
+          "shapley": 3715.500000000001,
+          "alone": 3906
+        },
+        {
+          "player": "conversion",
+          "members": [
+            "conversion"
+          ],
+          "shapley": -2939.999999999998,
+          "alone": -2520
+        },
+        {
+          "player": "order_value",
+          "members": [
+            "order_value"
+          ],
+          "shapley": 1150.5000000000005,
+          "alone": 1116
+        }
+      ],
+      "interaction": -575.9999999999964,
+      "causal_claim": false
+    }
+  ]
+}
+--- stderr ---
+--- exit 0 ---

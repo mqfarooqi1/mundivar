@@ -463,6 +463,12 @@ fn static_warnings_match_runtime_errors() {
             "E0311",
         ),
         ("unit km = 1000 m\nshow 3 s as km\n", "W0216", "E0216"),
+        (
+            "fn net(p, c):\n    g = p - c\n    return g\nshow net(1 usd, 1 eur)\n",
+            "W0210",
+            "E0210",
+        ),
+        ("double = x => x * 2\nshow double(3 usd) + 1 eur\n", "W0210", "E0210"),
     ];
     for (src, warning, error) in cases {
         let found: Vec<&str> = weltra_runtime::check::check(&weltra_syntax::parse(src).unwrap())

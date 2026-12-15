@@ -1,0 +1,5 @@
+$ weltra check examples/effects_isolation.wlt
+--- stdout ---
+examples/effects_isolation.wlt: 0 error(s), 0 warning(s)
+--- stderr ---
+--- exit 0 ---

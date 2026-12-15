@@ -7,7 +7,7 @@
 //! at run time (E0301). Unknown parent worlds and duplicate worlds are errors.
 
 use crate::builtins;
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::rc::Rc;
 use weltra_syntax::ast::{
     unit_text, BinOp, Block, Expr, ExprKind, FnDef, Program, Stmt, StmtKind, StrPart, UnOp, Unit, WorldItem,
@@ -480,19 +480,124 @@ impl Units {
     }
 
     fn call_fn(&mut self, f: &FnDef, args: Vec<U>, ctx: &Ctx) -> U {
-        let Some(body) = one_line_body(f) else { return U::Other };
         if self.depth >= 16 || args.len() != f.params.len() {
             return U::Other;
         }
         self.depth += 1;
-        let inner = Ctx {
-            world: ctx.world.clone(),
-            shadow: None,
-            locals: f.params.iter().cloned().zip(args).collect(),
+        let mut locals: HashMap<String, U> = f.params.iter().cloned().zip(args).collect();
+        let r = match one_line_body(f) {
+            Some(body) => {
+                let inner = Ctx {
+                    world: ctx.world.clone(),
+                    shadow: None,
+                    locals,
+                };
+                self.infer(body, &inner)
+            }
+            None => {
+                let mut returns = Vec::new();
+                self.fn_block(&f.body.stmts, &mut locals, ctx.world.clone(), &mut returns);
+                let ends_in_return = matches!(f.body.stmts.last().map(|s| &s.kind), Some(StmtKind::Return(Some(_))));
+                match returns.split_first() {
+                    Some((first, rest)) if ends_in_return && rest.iter().all(|r| r == first) => first.clone(),
+                    _ => U::Other,
+                }
+            }
         };
-        let r = self.infer(body, &inner);
         self.depth -= 1;
         r
+    }
+
+    /// Abstract execution of a function body. `locals` maps each local to its
+    /// unit; a name that may hold different units on different paths becomes
+    /// `Other`, and names assigned in a loop are `Other` throughout the loop.
+    fn fn_block(
+        &mut self,
+        stmts: &[Stmt],
+        locals: &mut HashMap<String, U>,
+        world: Option<String>,
+        returns: &mut Vec<U>,
+    ) {
+        for s in stmts {
+            let ctx = Ctx {
+                world: world.clone(),
+                shadow: None,
+                locals: locals.clone(),
+            };
+            match &s.kind {
+                StmtKind::Assign { name, value } => {
+                    let u = self.infer(value, &ctx);
+                    locals.insert(name.clone(), u);
+                }
+                StmtKind::Return(Some(e)) => {
+                    let u = self.infer(e, &ctx);
+                    returns.push(u);
+                }
+                StmtKind::Return(None) => returns.push(U::Other),
+                StmtKind::Expr(e)
+                | StmtKind::Show(e)
+                | StmtKind::Explain(e)
+                | StmtKind::Assume(e)
+                | StmtKind::Verify(e) => {
+                    self.infer(e, &ctx);
+                }
+                StmtKind::Require(es) => es.iter().for_each(|e| {
+                    self.infer(e, &ctx);
+                }),
+                StmtKind::If { cond, then, els } => {
+                    self.infer(cond, &ctx);
+                    let mut a = locals.clone();
+                    self.fn_block(&then.stmts, &mut a, world.clone(), returns);
+                    let mut b = locals.clone();
+                    if let Some(e) = els {
+                        self.fn_block(&e.stmts, &mut b, world.clone(), returns);
+                    }
+                    let keys: BTreeSet<String> = a.keys().chain(b.keys()).cloned().collect();
+                    for k in keys {
+                        let merged = match (a.get(&k), b.get(&k)) {
+                            (Some(x), Some(y)) if x == y => x.clone(),
+                            _ => U::Other,
+                        };
+                        locals.insert(k, merged);
+                    }
+                }
+                StmtKind::While { cond, body } => {
+                    self.widen(&body.stmts, locals);
+                    let ctx = Ctx {
+                        world: world.clone(),
+                        shadow: None,
+                        locals: locals.clone(),
+                    };
+                    self.infer(cond, &ctx);
+                    let mut inner = locals.clone();
+                    self.fn_block(&body.stmts, &mut inner, world.clone(), returns);
+                }
+                StmtKind::For { var, iter, body } => {
+                    self.infer(iter, &ctx);
+                    locals.insert(var.clone(), U::Other);
+                    self.widen(&body.stmts, locals);
+                    let mut inner = locals.clone();
+                    self.fn_block(&body.stmts, &mut inner, world.clone(), returns);
+                }
+                StmtKind::Fn(f) => {
+                    if let Some(n) = &f.name {
+                        locals.insert(n.clone(), U::Other);
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+
+    /// Every name assigned anywhere in `stmts` becomes `Other`.
+    fn widen(&self, stmts: &[Stmt], locals: &mut HashMap<String, U>) {
+        let mut counts = HashMap::new();
+        count_assignments(stmts, &mut counts);
+        for k in counts.keys() {
+            if !k.starts_with("unit ") {
+                locals.insert(k.clone(), U::Other);
+            }
+        }
     }
 
     fn is_world_name(&self, ctx: &Ctx, n: &str) -> bool {
@@ -519,18 +624,19 @@ impl Units {
             ExprKind::As(x, unit) => {
                 if let (U::Num(have), Some(want)) = (self.infer(x, ctx), self.normalize(unit)) {
                     if have != want {
-                        let msg = format!(
-                            "{} cannot be expressed as `{}`, which is {}",
-                            unit_name(&have),
-                            unit_text(unit),
-                            unit_name(&want)
-                        );
+                        let base = unit_name(&want);
+                        let target = format!("`{}`", unit_text(unit));
+                        let msg = if base == target {
+                            format!("{} cannot be expressed as {target}", unit_name(&have))
+                        } else {
+                            format!("{} cannot be expressed as {target}, which is {base}", unit_name(&have))
+                        };
                         self.warn(
                             "W0216",
                             e.span,
                             msg,
                             ctx,
-                            "`as` converts between units of the same dimension; this fails with E0216 when it runs",
+                            "`as` and `show … in` convert between units of the same dimension; this fails with E0216 when it runs",
                         );
                     }
                 }
@@ -603,6 +709,9 @@ impl Units {
                     return U::Other;
                 }
                 if let Some(def) = self.fns.get(n).cloned() {
+                    return self.call_fn(&def, us, ctx);
+                }
+                if let Some(ExprKind::Lambda(def)) = self.globals.get(n).map(|g| g.kind.clone()) {
                     return self.call_fn(&def, us, ctx);
                 }
                 if self.globals.contains_key(n) || self.assigned.contains(n) {
@@ -1014,6 +1123,24 @@ mod tests {
         // a unit defined inside a block is unknown statically: no warning either way
         let unknown = "if true:\n    unit km = 1000 m\nshow 1 km + 1 m\nshow 1 km + 1 s\n";
         assert!(codes(unknown).is_empty(), "{:?}", codes(unknown));
+    }
+
+    #[test]
+    fn units_flow_through_block_functions_and_lambdas() {
+        let net = "fn net(p, c):\n    g = p - c\n    return g * 0.8\nworld w:\n    a = net(10 usd, 4 usd) + 1 usd\n    b = net(10 usd, 4 eur)\n";
+        assert_eq!(codes(net), vec!["W0210"]);
+        let lam = "double = x => x * 2\nshow double(3 usd) + 1 usd\nshow double(3 usd) + 1 eur\n";
+        assert_eq!(codes(lam), vec!["W0210"]);
+        // the result of a block function is known only if every return agrees
+        let ret = "fn f(c):\n    if c:\n        return 1 usd\n    return 2 usd\nshow f(true) + 1 eur\n";
+        assert_eq!(codes(ret), vec!["W0210"]);
+        let mixed = "fn f(c):\n    if c:\n        return 1 usd\n    return 2\nshow f(true) + 1 eur\n";
+        assert!(codes(mixed).is_empty(), "{:?}", codes(mixed));
+        // loop-carried and branch-dependent locals are unknown, not guessed
+        let lp = "fn t(xs):\n    s = 0\n    for x in xs:\n        s = s + x\n    return s\nshow t([1 usd]) + 1 eur\n";
+        assert!(codes(lp).is_empty(), "{:?}", codes(lp));
+        let br = "fn p(c, a):\n    if c:\n        r = a\n    else:\n        r = 2\n    return r + 1 usd\nshow p(true, 1 usd)\n";
+        assert!(codes(br).is_empty(), "{:?}", codes(br));
     }
 
     #[test]

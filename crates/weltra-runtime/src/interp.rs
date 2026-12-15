@@ -545,13 +545,17 @@ impl Interp {
                     };
                     return fail_hint(
                         "E0216",
-                        format!(
-                            "cannot express {} as `{}`, which is {}",
-                            name(&have),
-                            unit_text(unit),
-                            name(&want)
-                        ),
-                        "`as` converts between units of the same dimension; define the relation with `unit name = value`",
+                        if name(&want) == format!("`{}`", unit_text(unit)) {
+                            format!("cannot express {} as `{}`", name(&have), unit_text(unit))
+                        } else {
+                            format!(
+                                "cannot express {} as `{}`, which is {}",
+                                name(&have),
+                                unit_text(unit),
+                                name(&want)
+                            )
+                        },
+                        "`as` and `show … in` convert between units of the same dimension; define the relation with `unit name = value`",
                         e.span,
                     );
                 }
@@ -2302,6 +2306,42 @@ impl Interp {
 
     pub fn world_parent(&self, id: usize) -> Option<usize> {
         self.worlds[id].parent
+    }
+
+    /// The worlds as JSON for `weltra world list --json`: name, parent,
+    /// semantic id, how the world was made, its line, and the names it
+    /// defines itself (inherited names are not repeated).
+    pub fn worlds_json(&self) -> Json {
+        let rows = self
+            .world_ids()
+            .into_iter()
+            .map(|id| {
+                let w = &self.worlds[id];
+                let defs: Vec<Json> = w
+                    .bindings
+                    .iter()
+                    .map(|(n, b)| {
+                        let kind = match b {
+                            Binding::Def(_) => "definition",
+                            Binding::Fixed(..) => "do",
+                        };
+                        Json::obj(vec![("name", Json::str(n.clone())), ("kind", Json::str(kind))])
+                    })
+                    .collect();
+                Json::obj(vec![
+                    ("name", Json::str(w.name())),
+                    (
+                        "parent",
+                        w.parent.map(|p| Json::str(self.worlds[p].name())).unwrap_or(Json::Null),
+                    ),
+                    ("semantic_id", Json::str(format!("{:016x}", self.semantic_id(id)))),
+                    ("origin", Json::str(w.origin)),
+                    ("line", Json::Int(w.line as i64)),
+                    ("definitions", Json::Arr(defs)),
+                ])
+            })
+            .collect();
+        Json::obj(vec![("worlds", Json::Arr(rows))])
     }
 
     pub fn find_world(&self, name: &str) -> Option<usize> {

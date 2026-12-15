@@ -109,7 +109,7 @@ target/release/weltra run examples/units_and_uncertainty.wlt
 | `weltra check <file>` | static checks without executing: undefined names, world names, unit mismatches per world |
 | `weltra explain <file>` | run, print the evidence log as JSON |
 | `weltra replay <file> <evidence.json>` | re-run and check the evidence is reproduced |
-| `weltra world list <file>` | list declared worlds with parent and semantic id |
+| `weltra world list <file> [--json]` | list declared worlds with parent and semantic id; `--json` adds origin, line and each world's own definitions |
 | `weltra world compare <file> <a> <b>` | show differing definitions |
 | `weltra repl` | interactive session |
 

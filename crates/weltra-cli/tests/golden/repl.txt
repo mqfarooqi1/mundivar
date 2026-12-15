@@ -1,0 +1,12 @@
+$ weltra repl
+--- stdout ---
+weltra 0.2.0 repl — enter statements; :quit to leave
+> > 6 usd
+> . . > 2
+> > --- stderr ---
+error[E0301]: unknown name `y`
+  --> <repl>:1:6
+   |
+ 1 | show y
+   |      ^
+--- exit 0 ---

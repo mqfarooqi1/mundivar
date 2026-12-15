@@ -1,0 +1,5 @@
+$ weltra version
+--- stdout ---
+weltra 0.2.0
+--- stderr ---
+--- exit 0 ---

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- `weltra check` follows units through block functions and top-level
+  lambdas; branch-dependent and loop-carried locals stay unknown.
+- `weltra world list --json`.
+- Golden-output tests for every CLI command on every example; unit
+  conversion messages no longer repeat the target unit.
+
 - `weltra check` infers units statically and reports mismatches per world
   (W0210, W0211, W0216), compared functions whose parameters a world lacks
   (W0311), and non-worlds used as worlds (W0312). Examples are now required

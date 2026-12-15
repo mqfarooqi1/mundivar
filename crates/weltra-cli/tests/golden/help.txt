@@ -1,0 +1,22 @@
+$ weltra help
+--- stdout ---
+weltra — a world-aware, evidence-native programming language (v0.2, experimental)
+
+USAGE:
+    weltra run <file.wlt> [--evidence <out.json>] [--stats] [--seed <n>]
+    weltra check <file.wlt>
+    weltra explain <file.wlt>            run, then print the evidence log as JSON
+    weltra world list <file.wlt> [--json]
+                                         run, then list the worlds it declared
+    weltra world compare <file.wlt> <a> <b>
+                                         run, then show how two worlds' definitions differ
+    weltra replay <file.wlt> <evidence.json>
+                                         re-run with the recorded seed and check the
+                                         evidence is reproduced exactly
+    weltra repl
+    weltra version
+    weltra help
+
+Exit status: 0 success, 1 program error or failed check, 2 usage error.
+--- stderr ---
+--- exit 0 ---

@@ -1,0 +1,26 @@
+$ weltra run examples/units_and_uncertainty.wlt --seed 7
+--- stdout ---
+World: baseline
+Profit: (301600 ± 140000 [90%: 78120 … 515600]) usd
+
+World: discount
+Profit: (235600 ± 140000 [90%: -2483 … 462200]) usd
+
+Change: -66030 usd ± 200000 (P(increase) = 0.373)
+
+Changed inputs:
+    price: 100 usd -> 90 usd
+    demand: 20040 ± 3000 [90%: 15070 … 24790] -> 23870 ± 4000 [90%: 17070 … 30350]
+P(discount loses money) = 0.0525
+
+Sensitivity of Profit in baseline (each input moved -10% and +10%, one at a time)
+Base: 301633
+    price       101270 .. 501996   swing 400726
+    unit_cost   411833 .. 191434   swing 220399
+    demand      211470 .. 391797   swing 180327
+    fixed_cost  361633 .. 241633   swing 120000
+Note: one input at a time; interactions between inputs are not shown.
+300 km
+186.4 miles
+--- stderr ---
+--- exit 0 ---

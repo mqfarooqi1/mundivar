@@ -19,6 +19,9 @@ Thank you for your interest.
 3. `cargo fmt`, `cargo clippy --all-targets`, `cargo test` must pass.
 4. Update LANGUAGE_SPECIFICATION.md for any language change, and
    IMPLEMENTATION_STATUS.md for any change in what works.
+   If a change alters what a command prints, the golden test fails; run
+   `WELTRA_BLESS=1 cargo test -p weltra-cli --test golden`, then review the
+   diff of `crates/weltra-cli/tests/golden/` before committing it.
 5. Record significant design decisions in `docs/adr/`.
 
 ## Error codes

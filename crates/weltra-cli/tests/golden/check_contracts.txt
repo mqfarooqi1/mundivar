@@ -1,0 +1,5 @@
+$ weltra check examples/contracts.wlt
+--- stdout ---
+examples/contracts.wlt: 0 error(s), 0 warning(s)
+--- stderr ---
+--- exit 0 ---
