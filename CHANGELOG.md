@@ -7,7 +7,12 @@
   (W0311), and non-worlds used as worlds (W0312). Examples are now required
   to pass `weltra check` with no findings.
 - Unit definitions `unit km = 1000 m` (E0215) and conversions `d as km`,
-  `v as [km/h]` (E0216).
+  `v as [km/h]` (E0216); `show d in km` prints in a chosen unit.
+- `publish w to "file.json"` and `load_world(path[, trust])`: worlds move
+  between programs with their semantic ids checked on load (E0720–E0725).
+- The printer wraps queries used as operands (`(from r … limit 2)[0]`);
+  before, the text did not parse back. Semantic ids of worlds with such
+  definitions change.
 - Samples are seeded by line and column, and the source hash ignores line
   endings, so CRLF checkouts reproduce LF results.
 

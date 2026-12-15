@@ -421,7 +421,13 @@ impl Parser {
                     )
                 } else if name == "show" && !matches!(next, Tok::Newline | Tok::Eof | Tok::Sym(Sym::Assign)) {
                     self.advance();
-                    (StmtKind::Show(self.expr()?), false)
+                    let value = self.expr()?;
+                    if self.eat_kw(Kw::In) {
+                        let unit = self.named_unit("`in`")?;
+                        (StmtKind::ShowIn { value, unit }, false)
+                    } else {
+                        (StmtKind::Show(value), false)
+                    }
                 } else if name == "bundle" && matches!(next, Tok::Ident(_)) {
                     self.advance();
                     let (gname, _) = self.ident("a bundle name")?;
@@ -436,6 +442,12 @@ impl Parser {
                     }
                     self.expect_sym(Sym::RBracket, "`]`")?;
                     (StmtKind::Group { name: gname, members }, false)
+                } else if name == "publish" && matches!(next, Tok::Ident(_)) {
+                    self.advance();
+                    let world = self.pipe()?;
+                    self.expect_word("to")?;
+                    let path = self.pipe()?;
+                    (StmtKind::Publish { world, path }, false)
                 } else if name == "unit"
                     && matches!(next, Tok::Ident(_))
                     && self.peek_at(2).tok == Tok::Sym(Sym::Assign)
@@ -880,27 +892,30 @@ impl Parser {
         while self.is_word("as") {
             self.advance();
             let at = self.peek().span;
-            let unit = match &self.peek().tok {
-                Tok::Ident(n) => {
-                    let n = n.clone();
-                    self.advance();
-                    let mut exp = 1;
-                    if self.eat_sym(Sym::Caret) {
-                        exp = self.unit_exponent()?;
-                    }
-                    vec![(n, exp)]
-                }
-                Tok::Sym(Sym::LBracket) => self.unit_suffix()?.unwrap_or_default(),
-                _ => {
-                    return Err(self
-                        .unexpected("a unit after `as`")
-                        .with_hint("write e.g. `d as km` or `v as [km/h]`"))
-                }
-            };
+            let unit = self.named_unit("`as`")?;
             let span = e.span.to(at);
             e = mk(ExprKind::As(Box::new(e), unit), span);
         }
         Ok(e)
+    }
+
+    /// A unit after `as` or `in`: `km`, `m^2` or `[km/h]`.
+    fn named_unit(&mut self, after: &str) -> PResult<Unit> {
+        match &self.peek().tok {
+            Tok::Ident(n) => {
+                let n = n.clone();
+                self.advance();
+                let mut exp = 1;
+                if self.eat_sym(Sym::Caret) {
+                    exp = self.unit_exponent()?;
+                }
+                Ok(vec![(n, exp)])
+            }
+            Tok::Sym(Sym::LBracket) => Ok(self.unit_suffix()?.unwrap_or_default()),
+            _ => Err(self
+                .unexpected(&format!("a unit after {after}"))
+                .with_hint("write e.g. `km`, `m^2` or `[km/h]`")),
+        }
     }
 
     /// `mean +- sd`
@@ -1316,6 +1331,20 @@ mod tests {
     }
 
     #[test]
+    fn spans_survive_a_reparse_of_the_printed_text() {
+        let src = "x = (a +- 2) * normal(1, 2) + [1, {k: b}][0].k + (if c then 1 else 2) + (q at w) + (from r where v > 1 select v order by v limit 2)[0].v\n";
+        let StmtKind::Assign { value, .. } = &parse(src).unwrap().stmts[0].kind else {
+            panic!()
+        };
+        let spans = expr_spans(value);
+        let mut back = parse_expression(&crate::printer::expr_to_string(value)).unwrap();
+        assert_ne!(expr_spans(&back), spans);
+        assert!(set_expr_spans(&mut back, &spans));
+        assert_eq!(expr_spans(&back), spans);
+        assert!(!set_expr_spans(&mut back, &spans[1..]));
+    }
+
+    #[test]
     fn units_and_percent() {
         assert_eq!(roundtrip("100 usd"), "100 usd");
         assert_eq!(roundtrip("9.8 [m/s^2]"), "9.8 [m/s^2]");
@@ -1330,6 +1359,10 @@ mod tests {
         assert!(matches!(&p.stmts[0].kind, StmtKind::UnitDef { name, .. } if name == "km"));
         assert!(matches!(&p.stmts[1].kind, StmtKind::Assign { name, .. } if name == "unit"));
         assert!(matches!(&p.stmts[2].kind, StmtKind::Show(_)));
+        let p = parse("show d in [km/h]\npublish w to \"f.json\"\npublish = 3\n").unwrap();
+        assert!(matches!(&p.stmts[0].kind, StmtKind::ShowIn { unit, .. } if unit.len() == 2));
+        assert!(matches!(&p.stmts[1].kind, StmtKind::Publish { .. }));
+        assert!(matches!(&p.stmts[2].kind, StmtKind::Assign { .. }));
     }
 
     #[test]

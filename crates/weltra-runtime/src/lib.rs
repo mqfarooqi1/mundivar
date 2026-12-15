@@ -8,6 +8,7 @@ pub mod hash;
 pub mod interp;
 pub mod json;
 pub mod numeric;
+mod publish;
 pub mod value;
 
 pub use interp::{Interp, Stats};

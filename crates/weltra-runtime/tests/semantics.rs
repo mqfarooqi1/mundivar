@@ -488,3 +488,74 @@ fn declared_units_convert() {
     assert_eq!(err_code("unit km = 1000 m\nunit km = 1 m\n"), "E0215");
     assert_eq!(err_code("unit bad = \"x\"\n"), "E0215");
 }
+
+#[test]
+fn show_in_a_chosen_unit() {
+    let src = "unit km = 1000 m\nunit h = 3600 s\nd = 42 km + 195 m\nshow d in km\nshow d / (3 h) in [km/h]\n";
+    assert_eq!(ok(src), "42.195 km\n14.065 km/h\n");
+    assert_eq!(err_code("unit km = 1000 m\nshow 3 s in km\n"), "E0216");
+}
+
+/// A fresh file path in the system temporary directory.
+fn temp_path(tag: &str) -> String {
+    let dir = std::env::temp_dir().join(format!("weltra-test-{}-{tag}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    dir.join("world.json").to_string_lossy().replace('\\', "/")
+}
+
+#[test]
+fn published_worlds_reload_with_identical_results() {
+    let path = temp_path("roundtrip");
+    let publisher = format!(
+        "unit k = 1000 usd\nfn margin(p, c) = p - c\nworld base:\n    price = 100 usd\n    cost = 55 usd\n    demand = 20_000 +- 3_000\n    tags = [\"a\", {{x: 1.0}}]\n    profit = margin(price, cost) * demand - 600 k\n    assume price > cost\nworld plan from base:\n    price = price * 1.1\n    do cost = cost + 2 usd\n    do noise = uniform(0, 1)\n    allow fs_read\n    seed 7\nshow plan.profit\nshow mean(plan.noise)\nshow plan.tags\nshow semantic_id(plan)\npublish plan to \"{path}\"\n"
+    );
+    let first = ok(&publisher);
+    let loader = format!(
+        "fn margin(p, c) = p - c\nworld plan = load_world(\"{path}\", true)\nshow plan.profit\nshow mean(plan.noise)\nshow plan.tags\nshow semantic_id(plan)\nshow plan\n"
+    );
+    let second = ok(&loader);
+    let lines: Vec<&str> = first.lines().collect();
+    assert_eq!(
+        second,
+        format!("{}\n{}\n{}\n{}\n<world plan>\n", lines[0], lines[1], lines[2], lines[3])
+    );
+    assert!(lines[4].starts_with("published world `plan` to "));
+
+    // permissions need trust; then: missing function, conflicting unit,
+    // tampered file, not a world file
+    assert_eq!(
+        err_code(&format!("fn margin(p, c) = p - c\nw = load_world(\"{path}\")\n")),
+        "E0725"
+    );
+    assert_eq!(err_code(&format!("w = load_world(\"{path}\", true)\n")), "E0723");
+    assert_eq!(
+        err_code(&format!(
+            "unit k = 999 usd\nfn margin(p, c) = p - c\nw = load_world(\"{path}\", true)\n"
+        )),
+        "E0722"
+    );
+    let text = std::fs::read_to_string(&path).unwrap();
+    std::fs::write(&path, text.replace("55 usd", "56 usd")).unwrap();
+    assert_eq!(
+        err_code(&format!("fn margin(p, c) = p - c\nw = load_world(\"{path}\", true)\n")),
+        "E0724"
+    );
+    std::fs::write(&path, "{\"hello\": 1}").unwrap();
+    assert_eq!(err_code(&format!("w = load_world(\"{path}\")\n")), "E0720");
+    let _ = std::fs::remove_file(&path);
+}
+
+#[test]
+fn unpublishable_worlds_are_refused() {
+    // pinned values must be data: a function or builtin cannot be written
+    let path = temp_path("refuse");
+    let pinned_fn =
+        format!("g = x => x\nworld a:\n    h = 1\nworld b from a:\n    do h = g\npublish b to \"{path}\"\n");
+    assert_eq!(err_code(&pinned_fn), "E0721");
+    let pinned_builtin = format!("world a:\n    h = 1\nworld b from a:\n    do h = print\npublish b to \"{path}\"\n");
+    assert_eq!(err_code(&pinned_builtin), "E0721");
+    assert!(
+        std::fs::metadata(&path).is_err(),
+        "nothing is written when publishing fails"
+    );
+}

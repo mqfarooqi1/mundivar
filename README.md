@@ -75,7 +75,7 @@ The comparison lists only inputs the result actually read.
   world against that world's `base`; unchanged results are reused, not recomputed.
 - **Units**: `100 usd`, `9.8 [m/s^2]`; adding `usd` to `eur` or to a plain
   number is an error; `*` and `/` combine units; `unit km = 1000 m` relates
-  units and `d as km` converts. `weltra check` finds unit mismatches in
+  units, `d as km` converts and `show d in km` displays. `weltra check` finds unit mismatches in
   every world before the program runs.
 - **Uncertainty**: `20_000 +- 3_000`, `uniform(1, 2)`, … propagate through
   arithmetic as samples, reproducibly; comparisons give probabilities;
@@ -87,6 +87,9 @@ The comparison lists only inputs the result actually read.
   swing. Attribution is over the program, **not** causal inference.
 - **Evidence**: `track`, `explain`, `--evidence out.json`, and
   `weltra replay` to check a run is reproduced exactly.
+- **Publishing**: `publish plan to "plan.json"` writes a world and its
+  ancestors; `load_world("plan.json")` rebuilds them in another program,
+  checks every semantic id, and gives identical results, samples included.
 - **Contracts**: `assume`, `verify`, `require`, reported as
   `runtime_validated` or `violated`, never as proven.
 - **Effect isolation**: inside a world, file access, randomness and the clock

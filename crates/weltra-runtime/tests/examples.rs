@@ -21,7 +21,9 @@ fn all_examples_run() {
         count += 1;
         let name = path.file_name().unwrap().to_str().unwrap().to_string();
         let src = std::fs::read_to_string(&path).unwrap();
-        let findings = weltra_runtime::check::check(&weltra_syntax::parse(&src).unwrap());
+        let prog = weltra_syntax::parse(&src).unwrap();
+        round_trips(&name, &prog);
+        let findings = weltra_runtime::check::check(&prog);
         assert!(
             findings.is_empty(),
             "{name}: `weltra check` reports {:?}",
@@ -41,4 +43,35 @@ fn all_examples_run() {
         assert!(!out.stdout.is_empty(), "{name} printed nothing");
     }
     assert!(count >= 9, "found only {count} examples");
+}
+
+/// Every top-level and world expression prints to text that parses back to
+/// the same expression with the same number of nodes; published worlds and
+/// semantic ids depend on it.
+fn round_trips(name: &str, prog: &weltra_syntax::ast::Program) {
+    use weltra_syntax::ast::{expr_spans, Expr, StmtKind, WorldItem};
+    let check = |e: &Expr| {
+        let text = weltra_syntax::expr_to_string(e);
+        let back =
+            weltra_syntax::parse_expression(&text).unwrap_or_else(|d| panic!("{name}: `{text}` does not parse: {d}"));
+        assert_eq!(weltra_syntax::expr_to_string(&back), text, "{name}");
+        assert_eq!(expr_spans(&back).len(), expr_spans(e).len(), "{name}: `{text}`");
+    };
+    for s in &prog.stmts {
+        match &s.kind {
+            StmtKind::World { items, .. } => {
+                for it in items {
+                    match it {
+                        WorldItem::Bind { expr, .. } | WorldItem::Intervene { expr, .. } | WorldItem::Assume(expr) => {
+                            check(expr)
+                        }
+                        _ => {}
+                    }
+                }
+            }
+            StmtKind::Assign { value, .. } | StmtKind::Show(value) | StmtKind::Expr(value) => check(value),
+            StmtKind::Metric { expr, .. } => check(expr),
+            _ => {}
+        }
+    }
 }

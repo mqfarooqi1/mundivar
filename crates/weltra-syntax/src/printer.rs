@@ -8,7 +8,8 @@ use crate::ast::*;
 
 fn prec(e: &Expr) -> u8 {
     match &e.kind {
-        ExprKind::Lambda(_) | ExprKind::Cond(..) => 0,
+        // a query ends in an open clause (`limit 2`), so it is wrapped wherever it is an operand
+        ExprKind::Lambda(_) | ExprKind::Cond(..) | ExprKind::Query(_) => 0,
         ExprKind::EvalIn { .. } => 1,
         ExprKind::Fork { .. } => 2,
         ExprKind::Track(_) => 3,

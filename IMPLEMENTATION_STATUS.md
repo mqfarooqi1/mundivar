@@ -21,12 +21,13 @@ sessions: read it first.
 | Reuse of ancestor results; function-result cache | done | semantics tests via `stats` |
 | Static check (`weltra check`): names, world names, compared-function parameters | done | unit tests + CLI test |
 | Static unit inference per world (W0210/W0211/W0216) | done | 4 unit tests; a test runs each warned program and checks the predicted runtime error; every example must pass with no findings |
-| Unit definitions (`unit km = 1000 m`) and `as` conversion | done | semantics + parser tests |
+| Unit definitions (`unit km = 1000 m`), `as` conversion, `show … in km` | done | semantics + parser tests |
+| `publish w to "f"` / `load_world(path[, trust])` with per-world semantic id check (E0720–E0725) | done | round-trip test (identical results and samples), refusal tests; JSON parser unit test; span re-parse test; every example expression must round-trip through the printer |
 | CLI: run, check, explain, replay, world list/compare, repl | done | 6 CLI integration tests |
 | Examples (9) | run in tests | `tests/examples.rs` |
 | Benchmarks | measured | BENCHMARKS.md |
 
-Totals at last run: 82 tests passing, 0 failing; `cargo clippy --all-targets`
+Totals at last run: 87 tests passing, 0 failing; `cargo clippy --all-targets`
 reports no warnings; `cargo fmt` clean; no `unsafe` code.
 
 ## Build
@@ -43,13 +44,12 @@ session is working inside it.
 
 ## Backlog, in priority order
 
-1. `publish` (WORLD_ALGEBRA.md §10).
-2. Display in a chosen unit (`show d in km`); today `as` yields a plain number.
-3. Unit signatures for block and higher-order functions, so their results are
+1. Unit signatures for block and higher-order functions, so their results are
    not "unknown" to `weltra check`.
-4. Literature survey of scenario-modelling and uncertainty DSLs before any
-   novelty claim (NOVELTY_ASSESSMENT.md).
-5. Static types and effect rows.
+2. `world list --json` and golden-output tests for every CLI command.
+3. Literature survey of scenario-modelling and uncertainty DSLs before any
+   novelty claim (NOVELTY_ASSESSMENT.md). Needs web research time.
+4. Static types and effect rows.
 
 ## Blocked / needs the owner
 
@@ -63,6 +63,10 @@ session is working inside it.
 - Static unit warnings are designed to predict runtime errors exactly and are
   tested that way, but not proven; units the checker cannot know are skipped.
 - A `unit` must be defined before quantities that use it are created.
+- A loaded world's `requires` check is by name only: a loading program that
+  defines a required function differently gets different results under an
+  equal semantic id. The id check uses FNV-1a, which a deliberate forger can
+  recompute.
 - Uncertain inputs are independent unless shared by inheritance; there is no
   way yet to declare correlation.
 - Monte Carlo summaries carry sampling error (2,000 samples); displayed

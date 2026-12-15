@@ -224,6 +224,11 @@ pub enum StmtKind {
         world: Expr,
         by: Option<Expr>,
     },
+    /// `publish w to "file.json"`: write a world's definitions and identity.
+    Publish {
+        world: Expr,
+        path: Expr,
+    },
     /// `unit km = 1000 m`: a unit defined by its size in other units.
     UnitDef {
         name: String,
@@ -233,6 +238,11 @@ pub enum StmtKind {
     Verify(Expr),
     Require(Vec<Expr>),
     Show(Expr),
+    /// `show d in km`: print a quantity in a chosen unit.
+    ShowIn {
+        value: Expr,
+        unit: Unit,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -296,4 +306,114 @@ pub fn unit_text(u: &[(String, i32)]) -> String {
         (true, false) => format!("1/{}", den.join("/")),
         (false, false) => format!("{}/{}", num.join("*"), den.join("/")),
     }
+}
+
+/// Every expression node's span in a fixed pre-order (lambda bodies and the
+/// items of `with` are not visited). Used to give a re-parsed expression the
+/// spans of the original, which matters because spans seed random samples.
+pub fn expr_spans(e: &Expr) -> Vec<Span> {
+    let mut out = Vec::new();
+    fn go(e: &Expr, out: &mut Vec<Span>) {
+        out.push(e.span);
+        match &e.kind {
+            ExprKind::Unary(_, a)
+            | ExprKind::Track(a)
+            | ExprKind::Field(a, _)
+            | ExprKind::Quantity(a, _)
+            | ExprKind::As(a, _) => go(a, out),
+            ExprKind::Binary(_, a, b)
+            | ExprKind::And(a, b)
+            | ExprKind::Or(a, b)
+            | ExprKind::Index(a, b)
+            | ExprKind::Uncertain(a, b) => {
+                go(a, out);
+                go(b, out);
+            }
+            ExprKind::Cond(c, a, b) => {
+                go(c, out);
+                go(a, out);
+                go(b, out);
+            }
+            ExprKind::List(xs) => xs.iter().for_each(|x| go(x, out)),
+            ExprKind::Record(fs) => fs.iter().for_each(|(_, x)| go(x, out)),
+            ExprKind::Interp(parts) => parts.iter().for_each(|p| {
+                if let StrPart::Expr(x) = p {
+                    go(x, out)
+                }
+            }),
+            ExprKind::Call(f, args) => {
+                go(f, out);
+                args.iter().for_each(|x| go(x, out));
+            }
+            ExprKind::EvalIn { expr, world } => {
+                go(expr, out);
+                go(world, out);
+            }
+            ExprKind::Fork { base, .. } => go(base, out),
+            ExprKind::Query(q) => {
+                go(&q.source, out);
+                q.filter.iter().for_each(|x| go(x, out));
+                q.select.iter().for_each(|(_, x)| go(x, out));
+                q.order_by.iter().for_each(|(x, _)| go(x, out));
+                q.limit.iter().for_each(|x| go(x, out));
+            }
+            ExprKind::Lambda(_)
+            | ExprKind::Int(_)
+            | ExprKind::Float(_)
+            | ExprKind::Str(_)
+            | ExprKind::Bool(_)
+            | ExprKind::None
+            | ExprKind::Ident(_) => {}
+        }
+    }
+    go(e, &mut out);
+    out
+}
+
+/// Give `e` the spans `spans`, in the order of [`expr_spans`]. Returns false
+/// (leaving `e` partly changed) if the shapes differ.
+pub fn set_expr_spans(e: &mut Expr, spans: &[Span]) -> bool {
+    fn go(e: &mut Expr, spans: &[Span], i: &mut usize) -> bool {
+        let Some(s) = spans.get(*i) else { return false };
+        e.span = *s;
+        *i += 1;
+        match &mut e.kind {
+            ExprKind::Unary(_, a)
+            | ExprKind::Track(a)
+            | ExprKind::Field(a, _)
+            | ExprKind::Quantity(a, _)
+            | ExprKind::As(a, _) => go(a, spans, i),
+            ExprKind::Binary(_, a, b)
+            | ExprKind::And(a, b)
+            | ExprKind::Or(a, b)
+            | ExprKind::Index(a, b)
+            | ExprKind::Uncertain(a, b) => go(a, spans, i) && go(b, spans, i),
+            ExprKind::Cond(c, a, b) => go(c, spans, i) && go(a, spans, i) && go(b, spans, i),
+            ExprKind::List(xs) => xs.iter_mut().all(|x| go(x, spans, i)),
+            ExprKind::Record(fs) => fs.iter_mut().all(|(_, x)| go(x, spans, i)),
+            ExprKind::Interp(parts) => parts.iter_mut().all(|p| match p {
+                StrPart::Expr(x) => go(x, spans, i),
+                StrPart::Lit(_) => true,
+            }),
+            ExprKind::Call(f, args) => go(f, spans, i) && args.iter_mut().all(|x| go(x, spans, i)),
+            ExprKind::EvalIn { expr, world } => go(expr, spans, i) && go(world, spans, i),
+            ExprKind::Fork { base, .. } => go(base, spans, i),
+            ExprKind::Query(q) => {
+                go(&mut q.source, spans, i)
+                    && q.filter.iter_mut().all(|x| go(x, spans, i))
+                    && q.select.iter_mut().all(|(_, x)| go(x, spans, i))
+                    && q.order_by.iter_mut().all(|(x, _)| go(x, spans, i))
+                    && q.limit.iter_mut().all(|x| go(x, spans, i))
+            }
+            ExprKind::Lambda(_)
+            | ExprKind::Int(_)
+            | ExprKind::Float(_)
+            | ExprKind::Str(_)
+            | ExprKind::Bool(_)
+            | ExprKind::None
+            | ExprKind::Ident(_) => true,
+        }
+    }
+    let mut i = 0;
+    go(e, spans, &mut i) && i == spans.len()
 }

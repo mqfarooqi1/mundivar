@@ -108,7 +108,7 @@ pub struct Stats {
 pub struct Interp {
     pub globals: Env,
     pub(crate) worlds: Vec<World>,
-    metrics: HashMap<String, Rc<Expr>>,
+    pub(crate) metrics: HashMap<String, Rc<Expr>>,
     /// `unit km = 1000 m`: name -> (size in base units, base unit)
     pub(crate) unit_defs: HashMap<String, (f64, weltra_syntax::ast::Unit)>,
     groups: BTreeMap<String, Vec<String>>,
@@ -261,7 +261,11 @@ impl Interp {
             StmtKind::Assign { name, value } => {
                 let v = self.eval(value, env)?;
                 if let Value::World(h) = &v {
-                    if h.name.borrow().starts_with("fork#") {
+                    let unnamed = {
+                        let n = h.name.borrow();
+                        n.starts_with("fork#") || n.starts_with("loaded#")
+                    };
+                    if unnamed {
                         *h.name.borrow_mut() = name.clone();
                     }
                 }
@@ -329,6 +333,16 @@ impl Interp {
             StmtKind::Group { name, members } => {
                 self.groups.insert(name.clone(), members.clone());
             }
+            StmtKind::Publish { world, path } => {
+                let wv = self.eval(world, env)?;
+                let w = self.expect_world(&wv, world.span)?;
+                let pv = self.eval(path, env)?;
+                let Value::Str(p) = pv.plain() else {
+                    return fail("E0205", "`publish ... to` needs a file name string", path.span);
+                };
+                let p = p.to_string();
+                crate::publish::publish(self, w, &p, s.span)?;
+            }
             StmtKind::UnitDef { name, value } => {
                 let v = self.eval(value, env)?;
                 let (mag, base) = numeric::split(&v);
@@ -364,6 +378,15 @@ impl Interp {
             StmtKind::Show(e) => {
                 let v = self.eval(e, env)?;
                 let text = format!("{}\n", v.display());
+                self.emit(&text)?;
+            }
+            StmtKind::ShowIn { value, unit } => {
+                let conv = Expr {
+                    kind: ExprKind::As(Box::new(value.clone()), unit.clone()),
+                    span: value.span,
+                };
+                let mag = self.eval(&conv, env)?;
+                let text = format!("{}\n", numeric::with_unit(mag, unit.clone()).display());
                 self.emit(&text)?;
             }
         }
@@ -805,7 +828,7 @@ impl Interp {
         Scope::world(&self.globals, WorldFrame { world: w, shadow })
     }
 
-    fn new_world(&mut self, name: String, parent: Option<usize>, origin: &'static str, line: u32) -> usize {
+    pub(crate) fn new_world(&mut self, name: String, parent: Option<usize>, origin: &'static str, line: u32) -> usize {
         let id = self.worlds.len();
         self.worlds.push(World {
             handle: Rc::new(WorldHandle {

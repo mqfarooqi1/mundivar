@@ -46,7 +46,7 @@ sensitivity profit in baseline by 10%
   explain track assume verify require and or not true false none break
   continue from where select order by limit group with at do`.
 - Contextual words (meaningful only in their position, otherwise ordinary
-  names): `show bundle sensitivity unit as across to then allow asof seed desc asc`.
+  names): `show bundle sensitivity unit publish as across to then allow asof seed desc asc`.
 
 ### Layout
 
@@ -126,6 +126,8 @@ while c:
 for x in list_or_string:
 break / continue
 show expr                         # print a value
+show expr in km                   # print a quantity in a chosen unit (E0216 across dimensions)
+publish w to "file.json"          # write a world to a file (section 9)
 world name:                       # a root world
 world name from parent:           # a derived world
 world name = expr                 # bind a world value, e.g. `world e = b with q = 3`
@@ -186,7 +188,8 @@ compound unit goes in brackets: `9.8 [m/s^2]`, `4 [kg*m/s^2]`.
 - `e as u` gives the magnitude of `e` in unit `u` as a plain number:
   `42195 m as km` is `42.195`, and `trip.distance / trip.time as [km/h]`
   converts a speed. If the dimensions differ, it is E0216.
-- Results display in base units. Undefined unit names are unrelated to each
+- Results display in base units unless shown with `show e in km`, which
+  prints the converted value with that unit. Undefined unit names are unrelated to each
   other: `km` and `m` are only connected by a `unit` definition.
 
 ### Uncertainty
@@ -255,6 +258,35 @@ summary. `weltra replay file.wlt out.json` re-runs with the recorded seed and
 reports whether every evidence line is reproduced, and whether the source
 changed since.
 
+### Publishing worlds
+
+`publish w to "plan.json"` writes world `w` and its ancestors to a file:
+each world's definitions as canonical expressions (with the source positions
+that seed their samples), its `do` values as data, its assumptions,
+permissions, time and seed, its semantic id, the `unit` definitions in force,
+and the names the definitions need from the program (functions, globals,
+metrics). A definition that cannot be written back as one expression, or a
+`do` value that is a function or builtin, is E0721.
+
+`load_world("plan.json")` rebuilds the chain as new worlds and returns the
+last one; `world plan = load_world("plan.json")` names it. Loading:
+
+- adds the file's unit definitions; a different definition of the same unit
+  in the loading program is E0722;
+- requires every name in the file's `requires` list to be defined first
+  (E0723): a published world carries its definitions, not the functions they
+  call;
+- recomputes the semantic id of every world in the chain and refuses the file
+  if one differs from the recorded id (E0724), so hand edits are caught;
+- refuses worlds that grant `allow fs_read` or `fs_write` unless the call
+  is `load_world(path, true)` (E0725), because their definitions would gain
+  that file access;
+- refuses anything else that is not a published world (E0720).
+
+Under the same program seed, a reloaded world gives the same results as the
+original, uncertain inputs included. Ancestors are named `name@file`; reading
+the file is an `fs_read` effect recorded as a data source.
+
 ## 10. Attribution and sensitivity
 
 `explain t from a to b [by f1, f2]` finds the definitions that differ
@@ -287,7 +319,8 @@ of the program seed and source position.
 `print len sum mean min max abs round sqrt floor ceil range map filter reduce
 sort reverse keys values str int float type push join contains read_file
 write_file load_csv random now seed semantic_id worlds normal uniform
-triangular lognormal prob sd quantile samples magnitude unit merge`.
+triangular lognormal prob sd quantile samples magnitude unit merge
+load_world`.
 
 `sum`, `mean`, `min` and `max` accept quantities with one unit; `mean` and
 `sd` accept distributions.
@@ -307,7 +340,8 @@ line with a caret, and a hint where one helps.
 | E0501–E0505 | attribution and sensitivity |
 | E0601–E0603 | effects |
 | E0701–E0707 | builtins and data |
-| E0215–E0216 | unit definitions and `as` conversions |
+| E0215–E0216 | unit definitions and `as` / `in` conversions |
+| E0720–E0725 | publishing and loading worlds |
 | W0301 | `weltra check`: a name never defined anywhere |
 | W0210, W0211, W0216 | `weltra check`: a unit mismatch that fails with E0210, E0211 or E0216 if that line runs in that world |
 | W0311 | `weltra check`: a function compared across a world that lacks one of its parameters (E0311 at run time) |

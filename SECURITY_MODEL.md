@@ -19,10 +19,12 @@ a hypothetical must not have unintended real-world effects.**
 | … cannot observe real time; `now()` returns the world's `asof` | E0602 without `asof` |
 | A definition is evaluated at most once per world per run (like a spreadsheet cell), so `w.r` is stable; results that performed effects are never reused by a *different* world or from the function-result cache | slot cache; `Recorder::is_repeatable` |
 | Unknown capabilities in `allow` are rejected | E0319 |
+| A loaded world file cannot grant itself file access: a file whose worlds `allow fs_read`/`fs_write` loads only with `load_world(path, true)` | E0725 |
+| A published world file edited after publishing is refused | per-world semantic id check; E0724 |
 
 ## Resource limits
 
-Source size 16 MiB; parser nesting 64; evaluation depth 300; `range` 10^7
+Source size 16 MiB; parser nesting 32; JSON nesting 256; evaluation depth 300; `range` 10^7
 items; attribution at most 63 factors (exact at most 12). Limits turn
 adversarial input into diagnostics rather than crashes. There is **no** limit
 on total run time or memory: a `while true:` loop that never breaks runs forever.
@@ -37,5 +39,10 @@ The implementation contains no `unsafe` Rust and no third-party dependencies.
 - No isolation of top-level code; no capability system for the program as a whole.
 - Semantic ids and source fingerprints use FNV-1a 64, which is not a
   cryptographic hash; evidence files are not signed and can be edited.
+  The semantic id check on published worlds catches accidental edits and
+  version mismatches, not a deliberate forger, who can recompute the id.
+- A published world's definitions are expressions that the loading program
+  evaluates. Treat a world file like source code from its author: without
+  trust it cannot touch files, but it can compute anything and loop forever.
 
 To report a vulnerability, see [SECURITY.md](SECURITY.md).

@@ -70,6 +70,7 @@ pub const BUILTINS: &[&str] = &[
     "magnitude",
     "unit",
     "merge",
+    "load_world",
 ];
 
 pub const CAPABILITIES: &[&str] = &["fs_read", "fs_write"];
@@ -93,7 +94,7 @@ fn splitmix(state: &mut u64) -> u64 {
     z ^ (z >> 31)
 }
 
-fn effect(it: &mut Interp, kind: &'static str, span: Span) -> R<()> {
+pub(crate) fn effect(it: &mut Interp, kind: &'static str, span: Span) -> R<()> {
     if let Some(&w) = it.world_stack.last() {
         let ok = match kind {
             "console" => true,
@@ -254,12 +255,12 @@ fn fnv_hex(bytes: &[u8]) -> String {
     format!("{:016x}", h.finish())
 }
 
-fn read_text(it: &mut Interp, path: &str, span: Span) -> R<String> {
+pub(crate) fn read_text(it: &mut Interp, path: &str, span: Span) -> R<String> {
     effect(it, "fs_read", span)?;
     std::fs::read_to_string(path).map_err(|e| err("E0701", format!("cannot read `{path}`: {e}"), span))
 }
 
-fn record_source(it: &mut Interp, path: &str, text: &str, rows: Option<usize>) {
+pub(crate) fn record_source(it: &mut Interp, path: &str, text: &str, rows: Option<usize>) {
     if let Some(top) = it.recorders.last_mut() {
         let rec = SourceRecord {
             path: path.to_string(),
@@ -833,6 +834,25 @@ pub fn call(it: &mut Interp, name: &'static str, args: Vec<Value>, span: Span) -
         "unit" => {
             arity(name, &args, 1, 1, span)?;
             Ok(Value::str(&weltra_syntax::ast::unit_text(&numeric::split(&args[0]).1)))
+        }
+        "load_world" => {
+            arity(name, &args, 1, 2, span)?;
+            let path = str_arg(name, &args[0], span)?.to_string();
+            let trust = match args.get(1).map(|v| v.plain()) {
+                None => false,
+                Some(Value::Bool(b)) => *b,
+                Some(other) => {
+                    return fail(
+                        "E0205",
+                        format!(
+                            "`load_world`'s second argument is `true` or `false`, found a {}",
+                            other.type_name()
+                        ),
+                        span,
+                    )
+                }
+            };
+            crate::publish::load_world(it, &path, trust, span)
         }
         "merge" => {
             arity(name, &args, 2, 2, span)?;

@@ -131,8 +131,20 @@ sampling noise from that definition. **(tested:
 `common_random_numbers_across_worlds`)** Two *different* expressions get
 independent samples even if they describe the same distribution.
 
-## 10. Not yet defined
+## 10. Publishing
 
-`publish` of a world to persistent storage, and correlation between
-independently declared uncertain inputs, are not implemented; see
-[ROADMAP.md](ROADMAP.md).
+`publish W to f` writes the chain `root … W`; `load_world(f)` rebuilds it as
+fresh worlds `root' … W'`. For each world in the chain the loader checks
+`id(X') = id(X)` (semantic identity, §7) and refuses the file otherwise.
+Because the semantic id covers the effective definitions, assumptions,
+permissions, time and seed, equal ids mean `⟦x⟧W' = ⟦x⟧W` for every `x`
+whenever the loading program supplies the same named functions, globals,
+units and program seed. That last condition is checked only by name, not by
+content: a loading program that defines `margin` differently gets
+different results under an equal id. **(tested:
+`published_worlds_reload_with_identical_results`)**
+
+## 11. Not yet defined
+
+Correlation between independently declared uncertain inputs is not
+implemented; see [ROADMAP.md](ROADMAP.md).

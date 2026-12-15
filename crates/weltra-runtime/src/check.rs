@@ -104,6 +104,11 @@ impl Names {
             | StmtKind::Verify(e)
             | StmtKind::Show(e)
             | StmtKind::UnitDef { value: e, .. } => self.expr(e),
+            StmtKind::Publish { world, path } => {
+                self.expr(world);
+                self.expr(path);
+            }
+            StmtKind::ShowIn { value, .. } => self.expr(value),
             StmtKind::Assign { name, value } => {
                 self.defined.insert(name.clone());
                 self.expr(value);
@@ -851,6 +856,16 @@ impl Units {
                         }
                     }
                 }
+                StmtKind::Publish { world, .. } => {
+                    self.world_arg(world);
+                }
+                StmtKind::ShowIn { value, unit } => {
+                    let conv = Expr {
+                        kind: ExprKind::As(Box::new(value.clone()), unit.clone()),
+                        span: value.span,
+                    };
+                    self.infer(&conv, &ctx);
+                }
                 StmtKind::Sensitivity { target, world, by } => {
                     if let Some(w) = self.world_arg(world) {
                         self.target_in(target, &w, true);
@@ -995,6 +1010,7 @@ mod tests {
         let ok = "unit km = 1000 m\nunit h = 3600 s\nworld a:\n    d = 1 km + 500 m\n    v = d / (2 h) as [km/h]\n    w = v + 3\n";
         assert!(codes(ok).is_empty(), "{:?}", codes(ok));
         assert_eq!(codes("unit km = 1000 m\nshow 1 km + 1 s\n"), vec!["W0210"]);
+        assert_eq!(codes("unit km = 1000 m\nshow 3 s in km\n"), vec!["W0216"]);
         // a unit defined inside a block is unknown statically: no warning either way
         let unknown = "if true:\n    unit km = 1000 m\nshow 1 km + 1 m\nshow 1 km + 1 s\n";
         assert!(codes(unknown).is_empty(), "{:?}", codes(unknown));
@@ -1019,6 +1035,10 @@ mod tests {
         );
         let ok = "world a:\n    p = 1\nb = a with p = 2\nm = merge(a, b)\ncompare p across a, b, m\nexplain p from a to b\nsensitivity p in b\n";
         assert!(codes(ok).is_empty(), "{:?}", codes(ok));
+        assert_eq!(codes("k = 3\npublish k to \"f.json\"\n"), vec!["W0312"]);
+        assert!(
+            codes("world a:\n    p = 1\nw = load_world(\"f.json\")\npublish w to \"g.json\"\nshow w.p\n").is_empty()
+        );
     }
 
     #[test]
