@@ -1,0 +1,435 @@
+//! Quantities with units, and uncertain values represented by samples.
+//!
+//! * A **quantity** is a number (or a distribution) tagged with a unit such
+//!   as `usd` or `m/s^2`. Addition, subtraction and comparison need equal
+//!   units; multiplication and division combine them; a power needs a whole,
+//!   dimensionless exponent. Units are checked, never converted.
+//! * A **distribution** is a fixed-length vector of samples (Monte Carlo).
+//!   Arithmetic is elementwise, with plain numbers broadcast. Samples are
+//!   seeded from the program seed and the position of the expression that
+//!   created them, so the *same* uncertain input gives the *same* samples in
+//!   every world (common random numbers): the difference between two worlds
+//!   then reflects the change, not sampling noise.
+
+use crate::interp::{err, fail, fail_hint, R};
+use crate::value::{fmt_float, fmt_signed, Dist, Quantity, Value};
+use std::rc::Rc;
+use weltra_syntax::ast::{unit_text, BinOp, Unit};
+use weltra_syntax::Span;
+
+/// Samples per uncertain value.
+pub const SAMPLES: usize = 2000;
+
+pub struct Rng(u64);
+
+impl Rng {
+    pub fn new(seed: u64) -> Rng {
+        Rng(seed ^ 0xD1B5_4A32_D192_ED03)
+    }
+    fn next_u64(&mut self) -> u64 {
+        self.0 = self.0.wrapping_add(0x9E37_79B9_7F4A_7C15);
+        let mut z = self.0;
+        z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+        z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+        z ^ (z >> 31)
+    }
+    /// Uniform in the open interval (0, 1).
+    pub fn unit(&mut self) -> f64 {
+        ((self.next_u64() >> 11) as f64 + 0.5) / (1u64 << 53) as f64
+    }
+    pub fn normal(&mut self) -> f64 {
+        let (u1, u2) = (self.unit(), self.unit());
+        (-2.0 * u1.ln()).sqrt() * (std::f64::consts::TAU * u2).cos()
+    }
+}
+
+/// Seed for the samples created at `span`.
+pub fn seed_for(base: u64, span: Span) -> u64 {
+    let mut r = Rng::new(base ^ ((span.start as u64) << 20) ^ (span.end as u64));
+    r.next_u64()
+}
+
+pub fn is_ext(v: &Value) -> bool {
+    matches!(v.plain(), Value::Quantity(_) | Value::Dist(_))
+}
+
+/// Split a value into its magnitude and unit (empty for plain values).
+pub fn split(v: &Value) -> (Value, Unit) {
+    match v.plain() {
+        Value::Quantity(q) => (q.v.clone(), q.unit.clone()),
+        other => (other.clone(), Vec::new()),
+    }
+}
+
+pub fn with_unit(v: Value, unit: Unit) -> Value {
+    if unit.is_empty() || matches!(v, Value::Bool(_)) {
+        v
+    } else {
+        Value::Quantity(Rc::new(Quantity { v, unit }))
+    }
+}
+
+pub fn dist(xs: Vec<f64>, boolean: bool) -> Value {
+    Value::Dist(Rc::new(Dist { xs, boolean }))
+}
+
+fn combine(a: &Unit, b: &Unit, sign: i32) -> Unit {
+    let mut out = a.clone();
+    for (n, e) in b {
+        match out.iter_mut().find(|(m, _)| m == n) {
+            Some(slot) => slot.1 += sign * e,
+            None => out.push((n.clone(), sign * e)),
+        }
+    }
+    out.retain(|(_, e)| *e != 0);
+    out.sort();
+    out
+}
+
+fn unit_name(u: &Unit) -> String {
+    if u.is_empty() {
+        "a plain number".into()
+    } else {
+        format!("`{}`", unit_text(u))
+    }
+}
+
+fn verb(op: BinOp) -> &'static str {
+    match op {
+        BinOp::Add => "add",
+        BinOp::Sub => "subtract",
+        BinOp::Rem | BinOp::FloorDiv => "divide",
+        _ => "compare",
+    }
+}
+
+/// Binary operation where at least one side is a quantity or distribution.
+pub fn binop(op: BinOp, a: &Value, b: &Value, span: Span) -> R<Value> {
+    let (pa, pb) = (a.plain(), b.plain());
+    if matches!(pa, Value::Quantity(_)) || matches!(pb, Value::Quantity(_)) {
+        let (va, ua) = split(pa);
+        let (vb, ub) = split(pb);
+        let unit = match op {
+            BinOp::Mul => combine(&ua, &ub, 1),
+            BinOp::Div => combine(&ua, &ub, -1),
+            BinOp::Pow => {
+                if !ub.is_empty() {
+                    return fail(
+                        "E0211",
+                        format!("an exponent must be a plain number, not {}", unit_name(&ub)),
+                        span,
+                    );
+                }
+                if ua.is_empty() {
+                    Vec::new()
+                } else {
+                    let k =
+                        match vb.plain() {
+                            Value::Int(k) if k.abs() <= 64 => *k as i32,
+                            Value::Float(f) if f.fract() == 0.0 && f.abs() <= 64.0 => *f as i32,
+                            _ => return fail_hint(
+                                "E0211",
+                                format!("{} can only be raised to a whole power", unit_name(&ua)),
+                                "a fractional power of a unit has no meaning here; take the power of a plain number",
+                                span,
+                            ),
+                        };
+                    let mut u: Unit = ua.iter().map(|(n, e)| (n.clone(), e * k)).collect();
+                    u.retain(|(_, e)| *e != 0);
+                    u
+                }
+            }
+            BinOp::Eq | BinOp::Ne if ua != ub => return Ok(Value::Bool(op == BinOp::Ne)),
+            _ => {
+                if ua != ub {
+                    return fail_hint(
+                        "E0210",
+                        format!("cannot {} {} and {}", verb(op), unit_name(&ua), unit_name(&ub)),
+                        "both sides must have the same unit; units are checked, not converted",
+                        span,
+                    );
+                }
+                if op.is_comparison() {
+                    Vec::new()
+                } else {
+                    ua
+                }
+            }
+        };
+        let r = crate::interp::binop(op, &va, &vb, span)?;
+        return Ok(with_unit(r, unit));
+    }
+    dist_binop(op, pa, pb, span)
+}
+
+enum Side<'a> {
+    S(f64),
+    D(&'a [f64]),
+}
+
+fn side<'a>(v: &'a Value, op: BinOp, span: Span) -> R<Side<'a>> {
+    match v {
+        Value::Dist(d) => Ok(Side::D(&d.xs)),
+        Value::Int(i) => Ok(Side::S(*i as f64)),
+        Value::Float(f) => Ok(Side::S(*f)),
+        Value::Bool(b) => Ok(Side::S(if *b { 1.0 } else { 0.0 })),
+        other => fail(
+            "E0205",
+            format!("cannot {} a distribution and a {}", op_verb(op), other.type_name()),
+            span,
+        ),
+    }
+}
+
+fn op_verb(op: BinOp) -> &'static str {
+    match op {
+        BinOp::Add => "add",
+        BinOp::Sub => "subtract",
+        BinOp::Mul => "multiply",
+        BinOp::Div | BinOp::FloorDiv | BinOp::Rem => "divide",
+        BinOp::Pow => "raise",
+        _ => "compare",
+    }
+}
+
+fn dist_binop(op: BinOp, a: &Value, b: &Value, span: Span) -> R<Value> {
+    let (sa, sb) = (side(a, op, span)?, side(b, op, span)?);
+    let n = match (&sa, &sb) {
+        (Side::D(x), Side::D(y)) => {
+            if x.len() != y.len() {
+                return fail("E0213", "these distributions have different sample counts", span);
+            }
+            x.len()
+        }
+        (Side::D(x), _) | (_, Side::D(x)) => x.len(),
+        _ => unreachable!(),
+    };
+    let at = |s: &Side, i: usize| match s {
+        Side::S(v) => *v,
+        Side::D(xs) => xs[i],
+    };
+    let mut out = Vec::with_capacity(n);
+    for i in 0..n {
+        let (x, y) = (at(&sa, i), at(&sb, i));
+        let r = match op {
+            BinOp::Add => x + y,
+            BinOp::Sub => x - y,
+            BinOp::Mul => x * y,
+            BinOp::Div | BinOp::FloorDiv | BinOp::Rem => {
+                if y == 0.0 {
+                    return fail("E0202", "division by zero (in at least one sample)", span);
+                }
+                match op {
+                    BinOp::Div => x / y,
+                    BinOp::FloorDiv => (x / y).floor(),
+                    _ => x - y * (x / y).floor(),
+                }
+            }
+            BinOp::Pow => x.powf(y),
+            BinOp::Eq => (x == y) as u8 as f64,
+            BinOp::Ne => (x != y) as u8 as f64,
+            BinOp::Lt => (x < y) as u8 as f64,
+            BinOp::Le => (x <= y) as u8 as f64,
+            BinOp::Gt => (x > y) as u8 as f64,
+            BinOp::Ge => (x >= y) as u8 as f64,
+        };
+        out.push(r);
+    }
+    Ok(dist(out, op.is_comparison()))
+}
+
+pub fn neg(v: &Value, span: Span) -> R<Value> {
+    match v.plain() {
+        Value::Quantity(q) => {
+            let inner = neg(&q.v, span)?;
+            Ok(with_unit(inner, q.unit.clone()))
+        }
+        Value::Dist(d) => Ok(dist(d.xs.iter().map(|x| -x).collect(), false)),
+        Value::Int(i) => i
+            .checked_neg()
+            .map(Value::Int)
+            .ok_or_else(|| err("E0201", "integer overflow", span)),
+        Value::Float(f) => Ok(Value::Float(-f)),
+        other => fail("E0205", format!("cannot negate a {}", other.type_name()), span),
+    }
+}
+
+// ------------------------------------------------------------- summaries
+
+pub fn mean(xs: &[f64]) -> f64 {
+    xs.iter().sum::<f64>() / xs.len().max(1) as f64
+}
+
+pub fn sd(xs: &[f64]) -> f64 {
+    if xs.len() < 2 || xs.iter().all(|x| *x == xs[0]) {
+        return 0.0;
+    }
+    let m = mean(xs);
+    (xs.iter().map(|x| (x - m) * (x - m)).sum::<f64>() / (xs.len() - 1) as f64).sqrt()
+}
+
+/// Linear-interpolated quantile, `q` in [0, 1].
+pub fn quantile(xs: &[f64], q: f64) -> f64 {
+    let mut s: Vec<f64> = xs.to_vec();
+    s.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+    if s.is_empty() {
+        return f64::NAN;
+    }
+    let pos = q.clamp(0.0, 1.0) * (s.len() - 1) as f64;
+    let (lo, hi) = (pos.floor() as usize, pos.ceil() as usize);
+    s[lo] + (s[hi] - s[lo]) * (pos - lo as f64)
+}
+
+/// Round to `digits` significant digits, for display.
+pub fn sig(x: f64, digits: i32) -> f64 {
+    if x == 0.0 || !x.is_finite() {
+        return x;
+    }
+    let p = digits - 1 - x.abs().log10().floor() as i32;
+    let m = 10f64.powi(p);
+    (x * m).round() / m
+}
+
+pub fn dist_text(d: &Dist) -> String {
+    if d.boolean {
+        return format!("P = {}", fmt_float(sig(mean(&d.xs), 3)));
+    }
+    format!(
+        "{} ± {} [90%: {} … {}]",
+        fmt_float(sig(mean(&d.xs), 4)),
+        fmt_float(sig(sd(&d.xs), 2)),
+        fmt_float(sig(quantile(&d.xs, 0.05), 4)),
+        fmt_float(sig(quantile(&d.xs, 0.95), 4))
+    )
+}
+
+/// One number standing for a value: itself, a quantity's magnitude, or a
+/// distribution's mean (a probability for a boolean distribution).
+pub fn summary(v: &Value) -> Option<f64> {
+    match v.plain() {
+        Value::Quantity(q) => summary(&q.v),
+        Value::Dist(d) => Some(mean(&d.xs)),
+        other => other.as_f64(),
+    }
+}
+
+/// Text for the change from `a` to `b` when either is a quantity or a
+/// distribution; `None` otherwise.
+pub fn describe_change(a: &Value, b: &Value) -> Option<String> {
+    if !is_ext(a) && !is_ext(b) {
+        return None;
+    }
+    let span = Span {
+        start: 0,
+        end: 0,
+        line: 0,
+        col: 0,
+    };
+    let d = binop(BinOp::Sub, b, a, span).ok()?;
+    let (mag, unit) = split(&d);
+    let u = if unit.is_empty() {
+        String::new()
+    } else {
+        format!(" {}", unit_text(&unit))
+    };
+    Some(match mag.plain() {
+        Value::Dist(dd) => {
+            let p = dd.xs.iter().filter(|x| **x > 0.0).count() as f64 / dd.xs.len().max(1) as f64;
+            format!(
+                "{}{u} ± {} (P(increase) = {})",
+                fmt_signed(sig(mean(&dd.xs), 4)),
+                fmt_float(sig(sd(&dd.xs), 2)),
+                fmt_float(sig(p, 3))
+            )
+        }
+        other => format!("{}{u}", fmt_signed(other.as_f64()?)),
+    })
+}
+
+/// Samples for a named distribution. Parameters are plain numbers here.
+pub fn sample(kind: &str, p: &[f64], seed: u64, span: Span) -> R<Vec<f64>> {
+    let mut r = Rng::new(seed);
+    let bad = |msg: String| -> R<Vec<f64>> { fail("E0214", msg, span) };
+    let n = SAMPLES;
+    Ok(match kind {
+        "normal" => {
+            if p[1] < 0.0 {
+                return bad("a standard deviation cannot be negative".into());
+            }
+            (0..n).map(|_| p[0] + p[1] * r.normal()).collect()
+        }
+        "lognormal" => {
+            if p[1] < 0.0 {
+                return bad("`lognormal` sigma cannot be negative".into());
+            }
+            (0..n).map(|_| (p[0] + p[1] * r.normal()).exp()).collect()
+        }
+        "uniform" => {
+            if p[1] < p[0] {
+                return bad(format!(
+                    "`uniform` needs low <= high, got {} and {}",
+                    fmt_float(p[0]),
+                    fmt_float(p[1])
+                ));
+            }
+            (0..n).map(|_| p[0] + (p[1] - p[0]) * r.unit()).collect()
+        }
+        "triangular" => {
+            let (a, c, b) = (p[0], p[1], p[2]);
+            if !(a <= c && c <= b) || a == b {
+                return bad("`triangular` needs low <= mode <= high, with low < high".into());
+            }
+            let fc = (c - a) / (b - a);
+            (0..n)
+                .map(|_| {
+                    let u = r.unit();
+                    if u < fc {
+                        a + ((b - a) * (c - a) * u).sqrt()
+                    } else {
+                        b - ((b - a) * (b - c) * (1.0 - u)).sqrt()
+                    }
+                })
+                .collect()
+        }
+        _ => unreachable!(),
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn normal_samples_have_the_right_moments() {
+        let xs = sample(
+            "normal",
+            &[100.0, 10.0],
+            7,
+            Span {
+                start: 0,
+                end: 0,
+                line: 1,
+                col: 1,
+            },
+        )
+        .ok()
+        .unwrap();
+        assert!((mean(&xs) - 100.0).abs() < 1.0);
+        assert!((sd(&xs) - 10.0).abs() < 0.6);
+    }
+
+    #[test]
+    fn units_combine_and_cancel() {
+        let m = vec![("m".to_string(), 1)];
+        let s = vec![("s".to_string(), 1)];
+        let v = combine(&m, &s, -1);
+        assert_eq!(unit_text(&v), "m/s");
+        assert!(combine(&v, &v, -1).is_empty());
+    }
+
+    #[test]
+    fn quantile_interpolates() {
+        assert_eq!(quantile(&[0.0, 10.0], 0.5), 5.0);
+        assert_eq!(sig(1234.5678, 3), 1230.0);
+    }
+}

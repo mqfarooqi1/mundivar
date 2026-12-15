@@ -1,0 +1,433 @@
+//! End-to-end tests of the language semantics, through `run_source`.
+
+use weltra_runtime::{run_source, Json, RunOutput};
+
+fn run(src: &str) -> RunOutput {
+    run_source(src, 0)
+}
+
+fn ok(src: &str) -> String {
+    let out = run(src);
+    if let Some(e) = &out.error {
+        panic!(
+            "unexpected error {}: {}\noutput so far:\n{}",
+            e.code, e.message, out.stdout
+        );
+    }
+    out.stdout
+}
+
+fn err_code(src: &str) -> &'static str {
+    match run(src).error {
+        Some(d) => d.code,
+        None => panic!("expected an error, program succeeded"),
+    }
+}
+
+const MVP: &str = "\
+world baseline:
+    price = 100
+    quantity = 20
+    cost = 1200
+
+world expansion from baseline:
+    quantity = 30
+
+fn profit(price, quantity, cost) = price * quantity - cost
+
+compare profit across baseline, expansion
+";
+
+#[test]
+fn mvp_output_is_exact() {
+    let expected = "World: baseline\nProfit: 800\n\nWorld: expansion\nProfit: 1800\n\nChange: +1000\n\nChanged input:\n    quantity: 20 -> 30\n";
+    assert_eq!(ok(MVP), expected);
+}
+
+#[test]
+fn parent_world_is_unchanged_by_child() {
+    let src = format!("{MVP}show baseline.quantity\nshow expansion.quantity\nshow baseline.price\n");
+    assert!(ok(&src).ends_with("20\n30\n100\n"));
+}
+
+#[test]
+fn forks_do_not_modify_their_base() {
+    let out = ok("world a:\n    x = 1\n    y = x + 1\nb = a with x = 10\nshow a.y\nshow b.y\nshow a.x\n");
+    assert_eq!(out, "2\n11\n1\n");
+}
+
+#[test]
+fn runs_are_reproducible() {
+    let src = "world w:\n    seed 3\n    r = random()\nshow w.r\nseed(9)\nshow random()\n";
+    let a = run(src);
+    let b = run(src);
+    assert!(a.error.is_none());
+    assert_eq!(a.stdout, b.stdout);
+    assert_eq!(a.evidence.pretty(), b.evidence.pretty());
+}
+
+#[test]
+fn compare_identifies_dependencies_in_evidence() {
+    let out = run(MVP);
+    let text = out.evidence.pretty();
+    for name in [
+        "\"price\"",
+        "\"quantity\"",
+        "\"cost\"",
+        "\"baseline\"",
+        "\"expansion\"",
+        "semantic_id",
+    ] {
+        assert!(text.contains(name), "evidence lacks {name}:\n{text}");
+    }
+}
+
+#[test]
+fn unchanged_dependencies_are_reused_not_recomputed() {
+    let out = run(MVP);
+    // `price` and `cost` are identical in `expansion`; their values come from
+    // the parent's evaluation instead of being evaluated again.
+    assert_eq!(out.stats.inherited_reuses, 2, "{:?}", out.stats);
+    // A second compare of the same function and worlds is served from cache.
+    let twice = run(&format!("{MVP}compare profit across baseline, expansion\n"));
+    assert_eq!(twice.stats.target_cache_hits, 2, "{:?}", twice.stats);
+    // ...so no function body and no binding is evaluated a second time.
+    assert_eq!(
+        twice.stats.target_calls - twice.stats.target_cache_hits,
+        out.stats.target_calls
+    );
+    assert_eq!(twice.stats.binding_evaluations, out.stats.binding_evaluations);
+}
+
+#[test]
+fn reassignment_invalidates_function_cache() {
+    let src = "world w:\n    x = 2\nfn f(x) = x * k\nk = 3\ncompare f across w\nk = 5\ncompare f across w\n";
+    let out = ok(src);
+    assert!(out.contains("F: 6"), "{out}");
+    assert!(out.contains("F: 10"), "{out}");
+}
+
+#[test]
+fn violated_assumption_is_explicit() {
+    let src = "world p:\n    a = 5\n    b = 9\n    assume b <= a\nshow p.b\n";
+    let out = run(src);
+    let d = out.error.expect("assumption should fail");
+    assert_eq!(d.code, "E0401");
+    assert!(d.hint.unwrap_or_default().contains("b = 9"));
+}
+
+#[test]
+fn verify_and_require_failures_have_codes() {
+    assert_eq!(err_code("verify 1 + 1 == 3\n"), "E0403");
+    assert_eq!(err_code("require:\n    1 > 0\n    2 < 1\n"), "E0404");
+    let ok_out = run("verify 2 > 1\nrequire: true\n");
+    assert!(ok_out.error.is_none());
+}
+
+#[test]
+fn checks_are_reported_as_validated_never_proven() {
+    let out = run("verify 2 > 1\n");
+    let text = out.evidence.pretty();
+    assert!(text.contains("runtime_validated"), "{text}");
+    assert!(!text.contains("\"proven\""), "{text}");
+}
+
+#[test]
+fn effects_are_refused_inside_worlds() {
+    assert_eq!(
+        err_code("world w:\n    r = write_file(\"x.txt\", \"y\")\nshow w.r\n"),
+        "E0601"
+    );
+    assert_eq!(err_code("world w:\n    r = read_file(\"x.txt\")\nshow w.r\n"), "E0601");
+    assert_eq!(err_code("world w:\n    r = random()\nshow w.r\n"), "E0601");
+    assert_eq!(err_code("world w:\n    t = now()\nshow w.t\n"), "E0602");
+    let out = ok("world w:\n    asof \"2026-01-01\"\n    t = now()\nshow w.t\n");
+    assert_eq!(out, "2026-01-01\n");
+}
+
+#[test]
+fn do_pins_value_evaluated_in_parent() {
+    let src = "world a:\n    x = 1\n    y = x * 10\nworld b from a:\n    x = 2\n    do y = 7\nworld c from a:\n    x = 2\nshow b.y\nshow c.y\n";
+    assert_eq!(ok(src), "7\n20\n");
+}
+
+#[test]
+fn self_reference_reads_parent_definition() {
+    let src = "world a:\n    price = 100\nworld b from a:\n    price = price * 1.1\nshow b.price\nshow a.price\n";
+    assert_eq!(ok(src), "110\n100\n");
+}
+
+#[test]
+fn definitions_are_lazy_and_inherited() {
+    let src = "world a:\n    base = 10\n    total = base * 2\nworld b from a:\n    base = 50\nshow b.total\n";
+    assert_eq!(ok(src), "100\n");
+}
+
+#[test]
+fn semantic_id_ignores_names_but_not_definitions() {
+    let src = "world a: x = 1\nworld b: x = 1\nworld c: x = 2\nshow semantic_id(a) == semantic_id(b)\nshow semantic_id(a) == semantic_id(c)\n";
+    assert_eq!(ok(src), "true\nfalse\n");
+}
+
+#[test]
+fn shapley_contributions_sum_to_total_change() {
+    let src = "world a:\n    p = 10\n    q = 5\n    c = 3\nworld b from a:\n    p = 12\n    q = 7\n    c = 4\nmetric m = p * q - c * q\nexplain m from a to b\n";
+    let out = run(src);
+    assert!(out.error.is_none());
+    let rec = match &out.evidence {
+        Json::Obj(fields) => fields
+            .iter()
+            .find(|(k, _)| k == "records")
+            .map(|(_, v)| v.clone())
+            .unwrap(),
+        _ => panic!(),
+    };
+    let text = rec.pretty();
+    assert!(text.contains("\"causal_claim\": false"), "{text}");
+    // before = 35, after = 56; contributions must add up to +21.
+    assert!(out.stdout.contains("(+21)"), "{}", out.stdout);
+}
+
+#[test]
+fn unknown_names_get_a_suggestion() {
+    let out = run("quantity = 3\nshow quantiti\n");
+    let d = out.error.unwrap();
+    assert_eq!(d.code, "E0301");
+    assert!(d.hint.unwrap_or_default().contains("quantity"));
+}
+
+#[test]
+fn invalid_programs_get_understandable_errors() {
+    let out = run("x = f(1,\n");
+    let d = out.error.unwrap();
+    assert_eq!(d.code, "E0102");
+    let text = d.render("x = f(1,\n", "t.wlt");
+    assert!(text.contains("t.wlt:1:"), "{text}");
+    assert_eq!(err_code("world b from nope:\n    x = 1\n"), "E0318");
+    assert_eq!(err_code("world a {\n"), "E0101");
+    assert_eq!(err_code("show 1 / 0\n"), "E0202");
+    assert_eq!(err_code("show 9223372036854775807 + 1\n"), "E0201");
+}
+
+#[test]
+fn cycles_are_detected() {
+    assert_eq!(err_code("world a:\n    x = y\n    y = x\nshow a.x\n"), "E0310");
+}
+
+#[test]
+fn deep_recursion_is_an_error_not_a_crash() {
+    assert_eq!(err_code("fn f(n) = f(n + 1)\nf(0)\n"), "E0330");
+}
+
+#[test]
+fn closures_lists_and_records() {
+    let src = "xs = [3, 1, 2]\nshow sort(xs)\nshow map(xs, x => x * 2)\nr = {a: 1, b: \"t\"}\nshow r.b\nshow sum(filter(xs, fn(x) = x > 1))\nshow xs |> len\n";
+    assert_eq!(ok(src), "[1, 2, 3]\n[6, 2, 4]\nt\n5\n3\n");
+}
+
+/// Small deterministic generator for the property-style tests below.
+struct Lcg(u64);
+impl Lcg {
+    fn next(&mut self, bound: i64) -> i64 {
+        self.0 = self
+            .0
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
+        ((self.0 >> 33) as i64).rem_euclid(bound)
+    }
+}
+
+#[test]
+fn property_child_override_never_changes_parent() {
+    let mut g = Lcg(42);
+    for _ in 0..40 {
+        let (a, b, c) = (g.next(1000), g.next(1000), g.next(1000));
+        let src = format!(
+            "world p:\n    a = {a}\n    b = {b}\n    s = a + b\nworld k from p:\n    a = {c}\nshow p.s\nshow k.s\nshow p.s\n"
+        );
+        assert_eq!(ok(&src), format!("{}\n{}\n{}\n", a + b, c + b, a + b));
+    }
+}
+
+#[test]
+fn property_attribution_is_efficient() {
+    let mut g = Lcg(7);
+    for _ in 0..15 {
+        let v: Vec<i64> = (0..6).map(|_| g.next(50) + 1).collect();
+        let src = format!(
+            "world a:\n    x = {}\n    y = {}\n    z = {}\nworld b from a:\n    x = {}\n    y = {}\n    z = {}\nmetric m = x * y + z * x - y\nexplain m from a to b\n",
+            v[0], v[1], v[2], v[3], v[4], v[5]
+        );
+        let out = ok(&src);
+        let before = v[0] * v[1] + v[2] * v[0] - v[1];
+        let after = v[3] * v[4] + v[5] * v[3] - v[4];
+        let d = after - before;
+        let total = if d >= 0 { format!("(+{d})") } else { format!("({d})") };
+        assert!(out.contains(&total), "{out}");
+        // Sum the printed contributions.
+        let sum: f64 = out
+            .lines()
+            .filter(|l| l.starts_with("    ") && l.contains("(alone:"))
+            .map(|l| {
+                l.split(':')
+                    .nth(1)
+                    .unwrap()
+                    .split('(')
+                    .next()
+                    .unwrap()
+                    .trim()
+                    .parse::<f64>()
+                    .unwrap()
+            })
+            .sum();
+        assert!((sum - d as f64).abs() < 1e-6, "sum {sum} vs {d}\n{out}");
+    }
+}
+
+#[test]
+fn unknown_capability_is_rejected() {
+    assert_eq!(err_code("world v: allow network\n"), "E0319");
+}
+
+#[test]
+fn a_world_definition_has_one_value_per_run() {
+    let out = ok("world w:\n    seed 1\n    r = random()\nshow w.r == w.r\n");
+    assert_eq!(out, "true\n");
+}
+
+#[test]
+fn effectful_results_are_not_inherited() {
+    // `c` inherits `r` unchanged, but `r` performed an effect, so it is
+    // evaluated afresh in `c` (with `c`'s own seeded stream).
+    let out = run("world p:\n    seed 1\n    r = random()\nworld c from p: seed 2\nshow p.r\nshow c.r\n");
+    assert!(out.error.is_none());
+    assert_eq!(out.stats.inherited_reuses, 0, "{:?}", out.stats);
+    let lines: Vec<&str> = out.stdout.lines().collect();
+    assert_ne!(lines[0], lines[1]);
+}
+
+// ------------------------------------------------------------ Weltra 0.2
+
+#[test]
+fn one_line_worlds_with_with() {
+    let src =
+        format!("{MVP}bigger = baseline with quantity = 40, price = 90\ncompare profit across baseline, bigger\n");
+    let out = ok(&src);
+    assert!(out.contains("Profit: 2400"), "{out}");
+}
+
+#[test]
+fn eval_at_a_world() {
+    assert_eq!(
+        ok(&format!("{MVP}show quantity at expansion\n")).lines().last(),
+        Some("30")
+    );
+}
+
+#[test]
+fn power_percent_and_if_expressions() {
+    assert_eq!(
+        ok("show 2 ^ 10\nshow 2 ^ 3 ^ 2\nshow -2 ^ 2\nshow 15%\nshow if 3 > 2 then \"a\" else \"b\"\n"),
+        "1024\n512\n-4\n0.15\na\n"
+    );
+    assert_eq!(err_code("show (-8) ^ 0.5\n"), "E0209");
+}
+
+#[test]
+fn string_interpolation() {
+    assert_eq!(
+        ok("p = 800\nshow \"profit is {p + 1}, braces {{}}\"\n"),
+        "profit is 801, braces {}\n"
+    );
+}
+
+#[test]
+fn units_are_checked_and_combined() {
+    assert_eq!(
+        ok("show 3 m * 4 m\nshow 10 usd + 5 usd\nshow 9 [m/s^2] * 2 s\nshow (6 usd) / (2 usd)\n"),
+        "12 m^2\n15 usd\n18 m/s\n3\n"
+    );
+    assert_eq!(err_code("show 1 usd + 1 eur\n"), "E0210");
+    assert_eq!(err_code("show 1 usd + 1\n"), "E0210");
+    assert_eq!(err_code("show (2 m) ^ 0.5\n"), "E0211");
+    assert_eq!(ok("show 2 usd < 3 usd\nshow 2 usd == 2 eur\n"), "true\nfalse\n");
+    assert_eq!(
+        ok("show sum([1 usd, 2 usd])\nshow unit(4 [kg*m/s^2])\nshow magnitude(7 kg)\n"),
+        "3 usd\nkg*m/s^2\n7\n"
+    );
+}
+
+#[test]
+fn uncertainty_propagates_and_is_reproducible() {
+    let src = "x = 100 +- 10\ny = x * 2\nshow round(mean(y))\nshow round(sd(y))\nshow prob(x > 100) > 0.4 and prob(x > 100) < 0.6\n";
+    let a = ok(src);
+    assert_eq!(a, ok(src));
+    assert_eq!(a, "200\n20\ntrue\n");
+    assert_eq!(err_code("x = 1 +- 1\nif x > 0:\n    show 1\n"), "E0212");
+}
+
+#[test]
+fn common_random_numbers_across_worlds() {
+    // `noise` is inherited unchanged, so both worlds see the same samples
+    // and the difference is exact, with no sampling noise.
+    let src = "world a:\n    noise = 0 +- 50\n    v = 100 + noise\nworld b from a: v = 130 + noise\nshow round(sd(b.v - a.v), 9)\nshow round(mean(b.v - a.v), 9)\n";
+    assert_eq!(ok(src), "0\n30\n");
+}
+
+#[test]
+fn distributions_with_units() {
+    let out = ok("d = normal(100 usd, 5 usd)\nshow unit(d)\nshow round(magnitude(mean(d)))\n");
+    assert_eq!(out, "usd\n100\n");
+    assert_eq!(err_code("show normal(1 usd, 1 eur)\n"), "E0210");
+    assert_eq!(err_code("show uniform(5, 1)\n"), "E0214");
+}
+
+#[test]
+fn queries_filter_select_order_limit() {
+    let src = "rows = [{n: \"a\", v: 3}, {n: \"b\", v: 9}, {n: \"c\", v: 6}]\nshow from rows where v > 3 select n, w = v * 2 order by w desc\nshow from rows order by v limit 1\n";
+    assert_eq!(ok(src), "[{n: \"b\", w: 18}, {n: \"c\", w: 12}]\n[{n: \"a\", v: 3}]\n");
+}
+
+#[test]
+fn queries_group_by() {
+    let src = "rows = [{k: 1, v: 2}, {k: 2, v: 5}, {k: 1, v: 4}]\nshow from rows group by k select k, total = sum(v), n = len(rows) order by total desc\n";
+    assert_eq!(ok(src), "[{k: 1, n: 2, total: 6}, {k: 2, n: 1, total: 5}]\n");
+    assert_eq!(err_code("show from 3 select x\n"), "E0360");
+    assert_eq!(err_code("show from [{a: 1}] group by b select b\n"), "E0361");
+}
+
+#[test]
+fn sensitivity_ranks_inputs_by_swing() {
+    let src = format!("{MVP}sensitivity profit in baseline by 10%\n");
+    let out = ok(&src);
+    let tail: Vec<&str> = out.lines().skip_while(|l| !l.starts_with("Sensitivity")).collect();
+    assert_eq!(tail[1], "Base: 800");
+    assert!(
+        tail[2].trim_start().starts_with("price") && tail[2].ends_with("swing 400"),
+        "{out}"
+    );
+    assert!(
+        tail[4].trim_start().starts_with("cost") && tail[4].ends_with("swing 240"),
+        "{out}"
+    );
+}
+
+#[test]
+fn merge_combines_independent_changes_and_refuses_conflicts() {
+    let base = "world p:\n    a = 1\n    b = 2\n    s = a + b\nx = p with a = 10\ny = p with b = 20\n";
+    assert_eq!(ok(&format!("{base}m = merge(x, y)\nshow m.s\nshow p.s\n")), "30\n3\n");
+    assert_eq!(
+        ok(&format!(
+            "{base}m = merge(x, y)\nn = merge(y, x)\nshow m.s == n.s and m.a == n.a and m.b == n.b\n"
+        )),
+        "true\n"
+    );
+    assert_eq!(err_code(&format!("{base}z = p with a = 5\nm = merge(x, z)\n")), "E0350");
+}
+
+#[test]
+fn uncertain_compare_reports_probability_of_increase() {
+    let src = "world a:\n    d = 100 +- 10\n    r = d * 2\nworld b from a: r = d * 3\ncompare r across a, b\n";
+    let out = ok(src);
+    assert!(out.contains("P(increase) = 1"), "{out}");
+}

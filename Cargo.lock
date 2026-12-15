@@ -3,20 +3,20 @@
 version = 3
 
 [[package]]
-name = "aevora-cli"
-version = "0.1.0"
+name = "weltra-cli"
+version = "0.2.0"
 dependencies = [
- "aevora-runtime",
- "aevora-syntax",
+ "weltra-runtime",
+ "weltra-syntax",
 ]
 
 [[package]]
-name = "aevora-runtime"
-version = "0.1.0"
+name = "weltra-runtime"
+version = "0.2.0"
 dependencies = [
- "aevora-syntax",
+ "weltra-syntax",
 ]
 
 [[package]]
-name = "aevora-syntax"
-version = "0.1.0"
+name = "weltra-syntax"
+version = "0.2.0"

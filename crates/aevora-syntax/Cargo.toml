@@ -1,9 +1,0 @@
-[package]
-name = "aevora-syntax"
-description = "Lexer, parser, AST and diagnostics for the Aevora language"
-version.workspace = true
-edition.workspace = true
-license.workspace = true
-rust-version.workspace = true
-
-[dependencies]

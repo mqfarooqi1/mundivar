@@ -8,7 +8,7 @@ test and audit. Performance is secondary. The project must run offline and be
 easy to review.
 
 ## Decision
-Implement Aevora as a tree-walking interpreter in Rust, split into syntax,
+Implement Weltra as a tree-walking interpreter in Rust, split into syntax,
 runtime and CLI crates, with no third-party crates. JSON output, hashing and
 CSV parsing are small in-tree modules.
 

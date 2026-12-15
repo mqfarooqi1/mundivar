@@ -2,11 +2,11 @@
 
 ## Threat model
 
-Aevora programs are trusted to the same degree as a script the user runs:
+Weltra programs are trusted to the same degree as a script the user runs:
 **at top level a program may read and write any file the user can, and read
 the clock.** The interpreter is not a sandbox for hostile code.
 
-The protection Aevora does provide is narrower and intentional: **evaluating
+The protection Weltra does provide is narrower and intentional: **evaluating
 a hypothetical must not have unintended real-world effects.**
 
 ## Guarantees enforced by the runtime (tested)
@@ -25,7 +25,7 @@ a hypothetical must not have unintended real-world effects.**
 Source size 16 MiB; parser nesting 64; evaluation depth 300; `range` 10^7
 items; attribution at most 63 factors (exact at most 12). Limits turn
 adversarial input into diagnostics rather than crashes. There is **no** limit
-on total run time or memory: `while true {}` runs forever.
+on total run time or memory: a `while true:` loop that never breaks runs forever.
 
 ## Code safety
 

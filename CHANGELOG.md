@@ -1,19 +1,33 @@
 # Changelog
 
-## 0.1.0 — unreleased
+## 0.2.0 — unreleased
 
-First working prototype.
+The project is renamed **Weltra** (from Aevora, whose name collides with
+registered marks) and gets its own writing style. Programs written for 0.1
+do not parse in 0.2.
 
-- Lexer, parser and diagnostics with coded errors and hints.
-- Tree-walking interpreter: ints, floats, strings, lists, records, closures,
-  control flow, pipe operator.
-- Worlds: `world`, `extends`, `fork`, `intervene`, `assume`, `allow`, `asof`,
-  `seed`; lazy per-world definitions with super references; metrics and groups.
-- `compare` with changed-input reporting; `explain`; `explain change` with exact
-  and sampled Shapley attribution.
-- Evidence recording (`track`) and JSON export.
-- Runtime contracts: `assume`, `verify`, `require`.
-- Per-world effect permissions for file access, randomness and time.
-- Reuse of ancestor results for unchanged dependencies; function result cache.
-- CLI: `run`, `check`, `explain`, `world list`, `world compare`, `repl`.
-- Tests, examples with synthetic data, benchmark harness.
+- New syntax: indentation blocks after `:`, `world b from a:`, one-line
+  `fn f(x) = e`, `x => e` lambdas, `if c then a else b`, `elif`,
+  `compare t across a, b`, `explain t from a to b by f1, f2`, `bundle`,
+  `do x = e` (was `intervene`), `a with x = 1` (was `fork a { … }`),
+  `e at w` (was `eval e in w`), `require:` blocks.
+- Percent literals (`12%`), digit separators, `^` power operator, string
+  interpolation `"{expr}"`.
+- Units on numbers (`100 usd`, `9.8 [m/s^2]`) with dimension checking.
+- Uncertain values (`mean +- sd`, `normal`, `uniform`, `triangular`,
+  `lognormal`) as reproducible samples with common random numbers across
+  worlds; `prob`, `sd`, `quantile`, `samples`; uncertain `compare` output
+  with P(increase).
+- SQL-style queries: `from … where … group by … select … order by … limit`.
+- `sensitivity t in w by 10%` (one-at-a-time tornado table).
+- `merge(a, b)` with conflict detection (E0350).
+- Evidence version 2 records the seed and a source hash;
+  `weltra replay` checks a run reproduces its evidence.
+- CLI integration tests; REPL understands indented blocks.
+- File extension `.wlt`; binary `weltra`; crates `weltra-*`.
+
+## 0.1.0 — unreleased (as Aevora)
+
+First working prototype: worlds with lazy definitions, `compare` with changed
+inputs, Shapley attribution, evidence recording, runtime contracts, per-world
+effect permissions, reuse of unchanged results, CLI, tests, benchmarks.

@@ -1,117 +1,227 @@
-# Aevora language specification (v0.1)
+# Weltra language specification (v0.2)
 
 This document specifies the language as implemented in this repository. Where
 the implementation and this text disagree, that is a bug in one of them;
-please report it. Formal semantics of worlds are in [WORLD_ALGEBRA.md](WORLD_ALGEBRA.md).
+please report it. The semantics of worlds are in [WORLD_ALGEBRA.md](WORLD_ALGEBRA.md).
 
-## 1. Lexical structure
+Weltra source files use the extension `.wlt`.
 
-- Source is UTF-8, at most 16 MiB.
-- Comments run from `#` to the end of the line.
-- Integers: `42`, `1_000_000` (64-bit signed). Floats: `3.5`, `1e-3`, `2_500.75`.
-- Strings: `"..."` with escapes `\n`, `\t`, `\"`, `\\`.
+## 1. Writing style
+
+Weltra borrows its look from three languages its users already read:
+
+| From | What Weltra takes |
+|---|---|
+| Python | blocks by indentation after `:`; no braces, no semicolons |
+| SQL | queries as expressions: `from rows where … select … order by … limit …` |
+| R / spreadsheets | vectorised uncertain values; definitions that recompute when inputs change |
+
+and adds its own: **worlds** as the unit of "what if", units on numbers, and
+`mean +- sd` as a literal for an uncertain quantity.
+
+```
+world baseline:
+    price = 100 usd
+    demand = 20_000 +- 3_000
+    profit = (price - 55 usd) * demand - 600_000 usd
+
+world discount from baseline:
+    price = 90 usd
+
+compare profit across baseline, discount
+sensitivity profit in baseline by 10%
+```
+
+## 2. Lexical structure
+
+- Source is UTF-8, at most 16 MiB. Comments run from `#` to the end of the line.
+- Integers: `42`, `1_000_000` (64-bit signed). Floats: `3.5`, `1e-3`.
+- **Percent literal:** a number immediately followed by `%`, with no operand
+  after it, is a fraction: `10%` is `0.1`. `7 % 2` (with an operand) is the
+  remainder operator.
+- Strings: `"..."` with escapes `\n`, `\t`, `\"`, `\\`. A string containing
+  `{expr}` is an **interpolated string**; write `{{` and `}}` for literal braces.
 - Identifiers: a letter or `_`, then letters, digits or `_`.
-- Keywords: `fn return if else while for in world metric compare explain track
-  fork assume verify require eval and or not true false none break continue`.
-- Contextual words (keywords only in their position; otherwise ordinary names):
-  `extends across on between change attribute intervene allow asof seed show group`.
-- A statement ends at a newline, `;`, `}` or end of file. A `(` or `[` that
-  begins a new line starts a new statement rather than continuing a call or index.
+- Reserved words: `fn return if elif else while for in world metric compare
+  explain track assume verify require and or not true false none break
+  continue from where select order by limit group with at do`.
+- Contextual words (meaningful only in their position, otherwise ordinary
+  names): `show bundle sensitivity across to then allow asof seed desc asc`.
 
-## 2. Values
+### Layout
+
+- A block starts with `:` at the end of a line; its lines are indented further
+  (spaces only; a tab in indentation is E0006). It ends when a line returns to
+  an enclosing indentation; a line that matches no enclosing level is E0007.
+- A `:` followed by a statement on the same line is a one-statement block:
+  `if x > 3: break`.
+- Line breaks are ignored inside `( )`, `[ ]` and `{ }`.
+- A line that ends with an operator, `,`, or one of `and or not in with at by
+  from` continues on the next line.
+- A line that starts with a query clause (`where select order group limit`)
+  continues the previous line, unless it is an assignment such as `limit = 3`.
+
+## 3. Values
 
 | Type | Examples | Notes |
 |---|---|---|
 | `int` | `3`, `-7` | 64-bit; overflow is an error (E0201) |
-| `float` | `0.5`, `1e9` | IEEE-754 double; display rounds to 12 significant digits, computation does not |
+| `float` | `0.5`, `12%` | IEEE-754 double; display rounds to 12 significant digits, computation does not |
 | `bool` | `true`, `false` | |
 | `none` | `none` | absence of a value |
-| `str` | `"north"` | immutable |
+| `str` | `"north"`, `"p = {p}"` | immutable |
 | `list` | `[1, 2, 3]` | immutable; `+` concatenates |
 | `record` | `{region: "n", orders: 3}` | immutable; fields sorted by name |
-| `fn` | `fn(x) { return x }` | closures capture their defining scope |
+| `function` | `x => x * 2`, `fn(a, b) = a + b` | closures capture their defining scope |
 | `world` | `baseline` | a handle to a world |
+| `quantity` | `100 usd`, `9.8 [m/s^2]` | a number or distribution with a unit (section 6) |
+| `distribution` | `100 +- 10`, `uniform(1, 2)` | an uncertain value as 2,000 samples (section 7) |
 | tracked | `track e` | a value with an evidence record attached; behaves as its value |
 
 `1 == 1.0` is true. `/` always yields a float; `//` and `%` follow floor
-semantics (the sign of `%` follows the divisor). Division by zero is E0202.
+semantics. Division by zero is E0202.
 
-## 3. Expressions
+## 4. Expressions
 
 Precedence, lowest first:
 
-| Level | Operators |
+| Level | Form |
 |---|---|
+| lambda, conditional | `x => e`, `(a, b) => e`, `if c then a else b` |
+| at | `e at w` — evaluate `e` in world `w` |
+| with | `w with x = 1, do y = 2` — derive a world |
 | pipe | `a |> f(b)` means `f(a, b)`; `a |> f` means `f(a)` |
-| or | `or` (short-circuit) |
-| and | `and` (short-circuit) |
-| not | `not e` |
+| or, and, not | short-circuit, booleans only |
 | comparison | `== != < <= > >=` (not chainable: `a < b < c` is E0103) |
+| uncertainty | `mean +- sd` (also `±`) |
 | additive | `+ -` |
 | multiplicative | `* / // %` |
 | unary | `-e` |
+| power | `a ^ b`, right-associative: `2 ^ 3 ^ 2 = 512`; `-x ^ 2 = -(x ^ 2)` |
+| unit | `100 usd`, `3 m^2`, `9.8 [m/s^2]` |
 | postfix | call `f(x)`, index `xs[i]`, field `r.k` |
 
-Special forms:
+Other expression forms:
 
-- `fn (params) { body }` — anonymous function.
-- `track e` — evaluate `e` and attach evidence (section 7).
-- `fork base { items }` — a new world derived from `base` (section 5).
-- `eval e in w` — evaluate `e` with free names resolved in world `w`.
-- `w.name` on a world evaluates `name` in `w`. `rows.col` on a list of records
+- `fn(params) = e` — anonymous function with a one-line body.
+- `track e` — evaluate `e` and attach evidence (section 10).
+- `from src where … group by … select … order by … limit …` — a query (section 8).
+- `w.name` on a world evaluates `name` in `w`; `rows.col` on a list of records
   projects the column into a list.
 
-`and`, `or`, `not`, `if` and `while` require booleans (E0203); there is no
-truthiness.
+Conditions (`if`, `while`, `where`, `and`, `or`, `not`) need booleans (E0203);
+there is no truthiness. An uncertain condition is E0212 (section 7).
 
-## 4. Statements
+## 5. Statements
 
 ```
-x = expr                         # assignment (creates or rebinds in the current scope)
-fn name(a, b) { ... }            # function declaration
-return expr                      # inside a function
-if c { ... } else if d { ... } else { ... }
-while c { ... }
-for x in list_or_string { ... }
+x = expr                          # assignment
+fn name(a, b) = expr              # one-line function
+fn name(a, b):                    # block function
+    ...
+    return expr
+if c:  / elif d:  / else:         # blocks
+while c:
+for x in list_or_string:
 break / continue
-show expr                        # print a value
-world name [extends parent] { items }
-metric name = expr               # a named definition usable in any world
-group name = [a, b, c]           # names attributed together
-compare target across { w1, w2, ... }
-compare w1, w2 on target         # same, alternative spelling
-explain expr
-explain change target between w1 and w2 [attribute [g1, x, ...]]
-assume expr                      # top level: checked once
+show expr                         # print a value
+world name:                       # a root world
+world name from parent:           # a derived world
+world name = expr                 # bind a world value, e.g. `world e = b with q = 3`
+metric name = expr                # a named definition usable in any world
+bundle name = [a, b, c]           # names attributed together
+compare target across w1, w2, ...
+explain expr                      # print a tracked value's evidence
+explain target from w1 to w2 [by f1, f2, ...]
+sensitivity target in w [by 10%]
+assume expr                       # top level: checked once
 verify expr
-require { e1, e2, ... }
+require: e1, e2                   # or an indented list of conditions
 ```
 
-## 5. Worlds
+## 6. Worlds
 
-World items are separated by newlines, `,`, `;` or simply juxtaposed on one line:
+World items, one per line in the block (or `;`-separated on one line):
 
 | Item | Meaning |
 |---|---|
 | `name = expr` | a lazy definition, evaluated in whichever world reads it |
-| `intervene name = expr` | `expr` is evaluated once in the parent; the result replaces `name` (do-style) |
+| `do name = expr` | an intervention: `expr` is evaluated once in the parent and pins `name` |
 | `assume expr` | an assumption checked whenever the world (or a descendant) is used |
-| `allow fs_read, fs_write` | capabilities granted to code running in this world and its descendants |
+| `allow fs_read, fs_write` | capabilities for code running in this world and its descendants |
 | `asof expr` | the value `now()` returns in this world |
-| `seed expr` | seed of this world's random stream |
+| `seed expr` | seed of this world's `random()` stream |
+
+`base with x = 1, do y = 2` derives an unnamed world; assigned to a variable
+it takes the variable's name. `merge(a, b)` derives a child of `a` that also
+carries what `b` changed since their common ancestor; a name changed
+differently on both sides is E0350.
 
 Name resolution inside a world: local variables of the running function, then
-the world's definitions (walking up `extends`), then global variables, then
+the world's definitions (walking up to the root), then global variables, then
 builtins. A definition that refers to its own name (`price = price * 1.1`)
 reads the definition it overrides in the parent.
 
-`compare f across {...}` where `f` is a global function fills each parameter
+`compare f across ...` where `f` is a global function fills each parameter
 from the world definition of the same name (E0311 if one is missing).
 Otherwise the target is evaluated as an expression in each world.
 
-A `fork` assigned to a variable takes the variable's name.
+### Units
 
-## 6. Contracts
+A number followed directly by a name is a quantity: `100 usd`, `3 m^2`. A
+compound unit goes in brackets: `9.8 [m/s^2]`, `4 [kg*m/s^2]`.
+
+- `+`, `-`, `%`, `//` and comparisons need equal units (E0210 otherwise).
+  `1 usd + 1` is an error: a plain number is not silently a currency.
+- `*` and `/` combine units; units that cancel disappear: `(6 usd) / (2 usd)` is `3`.
+- `^` needs a plain, whole exponent when the base has a unit (E0211).
+- `==` between different units is `false`.
+- Units are checked, never converted: there is no `km` to `m` conversion yet.
+
+### Uncertainty
+
+`mean +- sd` (or `normal(mean, sd)`, `uniform(lo, hi)`,
+`triangular(lo, mode, hi)`, `lognormal(mu, sigma)`) is a distribution of
+2,000 samples. Arithmetic and comparisons work sample by sample, with plain
+numbers broadcast; a comparison yields a probability (a boolean distribution).
+
+- Samples are seeded from the program seed and the source position of the
+  expression that made them, so runs are reproducible, and an uncertain input
+  that a child world inherits gives the same samples in both worlds (common
+  random numbers). The difference between the worlds then carries no sampling
+  noise from that input.
+- Using an uncertain value as a condition is E0212; decide on a probability
+  (`prob(profit > 0) > 0.95`) or a summary (`mean(profit) > 0`).
+- Summaries: `mean sd quantile(x, q) prob samples`.
+- Display: `301800 ± 140000 [90%: 80970 … 524300]` — mean ± standard
+  deviation and the 5th–95th percentile range, rounded for display only.
+- `compare` reports a change between uncertain results as mean ± sd and
+  `P(increase)`. Attribution and sensitivity use means.
+
+## 7. Queries
+
+```
+from rows
+    where region != "east"
+    select region, revenue = orders * price
+    order by revenue desc
+    limit 2
+```
+
+- `rows` must be a list of records (E0360). Inside the clauses, each row's
+  fields are plain names, and `row` is the whole record.
+- `where` keeps rows whose condition is true.
+- `select a, b = e` builds the output records; without `select`, rows pass through.
+- `group by k1, k2` groups rows; inside `select`, `k1` is the group's key and
+  every other field is the list of that field's values, so `sum(orders)` and
+  `len(rows)` work. A row without a group field is E0361.
+- `order by e [desc]` sorts stably by output fields (several keys allowed);
+  `limit n` keeps the first `n` (E0362 if `n` is not a whole number ≥ 0).
+
+Queries are expressions: they can be world definitions, and are then
+re-evaluated per world like any other definition.
+
+## 8. Contracts
 
 `assume`, `verify` and `require` evaluate a boolean expression.
 
@@ -120,33 +230,35 @@ A `fork` assigned to a variable takes the variable's name.
 - every outcome is logged with status `runtime_validated` or `violated` and
   `"proof": "none: checked by evaluation at run time, not proven"`.
 
-World assumptions are checked the first time a world (or any world inheriting
-the assumption) is evaluated, against that world's own definitions.
+## 9. Evidence and replay
 
-## 7. Evidence
+A tracked value's evidence records the expression and line, the world, the
+definitions read (name, value, defining world, kind), effects, functions
+called, checks, data sources (path, FNV-1a hash, size, rows) and the evidence
+of tracked values it was derived from.
 
-A tracked value's evidence records: the expression and line, the world, the
-definitions read (name, value, defining world, kind: input / derived /
-intervention / metric), effects performed, functions called, checks run, data
-sources (path, FNV-1a 64-bit hash, bytes, rows), and the evidence of tracked
-values it was derived from. Arithmetic on tracked values yields tracked values.
+`weltra run --evidence out.json` writes
+`{"weltra_evidence_version": 2, "seed": n, "source_fnv64": "…", "records": [...]}`.
+`compare` records separate `recorded` dependencies from the `inferred` change
+summary. `weltra replay file.wlt out.json` re-runs with the recorded seed and
+reports whether every evidence line is reproduced, and whether the source
+changed since.
 
-`aevora run --evidence out.json` writes `{"aevora_evidence_version": 1,
-"records": [...]}`. `compare` records separate the `recorded` dependencies
-(observed during evaluation) from the `inferred` change summary (derived by
-comparing recordings).
+## 10. Attribution and sensitivity
 
-## 8. Attribution
+`explain t from a to b [by f1, f2]` finds the definitions that differ
+between `a` and `b` (or the bundles and names listed after `by`; unclaimed
+definitions form `other`), builds hybrid worlds taking each subset from `b`
+and the rest from `a`, and reports Shapley values: exact up to 12 factors,
+256 sampled permutations with a fixed seed and standard errors above that.
+Contributions sum to the total change. JSON output carries
+`"causal_claim": false`.
 
-`explain change m between a and b` finds the definitions that differ between
-`a` and `b` (or the groups named by `attribute`; unclaimed definitions form
-`other`), builds hybrid worlds that take each subset of them from `b` and the
-rest from `a`, evaluates `m` in each, and reports Shapley values. Exact for up
-to 12 factors (2^n evaluations); above that, 256 sampled permutations with a
-fixed seed and a standard error. Contributions sum to the total change
-(efficiency). JSON output carries `"causal_claim": false`.
+`sensitivity t in w [by 10%]` moves each input that `t` read in `w` down and
+up by the fraction (default 10%), one at a time, in hypothetical child worlds,
+and lists the inputs by the swing of `t`. It shows no interactions.
 
-## 9. Effects
+## 11. Effects
 
 | Effect | Builtins | Inside a world | Top level |
 |---|---|---|---|
@@ -156,32 +268,38 @@ fixed seed and a standard error. Contributions sum to the total change
 | random | `random` | needs `seed` (E0601) | deterministic stream, `seed(n)` |
 | clock | `now` | returns `asof`; E0602 without it | real UTC time |
 
-Results that performed effects are never reused from cache.
+Distributions are not an effect: their samples are a deterministic function
+of the program seed and source position.
 
-## 10. Builtins
+## 12. Builtins
 
 `print len sum mean min max abs round sqrt floor ceil range map filter reduce
 sort reverse keys values str int float type push join contains read_file
-write_file load_csv random now seed semantic_id worlds`.
+write_file load_csv random now seed semantic_id worlds normal uniform
+triangular lognormal prob sd quantile samples magnitude unit merge`.
 
-## 11. Diagnostics
+`sum`, `mean`, `min` and `max` accept quantities with one unit; `mean` and
+`sd` accept distributions.
+
+## 13. Diagnostics
 
 Errors are rendered as `error[CODE]: message`, the file position, the source
-line with a caret, and a hint where one helps. Codes by range:
+line with a caret, and a hint where one helps.
 
 | Range | Area |
 |---|---|
-| E0001–E0005 | lexing (source too large, bad number, unterminated string, unknown escape, unexpected character) |
-| E0101–E0107 | parsing (unexpected token, unclosed bracket, chained comparison, nesting too deep, duplicates) |
-| E0201–E0207 | values and operators (overflow, division by zero, type errors) |
-| E0301–E0341 | names, worlds, calls (unknown name, cycles, duplicate worlds, arity, recursion depth) |
+| E0001–E0008 | lexing (size, numbers, strings, escapes, characters, tabs, indentation, interpolation) |
+| E0101–E0110 | parsing (unexpected token, unclosed bracket, chained comparison, nesting, duplicates, missing block, bad unit, `group by` without `select`) |
+| E0201–E0214 | values and operators (overflow, division by zero, types, units, uncertain conditions, distribution parameters) |
+| E0301–E0362 | names, worlds, calls, queries, `merge` conflicts |
 | E0401–E0404 | contracts |
-| E0501–E0504 | attribution |
+| E0501–E0505 | attribution and sensitivity |
 | E0601–E0603 | effects |
 | E0701–E0707 | builtins and data |
-| W0301 | `aevora check`: a name never defined anywhere |
+| W0301 | `weltra check`: a name never defined anywhere |
 
-## 12. Limits
+## 14. Limits
 
-Nesting depth 64 in the parser; call/evaluation depth 300; `range` at most
-10,000,000 items; exact attribution up to 12 factors, at most 63 factors.
+Parser nesting depth 32; call and evaluation depth 300; `range` at most
+10,000,000 items; exact attribution up to 12 factors, at most 63; 2,000
+samples per distribution.

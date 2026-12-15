@@ -2,9 +2,9 @@
 
 ```
 crates/
-  aevora-syntax/    lexer → parser → AST, canonical printer, diagnostics
-  aevora-runtime/   interpreter, worlds, evidence, attribution, builtins, static check
-  aevora-cli/       the `aevora` binary
+  weltra-syntax/    lexer → parser → AST, canonical printer, diagnostics
+  weltra-runtime/   interpreter, worlds, evidence, attribution, builtins, static check
+  weltra-cli/       the `weltra` binary
 examples/           runnable programs (+ synthetic data)
 ```
 
@@ -12,10 +12,18 @@ No third-party crates are used.
 
 ## Syntax crate
 
-- `lexer.rs` — tokens with a `nl_before` flag (statements end at newlines).
-- `parser.rs` — hand-written recursive descent with precedence climbing;
-  nesting depth limited to 64 to turn adversarial input into E0104 rather than
-  a stack overflow.
+- `lexer.rs` — two passes. `raw_tokens` produces tokens, each with a `glued`
+  flag (no whitespace before it) and, at the start of a line, its indentation;
+  it also turns `10%` into `0.1` and splits interpolated strings into literal
+  parts and `{…}` holes. `layout` then inserts `Newline`, `Indent` and
+  `Dedent`, ignoring line breaks inside brackets and after a trailing
+  operator, and joining lines that start with a query clause. `lex_fragment`
+  lexes an interpolation hole with spans shifted into the original file.
+- `parser.rs` — hand-written recursive descent with precedence climbing.
+  Units are parsed after number literals (a name, or a bracketed compound);
+  contextual words (`show`, `bundle`, `sensitivity`, `across`, `to`, `then`…)
+  are recognised by position. Nesting depth is limited to 32 to turn
+  adversarial input into E0104 rather than a stack overflow.
 - `printer.rs` — canonical text of expressions. This text, not source
   formatting, feeds semantic world ids, so whitespace and comments do not change
   a world's identity.
@@ -27,11 +35,12 @@ No third-party crates are used.
 | Module | Role |
 |---|---|
 | `value.rs` | `Value` (reference-counted, immutable), scopes, world frames |
+| `numeric.rs` | quantities with units, distributions as samples, seeding, summaries |
 | `interp.rs` | statements, expressions, world lookup and caching, compare, explain, contracts |
 | `evidence.rs` | the `Recorder` stack and `Evidence` records |
 | `attribution.rs` | exact and sampled Shapley values over a coalition function |
 | `builtins.rs` | builtin functions and the effect policy |
-| `check.rs` | static checks for `aevora check` |
+| `check.rs` | static checks for `weltra check` |
 | `json.rs` | a small JSON value and printer for evidence output |
 | `hash.rs` | FNV-1a 64-bit hashing for semantic ids and source fingerprints |
 
@@ -58,7 +67,7 @@ transitively read.
 
 ### Hybrid worlds for attribution
 
-`explain change` creates hidden worlds (`origin = "hybrid"`) whose parent is
+`explain … from … to` and `sensitivity` create hidden worlds (`origin = "hybrid"`) whose parent is
 the "from" world and whose definitions are the selected factors **pinned as
 values** computed in their source world. Hybrids are excluded from
 `world list`.
@@ -67,7 +76,21 @@ values** computed in their source world. Hybrids are excluded from
 
 Argument parsing by hand; each command parses, runs on a thread with a
 256 MiB stack (evaluation is recursive), and renders diagnostics with the
-source. The REPL keeps one interpreter and reads until brackets balance.
+source. The REPL keeps one interpreter and reads until brackets balance and,
+after a line ending in `:`, until a blank line. `replay` re-runs a program
+with the seed recorded in an evidence file and compares the evidence line by
+line.
+
+### Quantities and distributions
+
+`binop` handles plain values; when either side is a quantity or a
+distribution it hands over to `numeric::binop`, which strips units, applies
+the unit rule, recurses on the magnitudes (which may be distributions) and
+re-attaches the result unit. Distribution arithmetic is a loop over the two
+sample vectors with scalars broadcast. A distribution's samples come from a
+SplitMix-style generator seeded by `(program seed, start and end offset of
+the creating expression)`, so the same source expression yields the same
+samples in every world and every run.
 
 ## Decisions
 

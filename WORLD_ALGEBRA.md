@@ -1,9 +1,9 @@
 # Computational world algebra
 
-This note defines the world operations of Aevora precisely enough to test
-against. It describes the implementation in `crates/aevora-runtime/src/interp.rs`.
+This note defines the world operations of Weltra precisely enough to test
+against. It describes the implementation in `crates/weltra-runtime/src/interp.rs`.
 Statements are labelled **(tested)** where an automated test in
-`crates/aevora-runtime/tests/semantics.rs` exercises them. Nothing here is
+`crates/weltra-runtime/tests/semantics.rs` exercises them. Nothing here is
 machine-proven.
 
 ## 1. Objects
@@ -44,21 +44,24 @@ reference) is an error E0310. **(tested)**
 
 | Operation | Syntax | Definition |
 |---|---|---|
-| world | `world W { items }` | `parent = ⊥`, `D` from items |
-| extend | `world C extends P { items }` | `parent = P`, `D` from items (shadowing `P`) |
-| fork | `fork P { items }` | anonymous `extend` |
+| world | `world W:` items | `parent = ⊥`, `D` from items |
+| derive | `world C from P:` items | `parent = P`, `D` from items (shadowing `P`) |
+| with | `P with x = e, …` | anonymous derive |
+| merge | `merge(A, B)` | `parent = A`, `D` = the definitions `B` changed since the common ancestor `M` of `A` and `B`; error E0350 if some `x` is defined in both `A…M` and `B…M` with different canonical text |
 | assume | item `assume e` | adds `e` to `A`; checked in every world that inherits it |
-| intervene | item `intervene x = e` | `D(x) = Fixed(⟦e⟧P)`: evaluated once in the parent, not re-evaluated in descendants |
-| compare | `compare t across {W1..Wn}` | `[(Wi, ⟦t⟧Wi)]` plus, for `i>1`, the changed-input set `Δ(W1, Wi, t)` |
-| explain | `explain change t between A and B` | Shapley decomposition of `⟦t⟧B − ⟦t⟧A` over `Δdefs(A, B)` |
-| verify | `verify e` / `require {…}` | evaluate; error if false |
-| replay | re-running a program | same source + same seed ⇒ same output (see §6) |
+| do | item `do x = e` | `D(x) = Fixed(⟦e⟧P)`: evaluated once in the parent, not re-evaluated in descendants |
+| at | `e at W` | `⟦e⟧W` |
+| compare | `compare t across W1, …, Wn` | `[(Wi, ⟦t⟧Wi)]` plus, for `i>1`, the changed-input set `Δ(W1, Wi, t)` |
+| explain | `explain t from A to B [by …]` | Shapley decomposition of `⟦t⟧B − ⟦t⟧A` over `Δdefs(A, B)` |
+| sensitivity | `sensitivity t in W by δ` | for each input `x` that `t` read in `W`: `⟦t⟧` in `W` with `x` fixed to `(1−δ)⟦x⟧W` and to `(1+δ)⟦x⟧W` |
+| verify | `verify e` / `require:` | evaluate; error if false |
+| replay | `weltra replay` | same source + same seed ⇒ same evidence (see §6) |
 
 **Invariant 1 (parent immutability).** For every program, after
-`world C extends P {…}` or `fork P {…}`, `⟦x⟧P` is unchanged for all `x`.
+`world C from P:` or `P with …`, `⟦x⟧P` is unchanged for all `x`.
 **(tested, including a randomized property test)**
 
-**Invariant 2 (intervention).** If `C` intervenes on `x`, then `⟦x⟧C` equals
+**Invariant 2 (intervention).** If `C` has `do x = e`, then `⟦x⟧C` equals
 the parent's value at intervention time, whatever other definitions `C`
 changes. **(tested)**
 
@@ -72,7 +75,7 @@ branch not taken in either world is not reported.
 
 ## 6. Identity
 
-Aevora separates four identities:
+Weltra separates four identities:
 
 | Identity | What it is | Where |
 |---|---|---|
@@ -112,8 +115,24 @@ one-at-a-time effect `v({i}) − v(∅)` and the interaction residual.
 This is a decomposition of a deterministic function of the program's
 definitions. It carries no causal claim about the system being modelled.
 
-## 9. Not yet defined
+**Merge.** `merge(A, B)` is tested to combine independent changes and to
+refuse conflicting ones. It is not commutative in naming (the result is a
+child of `A`), but for conflict-free inputs `⟦x⟧merge(A,B) = ⟦x⟧merge(B,A)`
+for every `x` that `A` or `B` changed. This equality is argued from the
+definition, not tested exhaustively. **(tested: `merge_combines_independent_changes_and_refuses_conflicts`)**
 
-`merge` of two sibling worlds, `publish` of a world to persistent storage,
-and stability analysis (sensitivity of a result to perturbations) are part of
-the intended algebra but are not implemented; see [ROADMAP.md](ROADMAP.md).
+## 9. Uncertain values across worlds
+
+A distribution created by expression `e` has samples determined by the
+program seed and the source position of `e`. If `C` inherits a definition
+from `P` unchanged, both worlds evaluate the same expression and get
+identical samples; differences between `⟦t⟧P` and `⟦t⟧C` then contain no
+sampling noise from that definition. **(tested:
+`common_random_numbers_across_worlds`)** Two *different* expressions get
+independent samples even if they describe the same distribution.
+
+## 10. Not yet defined
+
+`publish` of a world to persistent storage, and correlation between
+independently declared uncertain inputs, are not implemented; see
+[ROADMAP.md](ROADMAP.md).

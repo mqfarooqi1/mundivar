@@ -1,0 +1,10 @@
+[package]
+name = "weltra-runtime"
+description = "World-aware interpreter, evidence tracking and change attribution for Weltra"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+weltra-syntax = { path = "../weltra-syntax" }

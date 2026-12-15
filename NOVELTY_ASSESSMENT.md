@@ -1,7 +1,7 @@
 # Novelty assessment
 
 This assessment is deliberately conservative. It does **not** claim that
-Aevora is the first language of its kind.
+Weltra is the first language of its kind.
 
 ## What is not new
 
@@ -16,6 +16,12 @@ Aevora is the first language of its kind.
 | do-style intervention | Pearl's do-operator |
 | Effect tracking | Effect systems such as Koka |
 | Content-derived identity | Unison, Git, content-addressed storage |
+| Units of measure with dimension rules | F# units of measure (Kennedy); Frink; Pint |
+| Uncertain inputs propagated by sampling | Guesstimate, Squiggle; Monte Carlo add-ins |
+| Common random numbers when comparing alternatives | Standard simulation practice (e.g. Law) |
+| Query expressions in a general language | LINQ, dplyr, PRQL |
+| Indentation-defined blocks | Landin's off-side rule; Python, Haskell |
+| One-at-a-time sensitivity tables | Decision analysis ("tornado" diagrams) |
 
 ## What may be distinctive
 
@@ -31,13 +37,20 @@ rather than libraries:
 4. evidence that separates **recorded** from **inferred** facts and labels
    checks `runtime_validated`, never `proven`;
 5. a semantic world identity separate from names, execution and cache keys.
+6. uncertainty that follows the world semantics: an inherited uncertain
+   definition is the same expression and therefore gets the same samples in
+   parent and child, so common random numbers come from inheritance rather
+   than from a separate setting, and `compare` reports P(increase);
+7. units, uncertainty and worlds checked together in one arithmetic, so that
+   a scenario comparison of `usd` results refuses to mix in `eur`.
 
 ## Evidence status
 
 - No literature survey of scenario-modelling languages (finance, operations
-  research, system dynamics) has been done. Such tools may already combine
+  research, system dynamics) or of uncertainty-aware estimation languages has
+  been done. Such tools may already combine
   several of the points above. Until that survey is done, the honest claim is:
-  *Aevora is an integration of known ideas whose combination we have not found
+  *Weltra is an integration of known ideas whose combination we have not found
   elsewhere in the sources listed in RESEARCH_AND_PRIOR_ART.md.*
 - No user study supports any usability benefit.
 - Performance claims are limited to the measurements in BENCHMARKS.md.

@@ -1,0 +1,15 @@
+[package]
+name = "weltra-cli"
+description = "The `weltra` command-line tool"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "weltra"
+path = "src/main.rs"
+
+[dependencies]
+weltra-syntax = { path = "../weltra-syntax" }
+weltra-runtime = { path = "../weltra-runtime" }
