@@ -469,6 +469,29 @@ fn static_warnings_match_runtime_errors() {
             "E0210",
         ),
         ("double = x => x * 2\nshow double(3 usd) + 1 eur\n", "W0210", "E0210"),
+        (
+            "fn t(p) = p * 1.2\nshow sum(map([1 usd, 2 usd], t)) + 1 eur\n",
+            "W0210",
+            "E0210",
+        ),
+        ("show reduce([1 usd], 0 eur, (a, x) => a + x)\n", "W0210", "E0210"),
+        (
+            "show mean(filter([1 usd, 3 usd], p => p > 2 usd)) + 1 eur\n",
+            "W0210",
+            "E0210",
+        ),
+        ("show [1 usd, 2 usd][1] + 1 eur\n", "W0210", "E0210"),
+        (
+            "fn s(xs, k):\n    return map(xs, x => x * k)\nshow s([1 usd], 2 m)[0] + 1 usd\n",
+            "W0210",
+            "E0210",
+        ),
+        ("d = 10 usd +- 1 usd\nshow quantile(d, 0.5) + 1 eur\n", "W0210", "E0210"),
+        ("show max(1 usd, 3 usd) + 1 eur\n", "W0210", "E0210"),
+        ("fn f(d: m) = d\nshow f(3 s)\n", "W0217", "E0217"),
+        ("fn f(d: m) = d\nshow f(3)\n", "W0217", "E0217"),
+        ("fn f(d: m) -> s = d\nshow f(3 m)\n", "W0217", "E0217"),
+        ("fn f(d: m) -> m = d * 2\nshow f(3 m) + 1 usd\n", "W0210", "E0210"),
     ];
     for (src, warning, error) in cases {
         let found: Vec<&str> = weltra_runtime::check::check(&weltra_syntax::parse(src).unwrap())
@@ -564,4 +587,23 @@ fn unpublishable_worlds_are_refused() {
         std::fs::metadata(&path).is_err(),
         "nothing is written when publishing fails"
     );
+}
+
+#[test]
+fn declared_units_are_checked_when_functions_run() {
+    let pre = "unit km = 1000 m\nunit h = 3600 s\nfn speed(d: km, t: h) -> [km/h] = d / t\n";
+    // any unit of the same dimension is accepted
+    assert_eq!(
+        ok(&format!("{pre}show speed(42195 m, 10800 s) as [km/h]\n")),
+        "14.065\n"
+    );
+    for bad in [
+        "show speed(42 km, 3)\n",
+        "show speed(3 h, 42 km)\n",
+        "show speed(\"far\", 3 h)\n",
+        "fn wrong(d: m) -> s = d\nshow wrong(3 m)\n",
+        "f = fn(x: usd) = x\nshow map([1 eur], f)\n",
+    ] {
+        assert_eq!(err_code(&format!("{pre}{bad}")), "E0217", "{bad}");
+    }
 }

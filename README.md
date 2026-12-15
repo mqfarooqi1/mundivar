@@ -75,7 +75,9 @@ The comparison lists only inputs the result actually read.
   world against that world's `base`; unchanged results are reused, not recomputed.
 - **Units**: `100 usd`, `9.8 [m/s^2]`; adding `usd` to `eur` or to a plain
   number is an error; `*` and `/` combine units; `unit km = 1000 m` relates
-  units, `d as km` converts and `show d in km` displays. `weltra check` finds unit mismatches in
+  units, `d as km` converts and `show d in km` displays;
+  `fn speed(d: km, t: h) -> [km/h]` declares the units a function takes and
+  returns. `weltra check` finds unit mismatches in
   every world before the program runs.
 - **Uncertainty**: `20_000 +- 3_000`, `uniform(1, 2)`, … propagate through
   arithmetic as samples, reproducibly; comparisons give probabilities;

@@ -130,6 +130,10 @@ pub struct Query {
 pub struct FnDef {
     pub name: Option<String>,
     pub params: Vec<String>,
+    /// Declared parameter units, `fn f(d: km)`, one entry per parameter.
+    pub units: Vec<Option<Unit>>,
+    /// Declared result unit, `fn f(d: km) -> km`.
+    pub returns: Option<Unit>,
     pub body: Block,
     pub span: Span,
 }

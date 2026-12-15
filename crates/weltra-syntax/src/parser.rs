@@ -607,6 +607,7 @@ impl Parser {
     fn fn_rest(&mut self, name: Option<String>, start: Span) -> PResult<(FnDef, bool)> {
         self.expect_sym(Sym::LParen, "`(`")?;
         let mut params: Vec<String> = Vec::new();
+        let mut units: Vec<Option<Unit>> = Vec::new();
         while !self.is_sym(Sym::RParen) {
             let (p, span) = self.ident("a parameter name")?;
             if params.contains(&p) {
@@ -617,11 +618,23 @@ impl Parser {
                 ));
             }
             params.push(p);
+            units.push(if self.eat_sym(Sym::Colon) {
+                Some(self.named_unit("`:`")?)
+            } else {
+                None
+            });
             if !self.eat_sym(Sym::Comma) {
                 break;
             }
         }
         self.expect_sym(Sym::RParen, "`)` or `,`")?;
+        let returns = if self.is_sym(Sym::Minus) && self.peek_at(1).tok == Tok::Sym(Sym::Gt) {
+            self.advance();
+            self.advance();
+            Some(self.named_unit("`->`")?)
+        } else {
+            None
+        };
         if self.eat_sym(Sym::Assign) {
             let e = self.expr()?;
             let span = e.span;
@@ -635,6 +648,8 @@ impl Parser {
                 FnDef {
                     name,
                     params,
+                    units,
+                    returns,
                     body,
                     span: start,
                 },
@@ -646,6 +661,8 @@ impl Parser {
             FnDef {
                 name,
                 params,
+                units,
+                returns,
                 body,
                 span: start,
             },
@@ -742,7 +759,9 @@ impl Parser {
         Ok(mk(
             ExprKind::Lambda(Rc::new(FnDef {
                 name: None,
+                units: vec![None; params.len()],
                 params,
+                returns: None,
                 body,
                 span: start,
             })),
@@ -1342,6 +1361,28 @@ mod tests {
         assert!(set_expr_spans(&mut back, &spans));
         assert_eq!(expr_spans(&back), spans);
         assert!(!set_expr_spans(&mut back, &spans[1..]));
+    }
+
+    #[test]
+    fn declared_units_on_functions() {
+        let p = parse(
+            "fn speed(d: km, t: h) -> [km/h] = d / t\nfn g(a, b: m^2):\n    return a\nf = fn(x: usd) -> usd = x\n",
+        )
+        .unwrap();
+        let StmtKind::Fn(f) = &p.stmts[0].kind else { panic!() };
+        assert_eq!(f.units, vec![Some(vec![("km".into(), 1)]), Some(vec![("h".into(), 1)])]);
+        assert_eq!(f.returns, Some(vec![("h".into(), -1), ("km".into(), 1)]));
+        let StmtKind::Fn(g) = &p.stmts[1].kind else { panic!() };
+        assert_eq!(g.units, vec![None, Some(vec![("m".into(), 2)])]);
+        assert_eq!(g.returns, None);
+        // an annotated anonymous function prints in a form that keeps its units
+        let StmtKind::Assign { value, .. } = &p.stmts[2].kind else {
+            panic!()
+        };
+        let text = crate::printer::expr_to_string(value);
+        assert_eq!(text, "fn(x: usd) -> usd = x");
+        assert_eq!(crate::printer::expr_to_string(&parse_expression(&text).unwrap()), text);
+        assert!(parse("fn f(x:) = x\n").is_err());
     }
 
     #[test]

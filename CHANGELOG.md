@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Declared function units, `fn speed(d: km, t: h) -> [km/h]`, checked when
+  the function runs (E0217) and by `weltra check` (W0217).
+- `weltra check` follows units through list elements and through functions
+  passed to `map`, `filter` and `reduce`.
+
 - `weltra check` follows units through block functions and top-level
   lambdas; branch-dependent and loop-carried locals stay unknown.
 - `weltra world list --json`.

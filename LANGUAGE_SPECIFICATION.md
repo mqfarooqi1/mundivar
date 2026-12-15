@@ -121,6 +121,7 @@ fn name(a, b) = expr              # one-line function
 fn name(a, b):                    # block function
     ...
     return expr
+fn speed(d: km, t: h) -> [km/h] = d / t   # declared units (E0217)
 if c:  / elif d:  / else:         # blocks
 while c:
 for x in list_or_string:
@@ -188,6 +189,11 @@ compound unit goes in brackets: `9.8 [m/s^2]`, `4 [kg*m/s^2]`.
 - `e as u` gives the magnitude of `e` in unit `u` as a plain number:
   `42195 m as km` is `42.195`, and `trip.distance / trip.time as [km/h]`
   converts a speed. If the dimensions differ, it is E0216.
+- A parameter or result may declare a unit: `fn f(d: km, t: h) -> [km/h]`.
+  When the function runs, each annotated argument and the result must be a
+  number whose unit has the declared dimension (`km` accepts `m`), else
+  E0217; a plain number does not match a declared unit. Anonymous `fn(…)`
+  functions take annotations too; `x => e` lambdas do not.
 - Results display in base units unless shown with `show e in km`, which
   prints the converted value with that unit. Undefined unit names are unrelated to each
   other: `km` and `m` are only connected by a `unit` definition.
@@ -341,9 +347,10 @@ line with a caret, and a hint where one helps.
 | E0601–E0603 | effects |
 | E0701–E0707 | builtins and data |
 | E0215–E0216 | unit definitions and `as` / `in` conversions |
+| E0217 | an argument or result does not have its declared unit |
 | E0720–E0725 | publishing and loading worlds |
 | W0301 | `weltra check`: a name never defined anywhere |
-| W0210, W0211, W0216 | `weltra check`: a unit mismatch that fails with E0210, E0211 or E0216 if that line runs in that world |
+| W0210, W0211, W0216, W0217 | `weltra check`: a unit mismatch that fails with E0210, E0211, E0216 or E0217 if that line runs in that world |
 | W0311 | `weltra check`: a function compared across a world that lacks one of its parameters (E0311 at run time) |
 | W0312 | `weltra check`: a function, metric, bundle or plain value used where a world is expected |
 
@@ -355,11 +362,14 @@ the compare and world-name warnings above, and unit mismatches.
 
 The unit check follows every world definition in every world that inherits
 it, through calls to named functions and top-level lambdas, one-line or
-block (including functions compared across worlds), `with` worlds, `do` interventions, `w.name`, `e at w`, the
+block (including functions compared across worlds), functions passed to
+`map`, `filter` and `reduce`, list elements, declared function units,
+`with` worlds, `do` interventions, `w.name`, `e at w`, the
 distribution builtins and `unit` definitions. A value whose unit cannot be
 known without running the program (data from files, values assigned more
-than once, results of most builtins, functions passed as values, block-function
-locals that differ by branch or change in a loop) is treated as unknown
+than once, results of most builtins, lists with mixed units, functions held
+in locals, block-function locals that differ by branch or change in a loop)
+is treated as unknown
 and never warned about. The check is designed so that every warning is an
 error the program would raise if the line ran in that world; this is tested
 on examples, not proven.

@@ -174,6 +174,8 @@ impl Names {
 #[derive(Clone, PartialEq, Debug)]
 enum U {
     Num(Unit),
+    /// A list whose elements all have this unit (`Other` when unknown or mixed).
+    List(Box<U>),
     Other,
 }
 
@@ -267,6 +269,17 @@ fn count_assignments(b: &[Stmt], counts: &mut HashMap<String, usize>) {
             StmtKind::While { body, .. } | StmtKind::For { body, .. } => count_assignments(&body.stmts, counts),
             _ => {}
         }
+    }
+}
+
+/// The common unit of several values, or `Other` if any is unknown or they differ.
+fn agree(us: Vec<U>) -> U {
+    let mut it = us.into_iter();
+    let Some(first) = it.next() else { return U::Other };
+    if it.all(|u| u == first) {
+        first
+    } else {
+        U::Other
     }
 }
 
@@ -479,12 +492,42 @@ impl Units {
         })
     }
 
-    fn call_fn(&mut self, f: &FnDef, args: Vec<U>, ctx: &Ctx) -> U {
+    fn call_fn(&mut self, f: &FnDef, args: Vec<U>, ctx: &Ctx, at: &[Span]) -> U {
+        self.call_fn_with(f, args, ctx, HashMap::new(), at)
+    }
+
+    /// Follow `f`'s body with these argument units; `outer` are the locals a
+    /// lambda written inside a function can see.
+    /// `at` holds the span of each argument, for warnings (may be empty).
+    fn call_fn_with(&mut self, f: &FnDef, args: Vec<U>, ctx: &Ctx, outer: HashMap<String, U>, at: &[Span]) -> U {
         if self.depth >= 16 || args.len() != f.params.len() {
             return U::Other;
         }
+        let fname = f.name.clone().unwrap_or_else(|| "<fn>".into());
+        let mut args = args;
+        for (i, (p, declared)) in f.params.iter().zip(&f.units).enumerate() {
+            let Some(want) = declared.as_ref().and_then(|u| self.normalize(u)) else {
+                continue;
+            };
+            let found = match &args[i] {
+                U::Num(have) if *have != want => Some(unit_name(have)),
+                U::List(_) => Some("a list".to_string()),
+                _ => None,
+            };
+            if let Some(found) = found {
+                let msg = format!(
+                    "argument `{p}` of `{fname}` would be {found}, declared `{}`",
+                    unit_text(declared.as_ref().unwrap())
+                );
+                let span = at.get(i).copied().unwrap_or(f.span);
+                self.warn("W0217", span, msg, ctx, "this fails with E0217 when it runs");
+            }
+            // inside the body the declared unit holds, whatever was passed
+            args[i] = U::Num(want);
+        }
         self.depth += 1;
-        let mut locals: HashMap<String, U> = f.params.iter().cloned().zip(args).collect();
+        let mut locals = outer;
+        locals.extend(f.params.iter().cloned().zip(args));
         let r = match one_line_body(f) {
             Some(body) => {
                 let inner = Ctx {
@@ -505,7 +548,28 @@ impl Units {
             }
         };
         self.depth -= 1;
-        r
+        let Some(want) = f.returns.as_ref().and_then(|u| self.normalize(u)) else {
+            return r;
+        };
+        let found = match &r {
+            U::Num(have) if *have != want => Some(unit_name(have)),
+            U::List(_) => Some("a list".to_string()),
+            _ => None,
+        };
+        if let Some(found) = found {
+            let msg = format!(
+                "`{fname}` would return {found}, declared `{}`",
+                unit_text(f.returns.as_ref().unwrap())
+            );
+            self.warn(
+                "W0217",
+                f.span,
+                msg,
+                ctx,
+                "this fails with E0217 when the function is called",
+            );
+        }
+        U::Num(want)
     }
 
     /// Abstract execution of a function body. `locals` maps each local to its
@@ -667,7 +731,15 @@ impl Units {
                 self.infer(a, ctx);
                 U::Other
             }
-            ExprKind::And(a, b) | ExprKind::Or(a, b) | ExprKind::Index(a, b) => {
+            ExprKind::Index(a, b) => {
+                let ua = self.infer(a, ctx);
+                self.infer(b, ctx);
+                match ua {
+                    U::List(elem) => *elem,
+                    _ => U::Other,
+                }
+            }
+            ExprKind::And(a, b) | ExprKind::Or(a, b) => {
                 self.infer(a, ctx);
                 self.infer(b, ctx);
                 U::Other
@@ -683,10 +755,8 @@ impl Units {
                 }
             }
             ExprKind::List(xs) => {
-                xs.iter().for_each(|x| {
-                    self.infer(x, ctx);
-                });
-                U::Other
+                let us: Vec<U> = xs.iter().map(|x| self.infer(x, ctx)).collect();
+                U::List(Box::new(agree(us)))
             }
             ExprKind::Record(fs) => {
                 fs.iter().for_each(|(_, x)| {
@@ -695,24 +765,25 @@ impl Units {
                 U::Other
             }
             ExprKind::Call(f, args) => {
+                if let ExprKind::Ident(n) = &f.kind {
+                    if matches!(n.as_str(), "map" | "filter" | "reduce") && self.is_builtin(ctx, n) {
+                        return self.higher_order(n, args, ctx);
+                    }
+                }
                 let us: Vec<U> = args.iter().map(|a| self.infer(a, ctx)).collect();
                 let ExprKind::Ident(n) = &f.kind else {
                     self.infer(f, ctx);
                     return U::Other;
                 };
-                let shadowed = ctx.locals.contains_key(n)
-                    || ctx
-                        .world
-                        .as_ref()
-                        .is_some_and(|w| self.find_def(Some(w.clone()), n).is_some());
-                if shadowed {
+                if self.shadowed(ctx, n) {
                     return U::Other;
                 }
+                let at: Vec<Span> = args.iter().map(|a| a.span).collect();
                 if let Some(def) = self.fns.get(n).cloned() {
-                    return self.call_fn(&def, us, ctx);
+                    return self.call_fn(&def, us, ctx, &at);
                 }
                 if let Some(ExprKind::Lambda(def)) = self.globals.get(n).map(|g| g.kind.clone()) {
-                    return self.call_fn(&def, us, ctx);
+                    return self.call_fn(&def, us, ctx, &at);
                 }
                 if self.globals.contains_key(n) || self.assigned.contains(n) {
                     return U::Other;
@@ -732,12 +803,31 @@ impl Units {
                                     _ => unit = Some(x.clone()),
                                 },
                                 U::Num(_) => {}
-                                U::Other => return U::Other,
+                                _ => return U::Other,
                             }
                         }
                         U::Num(unit.unwrap_or_default())
                     }
-                    "abs" | "round" | "floor" | "ceil" => us.into_iter().next().unwrap_or(U::Other),
+                    "abs" | "round" | "floor" | "ceil" => match us.into_iter().next() {
+                        Some(u @ U::Num(_)) => u,
+                        _ => U::Other,
+                    },
+                    // a distribution's summaries keep its unit; a list's are its element unit
+                    "mean" | "sd" | "quantile" | "sum" | "min" | "max" => match us.as_slice() {
+                        [U::List(elem)] if matches!(**elem, U::Num(_)) => (**elem).clone(),
+                        [u @ U::Num(_)] if n != "sum" => u.clone(),
+                        [u @ U::Num(_), _] if n == "quantile" => u.clone(),
+                        many if many.len() > 1 && matches!(n.as_str(), "min" | "max") => match agree(us.clone()) {
+                            u @ U::Num(_) => u,
+                            _ => U::Other,
+                        },
+                        _ => U::Other,
+                    },
+                    "sort" | "reverse" => match us.into_iter().next() {
+                        Some(l @ U::List(_)) => l,
+                        _ => U::Other,
+                    },
+                    "len" => U::Num(Vec::new()),
                     _ => U::Other,
                 }
             }
@@ -767,6 +857,84 @@ impl Units {
                 self.infer(&q.source, ctx);
                 U::Other
             }
+        }
+    }
+
+    /// A name the program (or the current world or function) defines itself.
+    fn shadowed(&mut self, ctx: &Ctx, n: &str) -> bool {
+        ctx.locals.contains_key(n)
+            || ctx
+                .world
+                .as_ref()
+                .is_some_and(|w| self.find_def(Some(w.clone()), n).is_some())
+    }
+
+    /// A builtin name the program has not redefined anywhere.
+    fn is_builtin(&mut self, ctx: &Ctx, n: &str) -> bool {
+        !self.shadowed(ctx, n)
+            && !self.fns.contains_key(n)
+            && !self.globals.contains_key(n)
+            && !self.assigned.contains(n)
+    }
+
+    /// `map(xs, f)`, `filter(xs, f)`, `reduce(xs, init, f)` with `f` a lambda
+    /// or a named function: the function is followed with the element unit.
+    fn higher_order(&mut self, n: &str, args: &[Expr], ctx: &Ctx) -> U {
+        let us: Vec<U> = args.iter().map(|a| self.infer(a, ctx)).collect();
+        let elem = match us.first() {
+            Some(U::List(e)) => (**e).clone(),
+            _ => U::Other,
+        };
+        let Some((def, outer)) = args.last().and_then(|f| self.fn_value(f, ctx)) else {
+            return if n == "filter" {
+                us.into_iter().next().unwrap_or(U::Other)
+            } else {
+                U::Other
+            };
+        };
+        let at: Vec<Span> = vec![args[0].span; 3];
+        let call = |me: &mut Self, xs: Vec<U>| me.call_fn_with(&def, xs, ctx, outer.clone(), &at);
+        match (n, us.as_slice()) {
+            ("map", [_, _]) => U::List(Box::new(call(self, vec![elem]))),
+            ("filter", [list, _]) => {
+                call(self, vec![elem]);
+                list.clone()
+            }
+            ("reduce", [_, init, _]) => {
+                // the accumulator's unit must survive a step to be known
+                let r = call(self, vec![init.clone(), elem]);
+                if &r == init {
+                    r
+                } else {
+                    U::Other
+                }
+            }
+            _ => U::Other,
+        }
+    }
+
+    /// The function an argument names: an inline lambda (which sees the
+    /// caller's locals), a `fn`, or a lambda assigned once at top level.
+    fn fn_value(&mut self, f: &Expr, ctx: &Ctx) -> Option<(FnDef, HashMap<String, U>)> {
+        match &f.kind {
+            ExprKind::Lambda(def) => Some(((**def).clone(), ctx.locals.clone())),
+            ExprKind::Ident(n) if !ctx.locals.contains_key(n) => {
+                if ctx
+                    .world
+                    .as_ref()
+                    .is_some_and(|w| self.find_def(Some(w.clone()), n).is_some())
+                {
+                    return None;
+                }
+                if let Some(def) = self.fns.get(n) {
+                    return Some(((**def).clone(), HashMap::new()));
+                }
+                match self.globals.get(n).map(|g| g.kind.clone()) {
+                    Some(ExprKind::Lambda(def)) => Some(((*def).clone(), HashMap::new())),
+                    _ => None,
+                }
+            }
+            _ => None,
         }
     }
 
@@ -868,7 +1036,7 @@ impl Units {
                         }
                         args.push(self.lookup(&ctx, p));
                     }
-                    self.call_fn(&def, args, &ctx);
+                    self.call_fn(&def, args, &ctx, &[]);
                     return;
                 }
             }
@@ -1141,6 +1309,35 @@ mod tests {
         assert!(codes(lp).is_empty(), "{:?}", codes(lp));
         let br = "fn p(c, a):\n    if c:\n        r = a\n    else:\n        r = 2\n    return r + 1 usd\nshow p(true, 1 usd)\n";
         assert!(codes(br).is_empty(), "{:?}", codes(br));
+    }
+
+    #[test]
+    fn units_flow_through_lists_and_functions_passed_as_values() {
+        let ok = "xs = [1 usd, 2 usd]\nshow sum(map(xs, x => x * 2)) + 1 usd\nshow reduce(xs, 0 usd, (a, x) => a + x)\nshow len(xs) + 1\nshow sort(xs)[0] - 1 usd\n";
+        assert!(codes(ok).is_empty(), "{:?}", codes(ok));
+        // mixed lists, accumulators that change unit, and functions held in
+        // locals are unknown rather than guessed
+        let unknown = "show sum([1 usd, 2 eur]) + 1 eur\nshow reduce([1 m], 1, (a, x) => a * x) + 1 eur\nfn f(xs):\n    g = x => x\n    return map(xs, g)\nshow f([1 usd])[0] + 1 eur\n";
+        assert!(codes(unknown).is_empty(), "{:?}", codes(unknown));
+        // a redefined `map` is not the builtin
+        assert!(codes("fn map(xs, f) = xs\nshow map([1 usd], x => x + 1 eur)\n").is_empty());
+        assert_eq!(codes("show map([1 usd], x => x + 1 eur)\n"), vec!["W0210"]);
+    }
+
+    #[test]
+    fn declared_units_check_calls_and_stand_in_for_unknown_arguments() {
+        let pre = "unit km = 1000 m\nfn speed(d: km, t: s) -> [m/s] = d / t\n";
+        assert!(codes(&format!("{pre}show speed(5 m, 2 s) + 1 [km/s]\n")).is_empty());
+        assert_eq!(codes(&format!("{pre}show speed(2 s, 5 m)\n")), vec!["W0217", "W0217"]);
+        // a declared unit is known inside the body even when the argument is not
+        let unknown = "fn pace(d: m, t) = d / t\nx = load_csv(\"f.csv\")\nshow pace(x, 2 s) + 1 usd\n";
+        assert_eq!(codes(unknown), vec!["W0210"]);
+        assert_eq!(codes("fn f(d: m) -> s:\n    return d\nshow f(1 m)\n"), vec!["W0217"]);
+        // the declared result is used even when the body cannot be followed
+        assert_eq!(
+            codes("fn f(xs) -> m:\n    for x in xs:\n        return x\n    return 0 m\nshow f([]) + 1 s\n"),
+            vec!["W0210"]
+        );
     }
 
     #[test]

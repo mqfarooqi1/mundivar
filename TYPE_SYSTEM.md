@@ -55,7 +55,17 @@ for `fn` definitions and for lambdas assigned once at top level
 units; a local that holds different units on the two branches of an `if`,
 or is assigned inside a loop, becomes unknown; the result is known only
 when the body ends in `return` and every `return` gives the same unit.
-Functions passed as values (`map(f, xs)`) are not followed.
+
+A list whose elements share a unit carries it: indexing, `sum`, `mean`,
+`min`, `max`, `sort` and `reverse` keep it, and `map(xs, f)`,
+`filter(xs, f)` and `reduce(xs, init, f)` follow `f` (a lambda, which sees
+the caller's locals, or a named function) with the element unit. A `reduce`
+result is known only when one step keeps the accumulator's unit.
+
+Declared units, `fn f(d: km) -> [km/h]`, are checked at every call (W0217)
+and stand in for the argument inside the body, so a function's result is
+known even when called with data whose unit is not. The declared result unit
+is the call's unit; a body that would return another unit is W0217.
 Every world definition is inferred in every world that inherits it, so an
 override in a child world that breaks an inherited formula is reported
 against that child (W0210).
@@ -79,9 +89,9 @@ test-suite.
 
 ## Planned design (not implemented)
 
-1. **Unit polymorphism.** Declared unit signatures, and units through
-   functions passed as values (`map`, `filter`, `reduce`), in the manner of
-   F# units of measure (Kennedy, see RESEARCH_AND_PRIOR_ART.md).
+1. **Unit variables.** Signatures that relate units without fixing them,
+   `fn double(x: 'u) -> 'u`, in the manner of F# units of measure (Kennedy,
+   see RESEARCH_AND_PRIOR_ART.md); declared units today are fixed dimensions.
 2. **Base types and inference** for `int float bool str none list[T]
    record{…} fn(T…) -> U`, Hindley–Milner style with records as rows.
 3. **World types.** A world's type is the record of its definitions' types;

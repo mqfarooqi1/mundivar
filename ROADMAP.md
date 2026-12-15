@@ -3,8 +3,7 @@
 No dates are promised. Items move to IMPLEMENTATION_STATUS.md when done and tested.
 
 ## 0.3 — checks before running
-- Declared unit signatures, and units through functions passed as values
-  (TYPE_SYSTEM.md).
+- Unit variables in signatures, `fn double(x: 'u) -> 'u` (TYPE_SYSTEM.md).
 
 ## 0.4 — types
 - Static types with inference; world types as records; override type and

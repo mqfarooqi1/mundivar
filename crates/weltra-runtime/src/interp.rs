@@ -739,22 +739,56 @@ impl Interp {
                 span,
             );
         }
+        for ((p, u), a) in c.def.params.iter().zip(&c.def.units).zip(&args) {
+            if let Some(u) = u {
+                self.check_declared_unit(a, u, || format!("argument `{p}` of `{fname}`"), span)?;
+            }
+        }
         let scope = Scope::child(&c.env);
         for (p, a) in c.def.params.iter().zip(args) {
             scope.vars.borrow_mut().insert(p.clone(), a);
         }
         if let Some(top) = self.recorders.last_mut() {
-            top.functions.insert(fname);
+            top.functions.insert(fname.clone());
         }
         self.depth += 1;
         let r = self.exec_block(&c.def.body, &scope);
         self.depth -= 1;
+        let declared = |me: &mut Self, v: Value| -> R<Value> {
+            if let Some(u) = &c.def.returns {
+                me.check_declared_unit(&v, u, || format!("the result of `{fname}`"), span)?;
+            }
+            Ok(v)
+        };
         match r {
-            Ok(()) => Ok(Value::None),
-            Err(Unwind::Return(v)) => Ok(v),
+            Ok(()) => declared(self, Value::None),
+            Err(Unwind::Return(v)) => declared(self, v),
             Err(Unwind::Break) | Err(Unwind::Continue) => fail("E0341", "`break` or `continue` outside a loop", span),
             Err(e) => Err(e),
         }
+    }
+
+    /// E0217 unless `v` is a number whose unit has the dimension of `want`.
+    fn check_declared_unit(&self, v: &Value, want: &Unit, what: impl Fn() -> String, span: Span) -> R<()> {
+        let (mag, have) = numeric::split(v);
+        let base = numeric::normalize(want, &self.unit_defs).1;
+        let numeric = mag.is_numeric() || matches!(mag.plain(), Value::Dist(_));
+        if numeric && have == base {
+            return Ok(());
+        }
+        let found = if !numeric {
+            format!("a {}", v.type_name())
+        } else if have.is_empty() {
+            "a plain number".to_string()
+        } else {
+            format!("`{}`", unit_text(&have))
+        };
+        fail_hint(
+            "E0217",
+            format!("{} is {found}, declared `{}`", what(), unit_text(want)),
+            "a declared unit accepts any unit of the same dimension (`km` accepts `m`), and only numbers",
+            span,
+        )
     }
 
     fn field(&mut self, v: &Value, name: &str, span: Span) -> R<Value> {

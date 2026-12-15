@@ -22,5 +22,6 @@ Base: 298077
 Note: one input at a time; interactions between inputs are not shown.
 300 km
 186.4 miles
+186.411357671 mile
 --- stderr ---
 --- exit 0 ---

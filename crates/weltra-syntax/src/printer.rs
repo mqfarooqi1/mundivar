@@ -241,6 +241,30 @@ fn write_expr(e: &Expr, out: &mut String) {
             out.push('.');
             out.push_str(name);
         }
+        ExprKind::Lambda(def) if def.returns.is_some() || def.units.iter().any(Option::is_some) => {
+            // annotated: only the `fn(...)` form can carry the units
+            let params: Vec<String> = def
+                .params
+                .iter()
+                .zip(&def.units)
+                .map(|(p, u)| match u {
+                    Some(u) => format!("{p}: {}", unit_annotation(u)),
+                    None => p.clone(),
+                })
+                .collect();
+            out.push_str(&format!("fn({})", params.join(", ")));
+            if let Some(r) = &def.returns {
+                out.push_str(&format!(" -> {}", unit_annotation(r)));
+            }
+            out.push_str(" = ");
+            match def.body.stmts.as_slice() {
+                [Stmt {
+                    kind: StmtKind::Return(Some(x)),
+                    ..
+                }] => write_expr(x, out),
+                stmts => out.push_str(&format!("<block of {} statements>", stmts.len())),
+            }
+        }
         ExprKind::Lambda(def) => {
             if def.params.len() == 1 {
                 out.push_str(&def.params[0]);
@@ -313,5 +337,13 @@ fn write_expr(e: &Expr, out: &mut String) {
                 write_expr(l, out);
             }
         }
+    }
+}
+
+/// A unit as written after `:` or `->`: a bare name, or brackets otherwise.
+pub fn unit_annotation(u: &Unit) -> String {
+    match u.as_slice() {
+        [(n, 1)] => n.clone(),
+        _ => format!("[{}]", unit_text(u)),
     }
 }

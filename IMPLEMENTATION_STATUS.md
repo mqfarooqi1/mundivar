@@ -24,11 +24,13 @@ sessions: read it first.
 | Unit definitions (`unit km = 1000 m`), `as` conversion, `show … in km` | done | semantics + parser tests |
 | `publish w to "f"` / `load_world(path[, trust])` with per-world semantic id check (E0720–E0725) | done | round-trip test (identical results and samples), refusal tests; JSON parser unit test; span re-parse test; every example expression must round-trip through the printer |
 | Unit inference through block functions and top-level lambdas | done | check unit test; static/runtime agreement test |
+| Unit inference through lists and `map`/`filter`/`reduce` | done | check unit test; static/runtime agreement cases |
+| Declared function units `fn f(d: km) -> [km/h]` (E0217, W0217) | done | parser, semantics and check tests; static/runtime agreement cases; used in `units_and_uncertainty.wlt` |
 | CLI: run, check, explain, replay, world list (text and `--json`)/compare, repl | done | 6 CLI integration tests; golden test recording stdout, stderr and exit code of every command on every example (`WELTRA_BLESS=1` to accept changes) |
 | Examples (9) | run in tests | `tests/examples.rs` |
 | Benchmarks | measured | BENCHMARKS.md |
 
-Totals at last run: 89 tests passing, 0 failing; `cargo clippy --all-targets`
+Totals at last run: 93 tests passing, 0 failing; `cargo clippy --all-targets`
 reports no warnings; `cargo fmt` clean; no `unsafe` code.
 
 ## Build
@@ -45,8 +47,8 @@ session is working inside it.
 
 ## Backlog, in priority order
 
-1. Declared unit signatures, and units through functions passed as values
-   (`map(f, xs)`), which `weltra check` still treats as unknown.
+1. Unit variables in signatures (`fn double(x: 'u) -> 'u`); declared units
+   are fixed dimensions today.
 2. Literature survey of scenario-modelling and uncertainty DSLs before any
    novelty claim (NOVELTY_ASSESSMENT.md). Needs web research time.
 3. Static types and effect rows.

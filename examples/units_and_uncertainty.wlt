@@ -25,3 +25,7 @@ show speed * time
 # Define a unit by its size in other units, then convert with `as`:
 unit mile = 1.609344 km
 show "{round(speed * time as mile, 1)} miles"
+
+# Declare the units a function takes and returns; a mismatch is refused.
+fn travel(v: [km/h], t: h) -> km = v * t
+show travel(speed, time) in mile
