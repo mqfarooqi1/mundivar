@@ -441,3 +441,50 @@ fn crlf_and_lf_sources_give_identical_results_and_evidence() {
     assert_eq!(x.stdout, y.stdout);
     assert_eq!(x.evidence.pretty(), y.evidence.pretty());
 }
+
+#[test]
+fn static_warnings_match_runtime_errors() {
+    // Each program draws exactly one warning from `weltra check`; running it
+    // must fail with the runtime error that the warning predicts.
+    let cases = [
+        (
+            "world b:\n    p = 100 usd\n    c = 55 usd\n    m = p - c\nworld eu from b:\n    c = 50 eur\nshow eu.m\n",
+            "W0210",
+            "E0210",
+        ),
+        ("x = 3 usd\nshow x > 3\n", "W0210", "E0210"),
+        ("d = 10 +- 2 usd\n", "W0210", "E0210"),
+        ("a = (3 m) ^ (2 s)\n", "W0211", "E0211"),
+        ("v = normal(1 m, 2 s)\n", "W0210", "E0210"),
+        ("fn f(x) = x + 1\nshow f(2 usd)\n", "W0210", "E0210"),
+        (
+            "world a:\n    p = 1\nfn f(p, q) = p + q\ncompare f across a\n",
+            "W0311",
+            "E0311",
+        ),
+        ("unit km = 1000 m\nshow 3 s as km\n", "W0216", "E0216"),
+    ];
+    for (src, warning, error) in cases {
+        let found: Vec<&str> = weltra_runtime::check::check(&weltra_syntax::parse(src).unwrap())
+            .iter()
+            .map(|d| d.code)
+            .collect();
+        assert_eq!(found, vec![warning], "{src}");
+        assert_eq!(err_code(src), error, "{src}");
+    }
+}
+
+#[test]
+fn declared_units_convert() {
+    let src = "unit km = 1000 m\nunit h = 3600 s\nunit dozen = 12\nworld trip:\n    distance = 42 km + 195 m\n    time = 2 h + 1500 s\nshow trip.distance\nshow trip.distance as km\nshow trip.distance / trip.time as [km/h]\nshow (3 km) ^ 2 as [m^2]\nshow 2 dozen\nshow 1.5 km == 1500 m\n";
+    assert_eq!(ok(src), "42195 m\n42.195\n17.46\n9000000\n24\ntrue\n");
+    // distributions scale too
+    assert_eq!(
+        ok("unit km = 1000 m\nx = 10 km +- 1 km\nshow round(mean(x as km), 1)\n"),
+        "10\n"
+    );
+    assert_eq!(err_code("unit km = 1000 m\nshow 3 s as km\n"), "E0216");
+    assert_eq!(err_code("unit km = -5 m\n"), "E0215");
+    assert_eq!(err_code("unit km = 1000 m\nunit km = 1 m\n"), "E0215");
+    assert_eq!(err_code("unit bad = \"x\"\n"), "E0215");
+}

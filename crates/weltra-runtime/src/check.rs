@@ -7,9 +7,12 @@
 //! at run time (E0301). Unknown parent worlds and duplicate worlds are errors.
 
 use crate::builtins;
-use std::collections::HashSet;
-use weltra_syntax::ast::{Block, Expr, ExprKind, FnDef, Program, Stmt, StmtKind, StrPart, WorldItem};
-use weltra_syntax::Diagnostic;
+use std::collections::{HashMap, HashSet};
+use std::rc::Rc;
+use weltra_syntax::ast::{
+    unit_text, BinOp, Block, Expr, ExprKind, FnDef, Program, Stmt, StmtKind, StrPart, UnOp, Unit, WorldItem,
+};
+use weltra_syntax::{Diagnostic, Span};
 
 #[derive(Default)]
 struct Names {
@@ -23,9 +26,11 @@ impl Names {
             ExprKind::Ident(n) => self.uses.push((n.clone(), e.span)),
             ExprKind::List(xs) => xs.iter().for_each(|x| self.expr(x)),
             ExprKind::Record(fs) => fs.iter().for_each(|(_, x)| self.expr(x)),
-            ExprKind::Unary(_, a) | ExprKind::Track(a) | ExprKind::Field(a, _) | ExprKind::Quantity(a, _) => {
-                self.expr(a)
-            }
+            ExprKind::Unary(_, a)
+            | ExprKind::Track(a)
+            | ExprKind::Field(a, _)
+            | ExprKind::Quantity(a, _)
+            | ExprKind::As(a, _) => self.expr(a),
             ExprKind::Interp(parts) => {
                 for p in parts {
                     if let StrPart::Expr(x) = p {
@@ -97,7 +102,8 @@ impl Names {
             | StmtKind::Explain(e)
             | StmtKind::Assume(e)
             | StmtKind::Verify(e)
-            | StmtKind::Show(e) => self.expr(e),
+            | StmtKind::Show(e)
+            | StmtKind::UnitDef { value: e, .. } => self.expr(e),
             StmtKind::Assign { name, value } => {
                 self.defined.insert(name.clone());
                 self.expr(value);
@@ -149,6 +155,746 @@ impl Names {
     }
 }
 
+// ---------------------------------------------------------------------------
+// Static units
+//
+// An abstract interpretation of world definitions over a two-point domain:
+// a value is a number with a known unit (an empty unit is a plain number), or
+// `Other` (not a number, or not known without running the program). A warning
+// is issued only when both operands have known units that the runtime would
+// reject, so every finding is an error the program would hit if that line ran
+// in that world. Anything uncertain is `Other` and silently accepted.
+// ---------------------------------------------------------------------------
+
+#[derive(Clone, PartialEq, Debug)]
+enum U {
+    Num(Unit),
+    Other,
+}
+
+struct WorldInfo {
+    parent: Option<String>,
+    /// name -> (expression, is an intervention `do x = e`)
+    defs: HashMap<String, (Rc<Expr>, bool)>,
+}
+
+#[derive(Clone, Default)]
+struct Ctx {
+    world: Option<String>,
+    /// While evaluating a definition of `name` from world `D`, a reference
+    /// to `name` itself reads the definition in `D`'s parent.
+    shadow: Option<(String, Option<String>)>,
+    locals: HashMap<String, U>,
+}
+
+impl Ctx {
+    fn in_world(w: Option<String>) -> Ctx {
+        Ctx {
+            world: w,
+            ..Ctx::default()
+        }
+    }
+}
+
+fn norm(u: &Unit, scale: i32) -> Unit {
+    let mut out: Unit = Vec::new();
+    for (n, e) in u {
+        match out.iter_mut().find(|(m, _)| m == n) {
+            Some(slot) => slot.1 += e * scale,
+            None => out.push((n.clone(), e * scale)),
+        }
+    }
+    out.retain(|(_, e)| *e != 0);
+    out.sort();
+    out
+}
+
+fn combine(a: &Unit, b: &Unit, sign: i32) -> Unit {
+    let mut all = a.clone();
+    all.extend(b.iter().map(|(n, e)| (n.clone(), e * sign)));
+    norm(&all, 1)
+}
+
+fn unit_name(u: &Unit) -> String {
+    if u.is_empty() {
+        "a plain number".into()
+    } else {
+        format!("`{}`", unit_text(u))
+    }
+}
+
+struct Units {
+    worlds: HashMap<String, WorldInfo>,
+    order: Vec<String>,
+    fns: HashMap<String, Rc<FnDef>>,
+    globals: HashMap<String, Expr>,
+    metrics: HashMap<String, Rc<Expr>>,
+    bundles: HashSet<String>,
+    assigned: HashSet<String>,
+    /// `unit km = 1000 m` -> base unit; `None` when it cannot be known statically
+    unit_defs: HashMap<String, Option<Unit>>,
+    memo: HashMap<(Option<String>, String, String), U>,
+    busy: HashSet<(Option<String>, String, String)>,
+    reported: HashSet<(usize, usize)>,
+    reported_params: HashSet<(String, String)>,
+    depth: usize,
+    out: Vec<Diagnostic>,
+}
+
+fn count_assignments(b: &[Stmt], counts: &mut HashMap<String, usize>) {
+    for s in b {
+        match &s.kind {
+            StmtKind::Assign { name, .. } | StmtKind::For { var: name, .. } => {
+                *counts.entry(name.clone()).or_default() += 1;
+            }
+            StmtKind::UnitDef { name, .. } => {
+                *counts.entry(format!("unit {name}")).or_default() += 1;
+            }
+            _ => {}
+        }
+        match &s.kind {
+            StmtKind::If { then, els, .. } => {
+                count_assignments(&then.stmts, counts);
+                if let Some(e) = els {
+                    count_assignments(&e.stmts, counts);
+                }
+            }
+            StmtKind::While { body, .. } | StmtKind::For { body, .. } => count_assignments(&body.stmts, counts),
+            _ => {}
+        }
+    }
+}
+
+/// The expression of a one-line function `fn f(a) = e`.
+fn one_line_body(f: &FnDef) -> Option<&Expr> {
+    match f.body.stmts.as_slice() {
+        [Stmt {
+            kind: StmtKind::Return(Some(e)),
+            ..
+        }] => Some(e),
+        _ => None,
+    }
+}
+
+impl Units {
+    fn new(prog: &Program) -> Units {
+        let mut counts = HashMap::new();
+        count_assignments(&prog.stmts, &mut counts);
+        let mut fn_counts: HashMap<String, usize> = HashMap::new();
+        let mut u = Units {
+            worlds: HashMap::new(),
+            order: Vec::new(),
+            fns: HashMap::new(),
+            globals: HashMap::new(),
+            metrics: HashMap::new(),
+            bundles: HashSet::new(),
+            assigned: counts.keys().cloned().collect(),
+            unit_defs: HashMap::new(),
+            memo: HashMap::new(),
+            busy: HashSet::new(),
+            reported: HashSet::new(),
+            reported_params: HashSet::new(),
+            depth: 0,
+            out: Vec::new(),
+        };
+        let add_world = |u: &mut Units, name: &str, parent: Option<String>, items: &[WorldItem]| {
+            let mut defs = HashMap::new();
+            for it in items {
+                match it {
+                    WorldItem::Bind { name, expr, .. } => {
+                        defs.insert(name.clone(), (expr.clone(), false));
+                    }
+                    WorldItem::Intervene { name, expr, .. } => {
+                        defs.insert(name.clone(), (expr.clone(), true));
+                    }
+                    _ => {}
+                }
+            }
+            if !u.worlds.contains_key(name) {
+                u.order.push(name.to_string());
+            }
+            u.worlds.insert(name.to_string(), WorldInfo { parent, defs });
+        };
+        for s in &prog.stmts {
+            match &s.kind {
+                StmtKind::World { name, parent, items } => add_world(&mut u, name, parent.clone(), items),
+                StmtKind::Assign { name, value } if counts.get(name) == Some(&1) => match &value.kind {
+                    ExprKind::Fork { base, items } => {
+                        if let ExprKind::Ident(b) = &base.kind {
+                            add_world(&mut u, name, Some(b.clone()), items);
+                        }
+                    }
+                    _ => {
+                        u.globals.insert(name.clone(), value.clone());
+                    }
+                },
+                StmtKind::Fn(f) => {
+                    if let Some(n) = &f.name {
+                        *fn_counts.entry(n.clone()).or_default() += 1;
+                        u.fns.insert(n.clone(), f.clone());
+                    }
+                }
+                StmtKind::Metric { name, expr } => {
+                    u.metrics.insert(name.clone(), expr.clone());
+                }
+                StmtKind::Group { name, .. } => {
+                    u.bundles.insert(name.clone());
+                }
+                _ => {}
+            }
+        }
+        u.fns
+            .retain(|n, _| fn_counts.get(n) == Some(&1) && !counts.contains_key(n));
+        for k in counts.keys() {
+            if let Some(n) = k.strip_prefix("unit ") {
+                u.unit_defs.insert(n.to_string(), None);
+            }
+        }
+        u.assigned.retain(|k| !k.starts_with("unit "));
+        u
+    }
+
+    /// Units defined once at top level get their base unit, in program order.
+    fn learn_units(&mut self, prog: &Program, counts: &HashMap<String, usize>) {
+        for s in &prog.stmts {
+            if let StmtKind::UnitDef { name, value } = &s.kind {
+                if counts.get(&format!("unit {name}")) == Some(&1) {
+                    let base = match self.infer(value, &Ctx::default()) {
+                        U::Num(b) if !b.iter().any(|(n, _)| n == name) => Some(b),
+                        _ => None,
+                    };
+                    self.unit_defs.insert(name.clone(), base);
+                }
+            }
+        }
+    }
+
+    /// A written unit in base units, or `None` if it uses a unit whose
+    /// definition is not known statically.
+    fn normalize(&self, unit: &Unit) -> Option<Unit> {
+        let mut all: Unit = Vec::new();
+        for (n, e) in unit {
+            match self.unit_defs.get(n) {
+                Some(Some(base)) => all.extend(base.iter().map(|(b, be)| (b.clone(), be * e))),
+                Some(None) => return None,
+                None => all.push((n.clone(), *e)),
+            }
+        }
+        Some(norm(&all, 1))
+    }
+
+    fn parent(&self, w: &str) -> Option<String> {
+        self.worlds.get(w).and_then(|i| i.parent.clone())
+    }
+
+    /// The world, starting at `start` and walking up, that defines `name`.
+    fn find_def(&self, start: Option<String>, name: &str) -> Option<String> {
+        let mut cur = start;
+        let mut steps = 0;
+        while let Some(w) = cur {
+            let info = self.worlds.get(&w)?;
+            if info.defs.contains_key(name) {
+                return Some(w);
+            }
+            cur = info.parent.clone();
+            steps += 1;
+            if steps > 10_000 {
+                return None;
+            }
+        }
+        None
+    }
+
+    fn warn(&mut self, code: &'static str, span: Span, msg: String, ctx: &Ctx, hint: &str) {
+        if !self.reported.insert((span.start, span.end)) {
+            return;
+        }
+        let at = match &ctx.world {
+            Some(w) => format!(" in world `{w}`"),
+            None => String::new(),
+        };
+        self.out
+            .push(Diagnostic::warning(code, format!("{msg}{at}"), Some(span)).with_hint(hint.to_string()));
+    }
+
+    fn lookup(&mut self, ctx: &Ctx, name: &str) -> U {
+        if let Some(u) = ctx.locals.get(name) {
+            return u.clone();
+        }
+        if let Some(w) = &ctx.world {
+            let start = match &ctx.shadow {
+                Some((n, s)) if n == name => s.clone(),
+                _ => Some(w.clone()),
+            };
+            if let Some(d) = self.find_def(start, name) {
+                return self.def_unit(w, &d, name);
+            }
+        }
+        if let Some(m) = self.metrics.get(name).cloned() {
+            return self.memoized((ctx.world.clone(), "#metric".into(), name.into()), |me| {
+                me.infer(&m, &Ctx::in_world(ctx.world.clone()))
+            });
+        }
+        if let Some(g) = self.globals.get(name).cloned() {
+            return self.memoized((None, "#global".into(), name.into()), |me| {
+                me.infer(&g, &Ctx::default())
+            });
+        }
+        U::Other
+    }
+
+    fn memoized(&mut self, key: (Option<String>, String, String), f: impl FnOnce(&mut Units) -> U) -> U {
+        if let Some(u) = self.memo.get(&key) {
+            return u.clone();
+        }
+        if !self.busy.insert(key.clone()) {
+            return U::Other;
+        }
+        let r = f(self);
+        self.busy.remove(&key);
+        self.memo.insert(key, r.clone());
+        r
+    }
+
+    /// Unit of `name` evaluated in world `w`, using the definition in world `d`.
+    fn def_unit(&mut self, w: &str, d: &str, name: &str) -> U {
+        let (expr, is_do) = self.worlds[d].defs[name].clone();
+        let parent = self.parent(d);
+        self.memoized((Some(w.to_string()), d.to_string(), name.to_string()), |me| {
+            let ctx = if is_do {
+                Ctx::in_world(parent)
+            } else {
+                Ctx {
+                    world: Some(w.to_string()),
+                    shadow: Some((name.to_string(), parent)),
+                    locals: HashMap::new(),
+                }
+            };
+            me.infer(&expr, &ctx)
+        })
+    }
+
+    fn call_fn(&mut self, f: &FnDef, args: Vec<U>, ctx: &Ctx) -> U {
+        let Some(body) = one_line_body(f) else { return U::Other };
+        if self.depth >= 16 || args.len() != f.params.len() {
+            return U::Other;
+        }
+        self.depth += 1;
+        let inner = Ctx {
+            world: ctx.world.clone(),
+            shadow: None,
+            locals: f.params.iter().cloned().zip(args).collect(),
+        };
+        let r = self.infer(body, &inner);
+        self.depth -= 1;
+        r
+    }
+
+    fn is_world_name(&self, ctx: &Ctx, n: &str) -> bool {
+        !ctx.locals.contains_key(n) && self.worlds.contains_key(n)
+    }
+
+    fn infer(&mut self, e: &Expr, ctx: &Ctx) -> U {
+        match &e.kind {
+            ExprKind::Int(_) | ExprKind::Float(_) => U::Num(Vec::new()),
+            ExprKind::Str(_) | ExprKind::Bool(_) | ExprKind::None | ExprKind::Lambda(_) => U::Other,
+            ExprKind::Interp(parts) => {
+                for p in parts {
+                    if let StrPart::Expr(x) = p {
+                        self.infer(x, ctx);
+                    }
+                }
+                U::Other
+            }
+            ExprKind::Ident(n) => self.lookup(ctx, n),
+            ExprKind::Quantity(x, unit) => match (self.infer(x, ctx), self.normalize(unit)) {
+                (U::Num(u), Some(base)) if u.is_empty() => U::Num(base),
+                _ => U::Other,
+            },
+            ExprKind::As(x, unit) => {
+                if let (U::Num(have), Some(want)) = (self.infer(x, ctx), self.normalize(unit)) {
+                    if have != want {
+                        let msg = format!(
+                            "{} cannot be expressed as `{}`, which is {}",
+                            unit_name(&have),
+                            unit_text(unit),
+                            unit_name(&want)
+                        );
+                        self.warn(
+                            "W0216",
+                            e.span,
+                            msg,
+                            ctx,
+                            "`as` converts between units of the same dimension; this fails with E0216 when it runs",
+                        );
+                    }
+                }
+                U::Num(Vec::new())
+            }
+            ExprKind::Uncertain(a, b) => {
+                let (ua, ub) = (self.infer(a, ctx), self.infer(b, ctx));
+                if let (U::Num(x), U::Num(y)) = (&ua, &ub) {
+                    if !y.is_empty() && x != y {
+                        let msg = format!(
+                            "the spread after `+-` is {} but the value is {}",
+                            unit_name(y),
+                            unit_name(x)
+                        );
+                        self.warn(
+                            "W0210",
+                            b.span,
+                            msg,
+                            ctx,
+                            "give the spread the value's unit, or a plain number",
+                        );
+                    }
+                }
+                ua
+            }
+            ExprKind::Unary(UnOp::Neg, a) | ExprKind::Track(a) => self.infer(a, ctx),
+            ExprKind::Unary(UnOp::Not, a) => {
+                self.infer(a, ctx);
+                U::Other
+            }
+            ExprKind::And(a, b) | ExprKind::Or(a, b) | ExprKind::Index(a, b) => {
+                self.infer(a, ctx);
+                self.infer(b, ctx);
+                U::Other
+            }
+            ExprKind::Binary(op, a, b) => self.binary(*op, a, b, e.span, ctx),
+            ExprKind::Cond(c, a, b) => {
+                self.infer(c, ctx);
+                let (ua, ub) = (self.infer(a, ctx), self.infer(b, ctx));
+                if ua == ub {
+                    ua
+                } else {
+                    U::Other
+                }
+            }
+            ExprKind::List(xs) => {
+                xs.iter().for_each(|x| {
+                    self.infer(x, ctx);
+                });
+                U::Other
+            }
+            ExprKind::Record(fs) => {
+                fs.iter().for_each(|(_, x)| {
+                    self.infer(x, ctx);
+                });
+                U::Other
+            }
+            ExprKind::Call(f, args) => {
+                let us: Vec<U> = args.iter().map(|a| self.infer(a, ctx)).collect();
+                let ExprKind::Ident(n) = &f.kind else {
+                    self.infer(f, ctx);
+                    return U::Other;
+                };
+                let shadowed = ctx.locals.contains_key(n)
+                    || ctx
+                        .world
+                        .as_ref()
+                        .is_some_and(|w| self.find_def(Some(w.clone()), n).is_some());
+                if shadowed {
+                    return U::Other;
+                }
+                if let Some(def) = self.fns.get(n).cloned() {
+                    return self.call_fn(&def, us, ctx);
+                }
+                if self.globals.contains_key(n) || self.assigned.contains(n) {
+                    return U::Other;
+                }
+                match n.as_str() {
+                    "normal" | "uniform" | "triangular" => {
+                        let mut unit: Option<Unit> = None;
+                        for (u, a) in us.iter().zip(args) {
+                            match u {
+                                U::Num(x) if !x.is_empty() => match &unit {
+                                    Some(prev) if prev != x => {
+                                        let msg =
+                                            format!("`{n}` parameters mix {} and {}", unit_name(prev), unit_name(x));
+                                        self.warn("W0210", a.span, msg, ctx, "give every parameter the same unit");
+                                        return U::Other;
+                                    }
+                                    _ => unit = Some(x.clone()),
+                                },
+                                U::Num(_) => {}
+                                U::Other => return U::Other,
+                            }
+                        }
+                        U::Num(unit.unwrap_or_default())
+                    }
+                    "abs" | "round" | "floor" | "ceil" => us.into_iter().next().unwrap_or(U::Other),
+                    _ => U::Other,
+                }
+            }
+            ExprKind::Field(a, name) => {
+                if let ExprKind::Ident(w) = &a.kind {
+                    if self.is_world_name(ctx, w) {
+                        return self.lookup(&Ctx::in_world(Some(w.clone())), name);
+                    }
+                }
+                self.infer(a, ctx);
+                U::Other
+            }
+            ExprKind::EvalIn { expr, world } => {
+                if let ExprKind::Ident(w) = &world.kind {
+                    if self.is_world_name(ctx, w) {
+                        return self.infer(expr, &Ctx::in_world(Some(w.clone())));
+                    }
+                }
+                self.infer(world, ctx);
+                U::Other
+            }
+            ExprKind::Fork { base, .. } => {
+                self.infer(base, ctx);
+                U::Other
+            }
+            ExprKind::Query(q) => {
+                self.infer(&q.source, ctx);
+                U::Other
+            }
+        }
+    }
+
+    fn binary(&mut self, op: BinOp, a: &Expr, b: &Expr, span: Span, ctx: &Ctx) -> U {
+        let (ua, ub) = (self.infer(a, ctx), self.infer(b, ctx));
+        match op {
+            BinOp::Add | BinOp::Sub | BinOp::Rem | BinOp::FloorDiv | BinOp::Lt | BinOp::Le | BinOp::Gt | BinOp::Ge => {
+                if let (U::Num(x), U::Num(y)) = (&ua, &ub) {
+                    if x != y {
+                        let verb = match op {
+                            BinOp::Add => "add",
+                            BinOp::Sub => "subtract",
+                            BinOp::Rem | BinOp::FloorDiv => "divide",
+                            _ => "compare",
+                        };
+                        let msg = format!("`{}` would {verb} {} and {}", op.text(), unit_name(x), unit_name(y));
+                        self.warn(
+                            "W0210",
+                            span,
+                            msg,
+                            ctx,
+                            "give both sides the same unit (a plain number is not silently a quantity); this fails with E0210 when it runs",
+                        );
+                        return U::Other;
+                    }
+                }
+                if op.is_comparison() {
+                    U::Other
+                } else if matches!(ua, U::Num(_)) {
+                    ua
+                } else {
+                    ub
+                }
+            }
+            BinOp::Eq | BinOp::Ne => U::Other,
+            BinOp::Mul | BinOp::Div => match (ua, ub) {
+                (U::Num(x), U::Num(y)) => U::Num(combine(&x, &y, if op == BinOp::Mul { 1 } else { -1 })),
+                _ => U::Other,
+            },
+            BinOp::Pow => match (&ua, &ub) {
+                (U::Num(x), _) if x.is_empty() => match ub {
+                    U::Num(y) if y.is_empty() => U::Num(Vec::new()),
+                    _ => U::Other,
+                },
+                (U::Num(x), U::Num(y)) if !y.is_empty() => {
+                    let msg = format!(
+                        "the exponent of {} is {}, not a plain number",
+                        unit_name(x),
+                        unit_name(y)
+                    );
+                    self.warn(
+                        "W0211",
+                        span,
+                        msg,
+                        ctx,
+                        "a power of a quantity needs a plain whole-number exponent",
+                    );
+                    U::Other
+                }
+                (U::Num(x), _) => {
+                    let n = match &b.kind {
+                        ExprKind::Int(n) => Some(*n),
+                        ExprKind::Unary(UnOp::Neg, inner) => match inner.kind {
+                            ExprKind::Int(n) => Some(-n),
+                            _ => None,
+                        },
+                        _ => None,
+                    };
+                    match n.and_then(|n| i32::try_from(n).ok()) {
+                        Some(n) => U::Num(norm(x, n)),
+                        None => U::Other,
+                    }
+                }
+                _ => U::Other,
+            },
+        }
+    }
+
+    /// Infer a statement-level target in world `w`, filling a compared
+    /// function's parameters from the world as the runtime does.
+    fn target_in(&mut self, target: &Expr, w: &str, check_params: bool) {
+        let ctx = Ctx::in_world(Some(w.to_string()));
+        if let ExprKind::Ident(n) = &target.kind {
+            let is_def = self.find_def(Some(w.to_string()), n).is_some() || self.metrics.contains_key(n);
+            if !is_def {
+                if let Some(def) = self.fns.get(n).cloned() {
+                    let mut args = Vec::new();
+                    for p in &def.params {
+                        let found = self.find_def(Some(w.to_string()), p).is_some() || self.metrics.contains_key(p);
+                        if !found && check_params && self.reported_params.insert((w.to_string(), p.clone())) {
+                            self.out.push(
+                                Diagnostic::warning(
+                                    "W0311",
+                                    format!("world `{w}` has no binding `{p}` for parameter `{p}` of `{n}`"),
+                                    Some(target.span),
+                                )
+                                .with_hint("a function compared across worlds takes its arguments from world bindings with the same names (E0311 when it runs)"),
+                            );
+                        }
+                        args.push(self.lookup(&ctx, p));
+                    }
+                    self.call_fn(&def, args, &ctx);
+                    return;
+                }
+            }
+        }
+        self.infer(target, &ctx);
+    }
+
+    /// `w` named where a world is expected: report names that are certainly not worlds.
+    fn world_arg(&mut self, e: &Expr) -> Option<String> {
+        let ExprKind::Ident(n) = &e.kind else { return None };
+        if self.worlds.contains_key(n) {
+            return Some(n.clone());
+        }
+        let what = if self.fns.contains_key(n) {
+            Some("a function")
+        } else if self.metrics.contains_key(n) {
+            Some("a metric")
+        } else if self.bundles.contains(n) {
+            Some("a bundle")
+        } else {
+            match self.globals.get(n).map(|g| &g.kind) {
+                Some(
+                    ExprKind::Int(_)
+                    | ExprKind::Float(_)
+                    | ExprKind::Str(_)
+                    | ExprKind::Interp(_)
+                    | ExprKind::Bool(_)
+                    | ExprKind::List(_)
+                    | ExprKind::Record(_)
+                    | ExprKind::Quantity(..)
+                    | ExprKind::Uncertain(..)
+                    | ExprKind::Lambda(_),
+                ) => Some("a plain value"),
+                _ => None,
+            }
+        };
+        if let Some(what) = what {
+            if self.reported.insert((e.span.start, e.span.end)) {
+                self.out.push(
+                    Diagnostic::warning("W0312", format!("`{n}` is {what}, not a world"), Some(e.span))
+                        .with_hint("name a world declared with `world`, or one made with `with` or `merge`"),
+                );
+            }
+        }
+        None
+    }
+
+    fn stmts(&mut self, b: &[Stmt]) {
+        let ctx = Ctx::default();
+        for s in b {
+            match &s.kind {
+                StmtKind::Expr(e)
+                | StmtKind::Explain(e)
+                | StmtKind::Assume(e)
+                | StmtKind::Verify(e)
+                | StmtKind::Show(e) => {
+                    self.infer(e, &ctx);
+                }
+                StmtKind::Assign { value, .. } | StmtKind::UnitDef { value, .. } => {
+                    self.infer(value, &ctx);
+                }
+                StmtKind::Return(Some(e)) => {
+                    self.infer(e, &ctx);
+                }
+                StmtKind::Require(es) => es.iter().for_each(|e| {
+                    self.infer(e, &ctx);
+                }),
+                StmtKind::If { cond, then, els } => {
+                    self.infer(cond, &ctx);
+                    self.stmts(&then.stmts);
+                    if let Some(e) = els {
+                        self.stmts(&e.stmts);
+                    }
+                }
+                StmtKind::While { cond, body } => {
+                    self.infer(cond, &ctx);
+                    self.stmts(&body.stmts);
+                }
+                StmtKind::For { iter, body, .. } => {
+                    self.infer(iter, &ctx);
+                    self.stmts(&body.stmts);
+                }
+                StmtKind::Compare { target, worlds } => {
+                    for w in worlds {
+                        if let Some(w) = self.world_arg(w) {
+                            self.target_in(target, &w, true);
+                        }
+                    }
+                }
+                StmtKind::ExplainChange { target, from, to, .. } => {
+                    for w in [from, to] {
+                        if let Some(w) = self.world_arg(w) {
+                            self.target_in(target, &w, true);
+                        }
+                    }
+                }
+                StmtKind::Sensitivity { target, world, by } => {
+                    if let Some(w) = self.world_arg(world) {
+                        self.target_in(target, &w, true);
+                    }
+                    if let Some(b) = by {
+                        self.infer(b, &ctx);
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+
+    fn run(mut self, prog: &Program) -> Vec<Diagnostic> {
+        let mut counts = HashMap::new();
+        count_assignments(&prog.stmts, &mut counts);
+        self.learn_units(prog, &counts);
+        for w in self.order.clone() {
+            let mut names: Vec<String> = Vec::new();
+            let mut cur = Some(w.clone());
+            while let Some(c) = cur {
+                let Some(info) = self.worlds.get(&c) else { break };
+                names.extend(info.defs.keys().cloned());
+                cur = info.parent.clone();
+                if names.len() > 1_000_000 {
+                    break;
+                }
+            }
+            names.sort();
+            names.dedup();
+            let ctx = Ctx::in_world(Some(w.clone()));
+            for n in &names {
+                self.lookup(&ctx, n);
+            }
+            let metrics: Vec<String> = self.metrics.keys().cloned().collect();
+            for m in metrics {
+                self.lookup(&ctx, &m);
+            }
+        }
+        self.stmts(&prog.stmts);
+        self.out
+    }
+}
+
 /// Run the static checks. Errors and warnings are returned together;
 /// `Diagnostic::warning` distinguishes them.
 pub fn check(prog: &Program) -> Vec<Diagnostic> {
@@ -195,6 +941,7 @@ pub fn check(prog: &Program) -> Vec<Diagnostic> {
             .with_hint("define it, or check the spelling; this will fail when the line runs"),
         );
     }
+    out.extend(Units::new(prog).run(prog));
     out
 }
 
@@ -208,6 +955,70 @@ mod tests {
         let d = check(&p);
         let codes: Vec<&str> = d.iter().map(|d| d.code).collect();
         assert_eq!(codes, vec!["E0318", "W0301"]);
+    }
+
+    fn codes(src: &str) -> Vec<&'static str> {
+        check(&weltra_syntax::parse(src).unwrap())
+            .iter()
+            .map(|d| d.code)
+            .collect()
+    }
+
+    #[test]
+    fn unit_mismatches_are_found_per_world() {
+        let src = "world b:\n    price = 100 usd\n    cost = 55 usd\n    m = price - cost\nworld eu from b:\n    cost = 50 eur\n";
+        let d = check(&weltra_syntax::parse(src).unwrap());
+        assert_eq!(d.len(), 1);
+        assert_eq!(d[0].code, "W0210");
+        assert!(d[0].message.contains("world `eu`"), "{}", d[0].message);
+        // plain number against a quantity, spread with another unit, powers
+        assert_eq!(codes("x = 3 usd\nshow x > 3\n"), vec!["W0210"]);
+        assert_eq!(codes("d = 10 +- 2 usd\n"), vec!["W0210"]);
+        assert_eq!(codes("a = (3 m) ^ (2 s)\n"), vec!["W0211"]);
+        assert_eq!(codes("v = normal(1 m, 2 s)\n"), vec!["W0210"]);
+    }
+
+    #[test]
+    fn units_flow_through_functions_self_reference_and_interventions() {
+        // one-line functions, compared functions, `x = x * k`, `do`, and units that cancel
+        let ok = "world a:\n    p = 10 usd\n    q = 3\n    area = (2 m) ^ 2\n    ratio = p / (5 usd) + 1\nworld b from a:\n    p = p * 1.1\n    do q = q + 1\nfn rev(p, q) = p * q\ncompare rev across a, b\nshow rev(1 usd, 2) + 3 usd\nshow a.area > 1 [m^2]\n";
+        assert!(codes(ok).is_empty(), "{:?}", codes(ok));
+        assert_eq!(codes("fn f(x) = x + 1\nshow f(2 usd)\n"), vec!["W0210"]);
+        assert_eq!(
+            codes("world a:\n    p = 1 usd\nworld b from a:\n    p = p + 1\n"),
+            vec!["W0210"]
+        );
+    }
+
+    #[test]
+    fn declared_units_are_normalised_statically() {
+        let ok = "unit km = 1000 m\nunit h = 3600 s\nworld a:\n    d = 1 km + 500 m\n    v = d / (2 h) as [km/h]\n    w = v + 3\n";
+        assert!(codes(ok).is_empty(), "{:?}", codes(ok));
+        assert_eq!(codes("unit km = 1000 m\nshow 1 km + 1 s\n"), vec!["W0210"]);
+        // a unit defined inside a block is unknown statically: no warning either way
+        let unknown = "if true:\n    unit km = 1000 m\nshow 1 km + 1 m\nshow 1 km + 1 s\n";
+        assert!(codes(unknown).is_empty(), "{:?}", codes(unknown));
+    }
+
+    #[test]
+    fn unknown_values_never_warn() {
+        // values whose units need running the program are accepted silently
+        let src = "x = 1 usd\nx = 2\nshow x + 1\nworld a:\n    r = load_csv(\"f.csv\")\n    s = sum(r.v) + 1 usd\n    t = if r == none then 1 usd else 2\n    u = t + 1\n";
+        assert!(codes(src).is_empty(), "{:?}", codes(src));
+    }
+
+    #[test]
+    fn compare_targets_and_world_names() {
+        assert_eq!(
+            codes("world a:\n    p = 1\nfn f(p, q) = p + q\ncompare f across a\n"),
+            vec!["W0311"]
+        );
+        assert_eq!(
+            codes("world a:\n    p = 1\nk = 3\nfn g(x) = x\nbundle z = [p]\ncompare p across a, k, g, z\n"),
+            vec!["W0312", "W0312", "W0312"]
+        );
+        let ok = "world a:\n    p = 1\nb = a with p = 2\nm = merge(a, b)\ncompare p across a, b, m\nexplain p from a to b\nsensitivity p in b\n";
+        assert!(codes(ok).is_empty(), "{:?}", codes(ok));
     }
 
     #[test]

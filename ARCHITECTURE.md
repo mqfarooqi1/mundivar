@@ -40,7 +40,7 @@ No third-party crates are used.
 | `evidence.rs` | the `Recorder` stack and `Evidence` records |
 | `attribution.rs` | exact and sampled Shapley values over a coalition function |
 | `builtins.rs` | builtin functions and the effect policy |
-| `check.rs` | static checks for `weltra check` |
+| `check.rs` | static checks for `weltra check`: undefined names, world names, compared-function parameters, and unit inference (an abstract interpretation of world definitions with per-world memoisation) |
 | `json.rs` | a small JSON value and printer for evidence output |
 | `hash.rs` | FNV-1a 64-bit hashing for semantic ids and source fingerprints |
 

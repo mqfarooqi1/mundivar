@@ -16,7 +16,7 @@ fn prec(e: &Expr) -> u8 {
         ExprKind::And(..) => 5,
         ExprKind::Unary(UnOp::Not, _) => 6,
         ExprKind::Binary(op, ..) if op.is_comparison() => 7,
-        ExprKind::Uncertain(..) => 8,
+        ExprKind::Uncertain(..) | ExprKind::As(..) => 8,
         ExprKind::Binary(BinOp::Add | BinOp::Sub, ..) => 9,
         ExprKind::Binary(BinOp::Pow, ..) => 12,
         ExprKind::Binary(..) => 10,
@@ -180,6 +180,18 @@ fn write_expr(e: &Expr, out: &mut String) {
             wrap(a, 9, out);
             out.push_str(" +- ");
             wrap(b, 9, out);
+        }
+        ExprKind::As(v, unit) => {
+            wrap(v, 8, out);
+            out.push_str(" as ");
+            let text = unit_text(unit);
+            if unit.len() == 1 && unit[0].1 == 1 {
+                out.push_str(&text);
+            } else {
+                out.push('[');
+                out.push_str(&text);
+                out.push(']');
+            }
         }
         ExprKind::Quantity(v, unit) => {
             write_expr(v, out);

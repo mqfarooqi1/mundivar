@@ -94,6 +94,8 @@ pub enum ExprKind {
     Cond(Box<Expr>, Box<Expr>, Box<Expr>),
     /// `100 usd`, `9.8 [m/s^2]`: a value with a unit of measure.
     Quantity(Box<Expr>, Unit),
+    /// `d as km`: the magnitude of `d` expressed in a unit, as a plain number.
+    As(Box<Expr>, Unit),
     /// `mean +- sd`: a normally distributed uncertain value.
     Uncertain(Box<Expr>, Box<Expr>),
     /// `track e`: evaluate `e` and keep its evidence.
@@ -222,6 +224,11 @@ pub enum StmtKind {
         world: Expr,
         by: Option<Expr>,
     },
+    /// `unit km = 1000 m`: a unit defined by its size in other units.
+    UnitDef {
+        name: String,
+        value: Expr,
+    },
     Assume(Expr),
     Verify(Expr),
     Require(Vec<Expr>),
@@ -245,9 +252,11 @@ pub fn free_idents(e: &Expr, out: &mut Vec<String>) {
                 free_idents(x, out)
             }
         }),
-        ExprKind::Unary(_, a) | ExprKind::Track(a) | ExprKind::Field(a, _) | ExprKind::Quantity(a, _) => {
-            free_idents(a, out)
-        }
+        ExprKind::Unary(_, a)
+        | ExprKind::Track(a)
+        | ExprKind::Field(a, _)
+        | ExprKind::Quantity(a, _)
+        | ExprKind::As(a, _) => free_idents(a, out),
         ExprKind::Binary(_, a, b)
         | ExprKind::And(a, b)
         | ExprKind::Or(a, b)

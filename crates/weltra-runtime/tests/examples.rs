@@ -1,4 +1,5 @@
-//! Every program in `examples/` runs, and fails only where it says it will.
+//! Every program in `examples/` passes `weltra check` with no findings, runs,
+//! and fails only where it says it will.
 
 use std::path::Path;
 use weltra_runtime::run_source;
@@ -20,6 +21,12 @@ fn all_examples_run() {
         count += 1;
         let name = path.file_name().unwrap().to_str().unwrap().to_string();
         let src = std::fs::read_to_string(&path).unwrap();
+        let findings = weltra_runtime::check::check(&weltra_syntax::parse(&src).unwrap());
+        assert!(
+            findings.is_empty(),
+            "{name}: `weltra check` reports {:?}",
+            findings.iter().map(|d| (d.code, &d.message)).collect::<Vec<_>>()
+        );
         let out = run_source(&src, 0);
         let expected = EXPECTED_FAILURES.iter().find(|(n, _)| *n == name).map(|(_, c)| *c);
         match (&out.error, expected) {

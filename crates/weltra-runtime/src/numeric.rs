@@ -13,6 +13,7 @@
 
 use crate::interp::{err, fail, fail_hint, R};
 use crate::value::{fmt_float, fmt_signed, Dist, Quantity, Value};
+use std::collections::HashMap;
 use std::rc::Rc;
 use weltra_syntax::ast::{unit_text, BinOp, Unit};
 use weltra_syntax::Span;
@@ -91,6 +92,28 @@ fn combine(a: &Unit, b: &Unit, sign: i32) -> Unit {
     out.retain(|(_, e)| *e != 0);
     out.sort();
     out
+}
+
+/// Express `unit` in base units using the definitions made with
+/// `unit name = value`: returns the scale factor and the base unit, so that
+/// `5 km` with `unit km = 1000 m` is `5 * 1000` of `m`.
+pub fn normalize(unit: &Unit, defs: &HashMap<String, (f64, Unit)>) -> (f64, Unit) {
+    let mut factor = 1.0;
+    let mut out: Unit = Vec::new();
+    for (n, e) in unit {
+        match defs.get(n) {
+            Some((f, base)) => {
+                factor *= f.powi(*e);
+                let scaled: Unit = base.iter().map(|(b, be)| (b.clone(), be * e)).collect();
+                out = combine(&out, &scaled, 1);
+            }
+            None => {
+                let single: Unit = vec![(n.clone(), *e)];
+                out = combine(&out, &single, 1);
+            }
+        }
+    }
+    (factor, out)
 }
 
 fn unit_name(u: &Unit) -> String {

@@ -46,7 +46,7 @@ sensitivity profit in baseline by 10%
   explain track assume verify require and or not true false none break
   continue from where select order by limit group with at do`.
 - Contextual words (meaningful only in their position, otherwise ordinary
-  names): `show bundle sensitivity across to then allow asof seed desc asc`.
+  names): `show bundle sensitivity unit as across to then allow asof seed desc asc`.
 
 ### Layout
 
@@ -93,6 +93,7 @@ Precedence, lowest first:
 | pipe | `a |> f(b)` means `f(a, b)`; `a |> f` means `f(a)` |
 | or, and, not | short-circuit, booleans only |
 | comparison | `== != < <= > >=` (not chainable: `a < b < c` is E0103) |
+| conversion | `d as km`, `v as [km/h]` — magnitude in another unit, as a plain number |
 | uncertainty | `mean +- sd` (also `±`) |
 | additive | `+ -` |
 | multiplicative | `* / // %` |
@@ -176,7 +177,17 @@ compound unit goes in brackets: `9.8 [m/s^2]`, `4 [kg*m/s^2]`.
 - `*` and `/` combine units; units that cancel disappear: `(6 usd) / (2 usd)` is `3`.
 - `^` needs a plain, whole exponent when the base has a unit (E0211).
 - `==` between different units is `false`.
-- Units are checked, never converted: there is no `km` to `m` conversion yet.
+- A unit can be defined by its size in other units, before it is used:
+  `unit km = 1000 m`, `unit h = 3600 s`, `unit dozen = 12`. A quantity
+  written in a defined unit is stored in base units, so `42 km + 195 m` is
+  `42195 m` and `1.5 km == 1500 m` is `true`. The value must be a positive
+  number, plain or with a unit; anything else, or defining a unit twice, is
+  E0215.
+- `e as u` gives the magnitude of `e` in unit `u` as a plain number:
+  `42195 m as km` is `42.195`, and `trip.distance / trip.time as [km/h]`
+  converts a speed. If the dimensions differ, it is E0216.
+- Results display in base units. Undefined unit names are unrelated to each
+  other: `km` and `m` are only connected by a `unit` definition.
 
 ### Uncertainty
 
@@ -296,9 +307,29 @@ line with a caret, and a hint where one helps.
 | E0501–E0505 | attribution and sensitivity |
 | E0601–E0603 | effects |
 | E0701–E0707 | builtins and data |
+| E0215–E0216 | unit definitions and `as` conversions |
 | W0301 | `weltra check`: a name never defined anywhere |
+| W0210, W0211, W0216 | `weltra check`: a unit mismatch that fails with E0210, E0211 or E0216 if that line runs in that world |
+| W0311 | `weltra check`: a function compared across a world that lacks one of its parameters (E0311 at run time) |
+| W0312 | `weltra check`: a function, metric, bundle or plain value used where a world is expected |
 
-## 14. Limits
+## 14. Static checks
+
+`weltra check file.wlt` parses a program and reports, without running it:
+undefined names (W0301), unknown or duplicate parent worlds (E0318, E0314),
+the compare and world-name warnings above, and unit mismatches.
+
+The unit check follows every world definition in every world that inherits
+it, through one-line functions (including functions compared across
+worlds), `with` worlds, `do` interventions, `w.name`, `e at w`, the
+distribution builtins and `unit` definitions. A value whose unit cannot be
+known without running the program (data from files, values assigned more
+than once, results of most builtins, block functions) is treated as unknown
+and never warned about. The check is designed so that every warning is an
+error the program would raise if the line ran in that world; this is tested
+on examples, not proven.
+
+## 15. Limits
 
 Parser nesting depth 32; call and evaluation depth 300; `range` at most
 10,000,000 items; exact attribution up to 12 factors, at most 63; 2,000

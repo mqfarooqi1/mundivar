@@ -436,6 +436,20 @@ impl Parser {
                     }
                     self.expect_sym(Sym::RBracket, "`]`")?;
                     (StmtKind::Group { name: gname, members }, false)
+                } else if name == "unit"
+                    && matches!(next, Tok::Ident(_))
+                    && self.peek_at(2).tok == Tok::Sym(Sym::Assign)
+                {
+                    self.advance();
+                    let (uname, _) = self.ident("a unit name")?;
+                    self.advance(); // `=`
+                    (
+                        StmtKind::UnitDef {
+                            name: uname,
+                            value: self.expr()?,
+                        },
+                        false,
+                    )
                 } else if name == "sensitivity" && !matches!(next, Tok::Newline | Tok::Eof | Tok::Sym(_)) {
                     self.advance();
                     let target = self.pipe()?;
@@ -844,10 +858,10 @@ impl Parser {
     }
 
     fn cmp(&mut self) -> PResult<Expr> {
-        let lhs = self.plus_minus()?;
+        let lhs = self.as_expr()?;
         if let Some(op) = self.cmp_op() {
             self.advance();
-            let rhs = self.plus_minus()?;
+            let rhs = self.as_expr()?;
             if self.cmp_op().is_some() {
                 return Err(
                     Diagnostic::error("E0103", "comparisons cannot be chained", Some(self.peek().span))
@@ -858,6 +872,35 @@ impl Parser {
             return Ok(mk(ExprKind::Binary(op, Box::new(lhs), Box::new(rhs)), span));
         }
         Ok(lhs)
+    }
+
+    /// `distance as km`
+    fn as_expr(&mut self) -> PResult<Expr> {
+        let mut e = self.plus_minus()?;
+        while self.is_word("as") {
+            self.advance();
+            let at = self.peek().span;
+            let unit = match &self.peek().tok {
+                Tok::Ident(n) => {
+                    let n = n.clone();
+                    self.advance();
+                    let mut exp = 1;
+                    if self.eat_sym(Sym::Caret) {
+                        exp = self.unit_exponent()?;
+                    }
+                    vec![(n, exp)]
+                }
+                Tok::Sym(Sym::LBracket) => self.unit_suffix()?.unwrap_or_default(),
+                _ => {
+                    return Err(self
+                        .unexpected("a unit after `as`")
+                        .with_hint("write e.g. `d as km` or `v as [km/h]`"))
+                }
+            };
+            let span = e.span.to(at);
+            e = mk(ExprKind::As(Box::new(e), unit), span);
+        }
+        Ok(e)
     }
 
     /// `mean +- sd`
@@ -1279,6 +1322,14 @@ mod tests {
         assert_eq!(roundtrip("3 m^2"), "3 m^2");
         assert_eq!(roundtrip("12%"), "0.12");
         assert_eq!(roundtrip("if x > 3 then 1 else 2"), "if x > 3 then 1 else 2");
+        // `as` binds looser than `+-` and arithmetic, tighter than comparison
+        assert_eq!(roundtrip("d / t as [km/h]"), "d / t as [km/h]");
+        assert_eq!(roundtrip("a + b as km > 3"), "a + b as km > 3");
+        assert_eq!(roundtrip("(x as m) +- 1"), "(x as m) +- 1");
+        let p = parse("unit km = 1000 m\nunit = 3\nshow unit(x)\n").unwrap();
+        assert!(matches!(&p.stmts[0].kind, StmtKind::UnitDef { name, .. } if name == "km"));
+        assert!(matches!(&p.stmts[1].kind, StmtKind::Assign { name, .. } if name == "unit"));
+        assert!(matches!(&p.stmts[2].kind, StmtKind::Show(_)));
     }
 
     #[test]

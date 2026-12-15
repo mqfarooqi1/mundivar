@@ -19,12 +19,14 @@ sessions: read it first.
 | Contracts labelled `runtime_validated` | done | semantics tests |
 | Effect permissions per world | done | semantics tests |
 | Reuse of ancestor results; function-result cache | done | semantics tests via `stats` |
-| Static check (`weltra check`) | done | 2 unit tests + CLI test |
+| Static check (`weltra check`): names, world names, compared-function parameters | done | unit tests + CLI test |
+| Static unit inference per world (W0210/W0211/W0216) | done | 4 unit tests; a test runs each warned program and checks the predicted runtime error; every example must pass with no findings |
+| Unit definitions (`unit km = 1000 m`) and `as` conversion | done | semantics + parser tests |
 | CLI: run, check, explain, replay, world list/compare, repl | done | 6 CLI integration tests |
 | Examples (9) | run in tests | `tests/examples.rs` |
 | Benchmarks | measured | BENCHMARKS.md |
 
-Totals at last run: 75 tests passing, 0 failing; `cargo clippy --all-targets`
+Totals at last run: 82 tests passing, 0 failing; `cargo clippy --all-targets`
 reports no warnings; `cargo fmt` clean; no `unsafe` code.
 
 ## Build
@@ -41,13 +43,13 @@ session is working inside it.
 
 ## Backlog, in priority order
 
-1. Static unit inference in `weltra check` (TYPE_SYSTEM.md, step 1).
-2. Static checks for compare targets and world names.
-3. Unit conversions with declared factors.
-4. `publish` (WORLD_ALGEBRA.md §9).
-5. Literature survey of scenario-modelling and uncertainty DSLs before any
+1. `publish` (WORLD_ALGEBRA.md §10).
+2. Display in a chosen unit (`show d in km`); today `as` yields a plain number.
+3. Unit signatures for block and higher-order functions, so their results are
+   not "unknown" to `weltra check`.
+4. Literature survey of scenario-modelling and uncertainty DSLs before any
    novelty claim (NOVELTY_ASSESSMENT.md).
-6. Static types and effect rows.
+5. Static types and effect rows.
 
 ## Blocked / needs the owner
 
@@ -58,6 +60,9 @@ session is working inside it.
 
 - Contracts are validated at run time only; nothing is proven.
 - Attribution decomposes a program's change; it is not causal inference.
+- Static unit warnings are designed to predict runtime errors exactly and are
+  tested that way, but not proven; units the checker cannot know are skipped.
+- A `unit` must be defined before quantities that use it are created.
 - Uncertain inputs are independent unless shared by inheritance; there is no
   way yet to declare correlation.
 - Monte Carlo summaries carry sampling error (2,000 samples); displayed

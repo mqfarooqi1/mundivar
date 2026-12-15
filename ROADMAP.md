@@ -3,9 +3,8 @@
 No dates are promised. Items move to IMPLEMENTATION_STATUS.md when done and tested.
 
 ## 0.3 — checks before running
-- Static units: infer and check units in `weltra check` (TYPE_SYSTEM.md).
-- Static checks: arity of `compare` targets, unknown world names.
-- Unit conversions with declared factors (`unit km = 1000 m`).
+- Unit signatures for block and higher-order functions (TYPE_SYSTEM.md).
+- Display in a chosen unit (`show d in km`) rather than only `as` numbers.
 - `world list --json`, golden-output tests for every command.
 - `publish w to "file"`: serialise a world's definitions and semantic id.
 

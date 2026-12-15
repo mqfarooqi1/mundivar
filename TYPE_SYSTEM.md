@@ -36,21 +36,44 @@ always a vector of 2,000 floats, optionally inside a quantity
 (`(…) usd`). A comparison of distributions yields a boolean distribution
 (a probability). Using one as a condition is E0212.
 
-`weltra check` adds one static check: names that are never defined anywhere
-in the program (W0301), plus unknown and duplicate parent worlds.
+Defined units (`unit km = 1000 m`) are converted to base units when a
+quantity is written, so `km` and `m` mix freely once related; `e as km`
+converts back out (E0216 across dimensions).
+
+### Static units in `weltra check` (v0.2, unreleased)
+
+`weltra check` infers units without running the program. It is an abstract
+interpretation over two values: *a number with a known unit* (empty for
+plain numbers) and *unknown*. Literals, quantities, `+-`, arithmetic,
+powers with literal exponents, `if … then … else` with agreeing branches,
+one-line functions, `w.name`, `e at w`, `with` worlds, `do` interventions
+and `unit` definitions propagate known units; everything else is unknown.
+Every world definition is inferred in every world that inherits it, so an
+override in a child world that breaks an inherited formula is reported
+against that child (W0210).
+
+A warning is issued only when both operands are known, so it should be an
+error the runtime raises if the line runs (W0210 → E0210, W0211 → E0211,
+W0216 → E0216). A test runs each warned program and checks for the
+predicted runtime error; this is evidence for the design, not a proof.
+
+`weltra check` also reports names never defined anywhere (W0301), unknown
+and duplicate parent worlds, compared functions whose parameters a world
+lacks (W0311), and non-worlds used as worlds (W0312).
 
 Tracked values are a wrapper, not a separate type: `type(track 3)` is `"int"`.
 
 ## Not claimed
 
-There is no static type checker, no soundness theorem and no inference. The
-statements above describe runtime checks, which the test-suite exercises.
+There is no static type checker beyond the unit inference above, and no
+soundness theorem. Statements about runtime checks are exercised by the
+test-suite.
 
 ## Planned design (not implemented)
 
-1. **Static units.** Infer each definition's unit from its literals so that
-   `weltra check` reports `usd + eur` before running, in the manner of F#
-   units of measure (Kennedy, see RESEARCH_AND_PRIOR_ART.md).
+1. **Unit polymorphism.** Give block functions and higher-order functions
+   unit signatures, in the manner of F# units of measure (Kennedy, see
+   RESEARCH_AND_PRIOR_ART.md), instead of treating their results as unknown.
 2. **Base types and inference** for `int float bool str none list[T]
    record{…} fn(T…) -> U`, Hindley–Milner style with records as rows.
 3. **World types.** A world's type is the record of its definitions' types;

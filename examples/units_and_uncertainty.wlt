@@ -21,3 +21,7 @@ sensitivity profit in baseline by 10%
 speed = 120 [km/h]
 time = 2.5 h
 show speed * time
+
+# Define a unit by its size in other units, then convert with `as`:
+unit mile = 1.609344 km
+show "{round(speed * time as mile, 1)} miles"

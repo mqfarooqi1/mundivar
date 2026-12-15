@@ -109,6 +109,8 @@ pub struct Interp {
     pub globals: Env,
     pub(crate) worlds: Vec<World>,
     metrics: HashMap<String, Rc<Expr>>,
+    /// `unit km = 1000 m`: name -> (size in base units, base unit)
+    pub(crate) unit_defs: HashMap<String, (f64, weltra_syntax::ast::Unit)>,
     groups: BTreeMap<String, Vec<String>>,
     out: Box<dyn Write>,
     pub(crate) recorders: Vec<Recorder>,
@@ -144,6 +146,7 @@ impl Interp {
             globals: Scope::root(),
             worlds: Vec::new(),
             metrics: HashMap::new(),
+            unit_defs: HashMap::new(),
             groups: BTreeMap::new(),
             out,
             recorders: Vec::new(),
@@ -326,6 +329,22 @@ impl Interp {
             StmtKind::Group { name, members } => {
                 self.groups.insert(name.clone(), members.clone());
             }
+            StmtKind::UnitDef { name, value } => {
+                let v = self.eval(value, env)?;
+                let (mag, base) = numeric::split(&v);
+                let Some(factor) = mag.as_f64().filter(|f| f.is_finite() && *f > 0.0) else {
+                    return fail_hint(
+                        "E0215",
+                        format!("unit `{name}` must be defined as a positive number of other units"),
+                        "write e.g. `unit km = 1000 m` or `unit dozen = 12`",
+                        value.span,
+                    );
+                };
+                if self.unit_defs.contains_key(name) || base.iter().any(|(b, _)| b == name) {
+                    return fail("E0215", format!("unit `{name}` is already defined"), s.span);
+                }
+                self.unit_defs.insert(name.clone(), (factor, base));
+            }
             StmtKind::Compare { target, worlds } => self.compare(target, worlds, s.span, env)?,
             StmtKind::Explain(e) => self.explain(e, env)?,
             StmtKind::ExplainChange {
@@ -481,7 +500,39 @@ impl Interp {
             }
             ExprKind::Quantity(x, unit) => {
                 let v = self.eval(x, env)?;
-                numeric::with_unit(v.plain().clone(), unit.clone())
+                let (factor, base) = numeric::normalize(unit, &self.unit_defs);
+                let v = if factor == 1.0 {
+                    v.plain().clone()
+                } else {
+                    scale(v.plain(), factor, e.span)?
+                };
+                numeric::with_unit(v, base)
+            }
+            ExprKind::As(x, unit) => {
+                let v = self.eval(x, env)?;
+                let (mag, have) = numeric::split(&v);
+                let (factor, want) = numeric::normalize(unit, &self.unit_defs);
+                if have != want {
+                    let name = |u: &weltra_syntax::ast::Unit| {
+                        if u.is_empty() {
+                            "a plain number".to_string()
+                        } else {
+                            format!("`{}`", unit_text(u))
+                        }
+                    };
+                    return fail_hint(
+                        "E0216",
+                        format!(
+                            "cannot express {} as `{}`, which is {}",
+                            name(&have),
+                            unit_text(unit),
+                            name(&want)
+                        ),
+                        "`as` converts between units of the same dimension; define the relation with `unit name = value`",
+                        e.span,
+                    );
+                }
+                binop(BinOp::Div, &mag, &Value::Float(factor), e.span)?
             }
             ExprKind::Uncertain(m, sd) => {
                 let (mv, mu) = numeric::split(&self.eval(m, env)?);
@@ -2343,6 +2394,17 @@ fn mod_i(x: i64, y: i64) -> Option<i64> {
     } else {
         Some(r)
     }
+}
+
+/// Multiply a magnitude by a unit's scale factor, keeping whole numbers whole
+/// where the factor is whole and the result fits.
+fn scale(v: &Value, factor: f64, span: Span) -> R<Value> {
+    if let (Value::Int(i), true) = (v, factor.fract() == 0.0 && factor.abs() < 9.0e15) {
+        if let Some(r) = i.checked_mul(factor as i64) {
+            return Ok(Value::Int(r));
+        }
+    }
+    binop(BinOp::Mul, v, &Value::Float(factor), span)
 }
 
 pub(crate) fn binop(op: BinOp, a: &Value, b: &Value, span: Span) -> R<Value> {

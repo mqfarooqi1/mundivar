@@ -74,7 +74,9 @@ The comparison lists only inputs the result actually read.
 - **Spreadsheet-like definitions**: `total = base * 2` is re-evaluated in each
   world against that world's `base`; unchanged results are reused, not recomputed.
 - **Units**: `100 usd`, `9.8 [m/s^2]`; adding `usd` to `eur` or to a plain
-  number is an error; `*` and `/` combine units.
+  number is an error; `*` and `/` combine units; `unit km = 1000 m` relates
+  units and `d as km` converts. `weltra check` finds unit mismatches in
+  every world before the program runs.
 - **Uncertainty**: `20_000 +- 3_000`, `uniform(1, 2)`, … propagate through
   arithmetic as samples, reproducibly; comparisons give probabilities;
   inherited inputs share samples across worlds (common random numbers).
@@ -101,7 +103,7 @@ target/release/weltra run examples/units_and_uncertainty.wlt
 | Command | Purpose |
 |---|---|
 | `weltra run <file> [--evidence out.json] [--stats] [--seed n]` | run a program |
-| `weltra check <file>` | parse and run static checks without executing |
+| `weltra check <file>` | static checks without executing: undefined names, world names, unit mismatches per world |
 | `weltra explain <file>` | run, print the evidence log as JSON |
 | `weltra replay <file> <evidence.json>` | re-run and check the evidence is reproduced |
 | `weltra world list <file>` | list declared worlds with parent and semantic id |

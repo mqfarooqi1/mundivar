@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- `weltra check` infers units statically and reports mismatches per world
+  (W0210, W0211, W0216), compared functions whose parameters a world lacks
+  (W0311), and non-worlds used as worlds (W0312). Examples are now required
+  to pass `weltra check` with no findings.
+- Unit definitions `unit km = 1000 m` (E0215) and conversions `d as km`,
+  `v as [km/h]` (E0216).
+- Samples are seeded by line and column, and the source hash ignores line
+  endings, so CRLF checkouts reproduce LF results.
+
 ## 0.2.0 — unreleased
 
 The project is renamed **Weltra** (from Aevora, whose name collides with
