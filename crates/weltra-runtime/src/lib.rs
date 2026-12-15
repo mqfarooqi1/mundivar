@@ -61,7 +61,7 @@ pub fn run_source(src: &str, seed: i64) -> RunOutput {
             let buf = SharedBuf::default();
             let mut it = Interp::new(Box::new(buf.clone()));
             it.set_seed(seed);
-            it.source_fnv64 = Some(hash::hash_str(&src));
+            it.source_fnv64 = Some(hash::source_hash(&src));
             let error = match weltra_syntax::parse(&src) {
                 Ok(prog) => it.run(&prog).err(),
                 Err(d) => Some(d),

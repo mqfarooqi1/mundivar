@@ -431,3 +431,13 @@ fn uncertain_compare_reports_probability_of_increase() {
     let out = ok(src);
     assert!(out.contains("P(increase) = 1"), "{out}");
 }
+
+#[test]
+fn crlf_and_lf_sources_give_identical_results_and_evidence() {
+    let lf = "world a:\n    d = 100 +- 10\n    u = uniform(1, 2)\n    r = d * u\ncompare r across a\nshow sd(a.r)\n";
+    let crlf = lf.replace('\n', "\r\n");
+    let (x, y) = (run(lf), run(&crlf));
+    assert!(x.error.is_none() && y.error.is_none());
+    assert_eq!(x.stdout, y.stdout);
+    assert_eq!(x.evidence.pretty(), y.evidence.pretty());
+}

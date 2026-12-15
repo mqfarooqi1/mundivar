@@ -504,7 +504,7 @@ impl Interp {
                     })
                 };
                 let (mean, spread) = (num(&mv, m.span)?, num(&sv, sd.span)?);
-                let seed = numeric::seed_for(self.base_seed, e.span);
+                let seed = numeric::seed_for(self.base_seed, e.span, "+-");
                 let xs = numeric::sample("normal", &[mean, spread], seed, e.span)?;
                 numeric::with_unit(numeric::dist(xs, false), mu)
             }

@@ -193,7 +193,7 @@ numbers broadcast; a comparison yields a probability (a boolean distribution).
 - Using an uncertain value as a condition is E0212; decide on a probability
   (`prob(profit > 0) > 0.95`) or a summary (`mean(profit) > 0`).
 - Summaries: `mean sd quantile(x, q) prob samples`.
-- Display: `301800 ± 140000 [90%: 80970 … 524300]` — mean ± standard
+- Display: `298100 ± 130000 [90%: 79400 … 523000]` — mean ± standard
   deviation and the 5th–95th percentile range, rounded for display only.
 - `compare` reports a change between uncertain results as mean ± sd and
   `P(increase)`. Attribution and sensitivity use means.

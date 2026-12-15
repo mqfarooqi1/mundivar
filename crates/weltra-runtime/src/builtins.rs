@@ -768,7 +768,7 @@ pub fn call(it: &mut Interp, name: &'static str, args: Vec<Value>, span: Span) -
                 }
                 ps.push(num_arg(name, &m, span)?);
             }
-            let seed = numeric::seed_for(it.base_seed, span);
+            let seed = numeric::seed_for(it.base_seed, span, name);
             let xs = numeric::sample(name, &ps, seed, span)?;
             Ok(numeric::with_unit(numeric::dist(xs, false), unit.unwrap_or_default()))
         }

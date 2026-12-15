@@ -36,6 +36,12 @@ impl Fnv {
     }
 }
 
+/// Hash of program text with line endings normalised, so an LF and a CRLF
+/// copy of the same program have the same fingerprint.
+pub fn source_hash(src: &str) -> u64 {
+    hash_str(&src.replace("\r\n", "\n"))
+}
+
 pub fn hash_str(s: &str) -> u64 {
     let mut h = Fnv::new();
     h.str(s);

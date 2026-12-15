@@ -50,7 +50,7 @@ fn execute(path: &str, seed: i64, quiet: bool) -> Result<Interp, ExitCode> {
     };
     let mut it = Interp::new(out);
     it.set_seed(seed);
-    it.source_fnv64 = Some(weltra_runtime::hash::hash_str(&src));
+    it.source_fnv64 = Some(weltra_runtime::hash::source_hash(&src));
     match it.run(&prog) {
         Ok(()) => Ok(it),
         Err(d) => {
@@ -182,7 +182,7 @@ fn cmd_replay(args: &[String]) -> ExitCode {
         Ok(s) => s,
         Err(c) => return c,
     };
-    let now = format!("{:016x}", weltra_runtime::hash::hash_str(&src));
+    let now = format!("{:016x}", weltra_runtime::hash::source_hash(&src));
     if let Some(then) = evidence_field(&recorded, "source_fnv64") {
         if then != now {
             println!("note: `{file}` has changed since the evidence was recorded (source hash {then} -> {now})");

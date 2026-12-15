@@ -88,8 +88,9 @@ distribution it hands over to `numeric::binop`, which strips units, applies
 the unit rule, recurses on the magnitudes (which may be distributions) and
 re-attaches the result unit. Distribution arithmetic is a loop over the two
 sample vectors with scalars broadcast. A distribution's samples come from a
-SplitMix-style generator seeded by `(program seed, start and end offset of
-the creating expression)`, so the same source expression yields the same
+SplitMix-style generator seeded by `(program seed, line and column of the
+creating expression, its kind)`; line and column rather than byte offsets,
+so CRLF and LF checkouts give the same samples, so the same source expression yields the same
 samples in every world and every run.
 
 ## Decisions

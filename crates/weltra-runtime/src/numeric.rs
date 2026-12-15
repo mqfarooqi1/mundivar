@@ -43,10 +43,17 @@ impl Rng {
     }
 }
 
-/// Seed for the samples created at `span`.
-pub fn seed_for(base: u64, span: Span) -> u64 {
-    let mut r = Rng::new(base ^ ((span.start as u64) << 20) ^ (span.end as u64));
-    r.next_u64()
+/// Seed for the samples created by the expression at `span`; `kind` tells
+/// apart different expressions that start at the same place. Line and column
+/// are used rather than byte offsets so that a file checked out with CRLF line
+/// endings gives the same samples as the LF original.
+pub fn seed_for(base: u64, span: Span, kind: &str) -> u64 {
+    let mut h = crate::hash::Fnv::new();
+    h.u64(base);
+    h.u64(span.line as u64);
+    h.u64(span.col as u64);
+    h.str(kind);
+    Rng::new(h.finish()).next_u64()
 }
 
 pub fn is_ext(v: &Value) -> bool {
