@@ -105,10 +105,12 @@ test-suite.
 
 ## Planned design (not implemented)
 
-1. **Inferred unit signatures.** Infer unit variables for functions that
-   declare none, as F# units of measure do (Kennedy, see
-   RESEARCH_AND_PRIOR_ART.md); today undeclared parameters are followed per
-   call.
+1. **Inferred unit signatures.** *Done for display:* `weltra check
+   --signatures` infers each function's units by solving the equations its
+   body demands, in the spirit of F# units of measure (Kennedy, see
+   RESEARCH_AND_PRIOR_ART.md). Calls are still checked by following the body
+   with each call's units, which is at least as precise. Still to do: using
+   inferred signatures in hover and `weltra doc`.
 2. **Base types and inference** for `int float bool str none list[T]
    record{…} fn(T…) -> U`, Hindley–Milner style with records as rows.
 3. **World types.** A world's type is the record of its definitions' types;

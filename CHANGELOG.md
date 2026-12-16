@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `weltra check --signatures` prints each function's unit signature,
+  inferred from its body (`fn speed(d: 'a, t: 'b) -> ['a/'b]`).
+
 - The static effect check also follows functions held in world definitions
   and metrics, and checks `e at w`, `w.m`, `compare`, `explain … from … to`
   and `sensitivity` against the worlds they evaluate in.

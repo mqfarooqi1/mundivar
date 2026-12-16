@@ -253,6 +253,64 @@ fn combine(a: &Unit, b: &Unit, sign: i32) -> Unit {
     norm(&all, 1)
 }
 
+fn has_var(u: &Unit) -> bool {
+    u.iter().any(|(n, _)| numeric::is_unit_var(n))
+}
+
+fn subst(u: &Unit, sol: &HashMap<String, Unit>) -> Unit {
+    let mut all: Unit = Vec::new();
+    for (n, e) in u {
+        match sol.get(n) {
+            Some(v) => all.extend(norm(v, *e)),
+            None => all.push((n.clone(), *e)),
+        }
+    }
+    norm(&all, 1)
+}
+
+/// Solve equations between units for the variables in them, over the free
+/// abelian group of units: each equation `x = y` is `x / y = 1`; a variable
+/// whose exponent divides every other exponent in its equation is solved and
+/// substituted everywhere. `None` when the equations contradict each other
+/// or cannot be solved this way.
+fn solve_units(eqs: &[(Unit, Unit)]) -> Option<HashMap<String, Unit>> {
+    let mut rest: Vec<Unit> = eqs.iter().map(|(x, y)| combine(x, y, -1)).collect();
+    let mut sol: HashMap<String, Unit> = HashMap::new();
+    loop {
+        rest.retain(|m| !m.is_empty());
+        if rest.is_empty() {
+            return Some(sol);
+        }
+        if rest.iter().any(|m| !has_var(m)) {
+            return None;
+        }
+        let mut found = None;
+        'eqs: for (i, m) in rest.iter().enumerate() {
+            for (v, e) in m.iter().filter(|(n, _)| numeric::is_unit_var(n)) {
+                if m.iter().all(|(_, k)| k % e == 0) {
+                    let value: Unit = m
+                        .iter()
+                        .filter(|(n, _)| n != v)
+                        .map(|(n, k)| (n.clone(), -k / e))
+                        .collect();
+                    found = Some((i, v.clone(), norm(&value, 1)));
+                    break 'eqs;
+                }
+            }
+        }
+        let (i, v, value) = found?;
+        rest.remove(i);
+        let one: HashMap<String, Unit> = [(v.clone(), value.clone())].into_iter().collect();
+        for s in sol.values_mut() {
+            *s = subst(s, &one);
+        }
+        sol.insert(v, value);
+        for m in rest.iter_mut() {
+            *m = subst(m, &one);
+        }
+    }
+}
+
 fn unit_name(u: &Unit) -> String {
     if u.is_empty() {
         "a plain number".into()
@@ -279,6 +337,11 @@ struct Units {
     /// Set while a function with unit variables is followed with each
     /// variable standing for an arbitrary unit (W0219).
     symbolic: Option<String>,
+    /// Set while a signature is inferred: equations between units that a
+    /// `+`, `-` or comparison demands, instead of warnings.
+    inferring: Option<Vec<(Unit, Unit)>>,
+    /// a clash during inference that is not an equation between variables
+    infer_failed: bool,
     out: Vec<Diagnostic>,
 }
 
@@ -348,6 +411,8 @@ impl Units {
             reported_params: HashSet::new(),
             depth: 0,
             symbolic: None,
+            inferring: None,
+            infer_failed: false,
             out: Vec::new(),
         };
         let add_world = |u: &mut Units, name: &str, parent: Option<String>, items: &[WorldItem]| {
@@ -472,6 +537,10 @@ impl Units {
     }
 
     fn warn(&mut self, code: &'static str, span: Span, msg: String, ctx: &Ctx, hint: &str) {
+        if self.inferring.is_some() {
+            self.infer_failed = true;
+            return;
+        }
         if let Some(f) = self.symbolic.clone() {
             // only clashes that involve a unit variable say something about
             // the signature; anything else is reported at real calls
@@ -628,10 +697,34 @@ impl Units {
                 };
                 self.infer(body, &inner)
             }
-            None => {
+            None => 'body: {
                 let mut returns = Vec::new();
                 self.fn_block(&f.body.stmts, &mut locals, ctx.world.clone(), &mut returns);
                 let ends_in_return = matches!(f.body.stmts.last().map(|s| &s.kind), Some(StmtKind::Return(Some(_))));
+                // while inferring, returns that differ only by unit variables
+                // become equations rather than an unknown result
+                if self.inferring.is_some() && ends_in_return {
+                    if let Some((U::Num(first), rest)) = returns.split_first() {
+                        if rest.iter().all(|r| matches!(r, U::Num(_))) {
+                            for r in rest {
+                                if let U::Num(x) = r {
+                                    if x != first && (has_var(x) || has_var(first)) {
+                                        if let Some(eqs) = self.inferring.as_mut() {
+                                            eqs.push((first.clone(), x.clone()));
+                                        }
+                                    }
+                                }
+                            }
+                            let all_agree = rest.iter().all(|r| match r {
+                                U::Num(x) => x == first || has_var(x) || has_var(first),
+                                _ => false,
+                            });
+                            if all_agree {
+                                break 'body U::Num(first.clone());
+                            }
+                        }
+                    }
+                }
                 match returns.split_first() {
                     Some((first, rest)) if ends_in_return && rest.iter().all(|r| r == first) => first.clone(),
                     _ => U::Other,
@@ -1087,6 +1180,12 @@ impl Units {
         match op {
             BinOp::Add | BinOp::Sub | BinOp::Rem | BinOp::FloorDiv | BinOp::Lt | BinOp::Le | BinOp::Gt | BinOp::Ge => {
                 if let (U::Num(x), U::Num(y)) = (&ua, &ub) {
+                    if x != y && self.inferring.is_some() && (has_var(x) || has_var(y)) {
+                        if let Some(eqs) = self.inferring.as_mut() {
+                            eqs.push((x.clone(), y.clone()));
+                        }
+                        return if op.is_comparison() { U::Other } else { ua.clone() };
+                    }
                     if x != y {
                         let verb = match op {
                             BinOp::Add => "add",
@@ -1560,6 +1659,112 @@ impl Units {
     }
 }
 
+/// The unit signature of each function, inferred from its body: every
+/// parameter without a declared unit gets its own unit variable, and the
+/// equations `+`, `-` and comparisons demand are solved. `1` is a plain
+/// number; a parameter the body never uses as a number has no annotation.
+pub fn signatures(prog: &Program) -> Vec<String> {
+    let mut u = Units::new(prog);
+    let mut counts = HashMap::new();
+    count_assignments(&prog.stmts, &mut counts);
+    u.learn_units(prog, &counts);
+    let mut defs: Vec<(String, FnDef)> = Vec::new();
+    for s in &prog.stmts {
+        match &s.kind {
+            StmtKind::Fn(f) => {
+                if let Some(n) = &f.name {
+                    defs.push((n.clone(), (**f).clone()));
+                }
+            }
+            StmtKind::Assign { name, value } => {
+                if let ExprKind::Lambda(f) = &value.kind {
+                    defs.push((name.clone(), (**f).clone()));
+                }
+            }
+            _ => {}
+        }
+    }
+    let mut out = Vec::new();
+    for (name, f) in defs {
+        let args: Vec<U> = f
+            .units
+            .iter()
+            .enumerate()
+            .map(|(i, d)| match d {
+                Some(d) => u.normalize(d).map(U::Num).unwrap_or(U::Other),
+                None => U::Num(vec![(format!("'_{i}"), 1)]),
+            })
+            .collect();
+        u.inferring = Some(Vec::new());
+        u.infer_failed = false;
+        let result = u.call_fn_with(&f, args.clone(), &Ctx::default(), HashMap::new(), &[]);
+        let eqs = u.inferring.take().unwrap_or_default();
+        let solved = if u.infer_failed { None } else { solve_units(&eqs) };
+        let Some(sol) = solved else {
+            out.push(format!(
+                "fn {name}({}): units could not be inferred",
+                f.params.join(", ")
+            ));
+            continue;
+        };
+        // name the remaining variables 'a, 'b, … in order of appearance
+        let result_unit = match &result {
+            U::Num(r) => Some(subst(r, &sol)),
+            U::List(e) => match &**e {
+                U::Num(r) => Some(subst(r, &sol)),
+                _ => None,
+            },
+            U::Other => None,
+        };
+        let used: HashSet<String> = eqs
+            .iter()
+            .flat_map(|(x, y)| x.iter().chain(y.iter()))
+            .chain(result_unit.iter().flatten())
+            .chain(match &result {
+                U::Num(r) => r.iter().collect::<Vec<_>>(),
+                _ => Vec::new(),
+            })
+            .map(|(n, _)| n.clone())
+            .collect();
+        let mut rename: HashMap<String, Unit> = HashMap::new();
+        let mut next = b'a';
+        let mut show = |unit: &Unit, rename: &mut HashMap<String, Unit>| -> String {
+            for (n, _) in unit {
+                if n.starts_with("'_") && !rename.contains_key(n) {
+                    rename.insert(n.clone(), vec![(format!("'{}", next as char), 1)]);
+                    next = next.saturating_add(1);
+                }
+            }
+            let shown = subst(unit, rename);
+            if shown.is_empty() {
+                "1".to_string()
+            } else {
+                weltra_syntax::printer::unit_annotation(&shown)
+            }
+        };
+        let mut params = Vec::new();
+        for (i, (p, a)) in f.params.iter().zip(&args).enumerate() {
+            if let Some(d) = &f.units[i] {
+                params.push(format!("{p}: {}", weltra_syntax::printer::unit_annotation(d)));
+                continue;
+            }
+            match a {
+                U::Num(x) if used.contains(&format!("'_{i}")) => {
+                    params.push(format!("{p}: {}", show(&subst(x, &sol), &mut rename)));
+                }
+                _ => params.push(p.clone()),
+            }
+        }
+        let ret = match (&result, &result_unit) {
+            (U::List(_), Some(r)) => format!(" -> list of {}", show(r, &mut rename)),
+            (_, Some(r)) => format!(" -> {}", show(r, &mut rename)),
+            _ => String::new(),
+        };
+        out.push(format!("fn {name}({}){ret}", params.join(", ")));
+    }
+    out
+}
+
 /// Run the static checks. Errors and warnings are returned together;
 /// `Diagnostic::warning` distinguishes them.
 pub fn check(prog: &Program) -> Vec<Diagnostic> {
@@ -1787,6 +1992,43 @@ mod tests {
             codes("world a:\n    x = abs()\nworld b from a:\n    y = 1\n"),
             vec!["W0321"]
         );
+    }
+
+    #[test]
+    fn unit_signatures_are_inferred() {
+        let src = "fn speed(d, t) = d / t\nfn add(x, y) = x + y\nfn area(w) = w * w\nfn pay(h) = h * 30 usd\nfn bump(p) = p + 1\nfn greet(name) = \"hi {name}\"\nfn tax(i):\n    if i <= 100:\n        return 0\n    return (i - 100) * 19%\nfn mixed(a) = a + 1 usd\nfn bad() = 1 usd + 1 eur\nfn rel(a, b) = a * b + 3 m^2\nfn idd(a: 'u) -> 'u = a\nscale = x => x * 2\n";
+        let got = signatures(&weltra_syntax::parse(src).unwrap());
+        assert_eq!(
+            got,
+            vec![
+                "fn speed(d: 'a, t: 'b) -> ['a/'b]",
+                "fn add(x: 'a, y: 'a) -> 'a",
+                "fn area(w: 'a) -> ['a^2]",
+                "fn pay(h: 'a) -> ['a*usd]",
+                "fn bump(p: 1) -> 1",
+                "fn greet(name)",
+                "fn tax(i: 1) -> 1",
+                "fn mixed(a: usd) -> usd",
+                "fn bad(): units could not be inferred",
+                "fn rel(a: [m^2/'a], b: 'a) -> [m^2]",
+                "fn idd(a: 'u) -> 'u",
+                "fn scale(x: 'a) -> 'a",
+            ]
+        );
+        // inference adds no warnings to the ordinary check (none of these
+        // functions is called, so nothing here fails at run time)
+        assert!(codes(src).is_empty());
+    }
+
+    #[test]
+    fn unit_equations_are_solved_or_refused() {
+        let u = |s: &[(&str, i32)]| -> Unit { s.iter().map(|(n, e)| (n.to_string(), *e)).collect() };
+        // 'a^2 = m^2: every exponent divides by 2, so 'a = m
+        assert!(solve_units(&[(u(&[("'a", 2)]), u(&[("m", 2)]))]).is_some());
+        let sol = solve_units(&[(u(&[("'a", 1)]), u(&[("'b", 1)])), (u(&[("'b", 1)]), u(&[("usd", 1)]))]).unwrap();
+        assert_eq!(subst(&u(&[("'a", 1)]), &sol), u(&[("usd", 1)]));
+        // contradictions are refused
+        assert!(solve_units(&[(u(&[("'a", 1)]), u(&[("usd", 1)])), (u(&[("'a", 1)]), u(&[("eur", 1)]))]).is_none());
     }
 
     #[test]

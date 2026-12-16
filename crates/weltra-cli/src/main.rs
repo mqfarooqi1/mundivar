@@ -9,7 +9,9 @@ weltra — a world-aware, evidence-native programming language (v0.2, experiment
 
 USAGE:
     weltra run <file.wlt> [--evidence <out.json>] [--stats] [--seed <n>]
-    weltra check <file.wlt>
+    weltra check <file.wlt> [--signatures]
+                                         find mistakes without running; --signatures
+                                         also prints each function's inferred units
     weltra explain <file.wlt>            run, then print the evidence log as JSON
     weltra world list <file.wlt> [--json]
                                          run, then list the worlds it declared
@@ -116,8 +118,10 @@ fn cmd_run(args: &[String]) -> ExitCode {
 }
 
 fn cmd_check(args: &[String]) -> ExitCode {
-    let [file] = args else {
-        return usage_error("`check` needs exactly one file");
+    let (file, show_signatures) = match args {
+        [file] => (file, false),
+        [file, flag] | [flag, file] if flag == "--signatures" => (file, true),
+        _ => return usage_error("`check` needs exactly one file, and optionally --signatures"),
     };
     let src = match read_source(file) {
         Ok(s) => s,
@@ -136,6 +140,11 @@ fn cmd_check(args: &[String]) -> ExitCode {
         eprint!("{}", d.render(&src, file));
     }
     let warnings = findings.len() - errors;
+    if show_signatures {
+        for s in check::signatures(&prog) {
+            println!("{s}");
+        }
+    }
     println!("{file}: {errors} error(s), {warnings} warning(s)");
     if errors > 0 {
         ExitCode::from(1)

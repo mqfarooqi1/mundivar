@@ -33,7 +33,7 @@
     <thead><tr><th>Command</th><th>What it does</th></tr></thead>
     <tbody>
       <tr><td><code>weltra run file.wlt [--evidence out.json] [--stats] [--seed n]</code></td><td>Run a program. <code>--evidence</code> writes the evidence log; <code>--seed</code> changes the random stream.</td></tr>
-      <tr><td><code>weltra check file.wlt</code></td><td>Find mistakes without running: undefined names, world names, unit mismatches and effects in every world.</td></tr>
+      <tr><td><code>weltra check file.wlt [--signatures]</code></td><td>Find mistakes without running: undefined names, world names, argument counts, unit mismatches and effects in every world. <code>--signatures</code> prints each function's inferred units.</td></tr>
       <tr><td><code>weltra explain file.wlt</code></td><td>Run and print the evidence log as JSON.</td></tr>
       <tr><td><code>weltra replay file.wlt out.json</code></td><td>Re-run with the recorded seed and report whether every evidence line is reproduced.</td></tr>
       <tr><td><code>weltra world list file.wlt [--json]</code></td><td>List worlds with parent and semantic id.</td></tr>

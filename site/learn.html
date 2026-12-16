@@ -475,6 +475,17 @@ warning[W0601]: `noisy` (through `random`) uses effect `random` without a seed i
 plan.wlt: 0 error(s), 2 warning(s)</pre>
   <p>The world <code>b</code> is fine on its own; the mistake only exists in
   <code>eu</code>, and the checker says so.</p>
+  <p><code>--signatures</code> also prints the units each function works with, inferred
+  from its body. <code>'a</code> and <code>'b</code> stand for any unit, and <code>1</code>
+  for a plain number:</p>
+<pre class="wlt">fn speed(d, t) = d / t
+fn add(x, y) = x + y
+fn pay(hours) = hours * 30 usd</pre>
+<pre class="shell">$ weltra check --signatures funcs.wlt
+fn speed(d: 'a, t: 'b) -&gt; ['a/'b]
+fn add(x: 'a, y: 'a) -&gt; 'a
+fn pay(hours: 'a) -&gt; ['a*usd]
+funcs.wlt: 0 error(s), 0 warning(s)</pre>
 
   <h2 id="publish">14. Publishing a world</h2>
   <p><code>publish w to "plan.json"</code> writes a world and its ancestors to a file, with a

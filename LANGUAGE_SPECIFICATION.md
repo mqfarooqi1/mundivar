@@ -386,6 +386,16 @@ the compare and world-name warnings above, calls with the wrong number of
 arguments (W0321; names a function, parameter or local has redefined are
 left alone), unit mismatches, and effects (section 11).
 
+`weltra check --signatures` also prints each function's unit signature,
+inferred from its body: every parameter without a declared unit gets a unit
+variable, the equal units that `+`, `-`, comparisons and differing `return`
+values demand become equations, and the equations are solved over unit
+exponents. `fn speed(d, t) = d / t` gives `fn speed(d: 'a, t: 'b) ->
+['a/'b]`; `1` stands for a plain number; a parameter never used as a number
+has no annotation; a body whose units contradict each other gives "units
+could not be inferred". Signatures are information only: they add no
+warnings.
+
 The unit check follows every world definition in every world that inherits
 it, through calls to named functions and top-level lambdas, one-line or
 block (including functions compared across worlds), functions passed to
