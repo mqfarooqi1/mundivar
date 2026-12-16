@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Weltra writing style</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <a class="name" href="index.html">Welt<span>ra</span></a>
+  <nav aria-label="Guide">
+    <a href="index.html">Overview</a>
+    <a href="learn.html">Learn</a>
+    <a href="style.html" aria-current="page">Writing style</a>
+    <a href="reference.html">Reference</a>
+    <a href="roadmap.html">Roadmap</a>
+  </nav>
+</header>
+<main class="wide">
+  <h1>The Weltra writing style</h1>
+  <p class="lede">A Weltra program reads top to bottom like a short argument: what we
+  measure in, what we know, what we might do, and what we want to find out. These are the
+  habits that keep it that way.</p>
+
+  <h2>The shape of a file</h2>
+  <p>Write a program in four parts, in this order. Each part only uses what came before
+  it, so a reader never has to look ahead.</p>
+  <table>
+    <thead><tr><th>Part</th><th>Holds</th><th>Example</th></tr></thead>
+    <tbody>
+      <tr><td>Measures</td><td><code>unit</code> definitions and functions</td><td><code>unit km = 1000 m</code></td></tr>
+      <tr><td>Baseline</td><td>one world with everything as it is today</td><td><code>world today:</code></td></tr>
+      <tr><td>Alternatives</td><td>derived worlds, each stating only what differs</td><td><code>world hire_two from today:</code></td></tr>
+      <tr><td>Questions</td><td><code>compare</code>, <code>explain</code>, <code>sensitivity</code>, <code>show</code>, <code>verify</code></td><td><code>compare cost across today, hire_two</code></td></tr>
+    </tbody>
+  </table>
+<pre class="wlt" data-run>fn weekly(hourly, hours) = hourly * hours
+
+world today:
+    hourly = 30 usd
+    staff = 6
+    hours = 38
+    cost = staff * weekly(hourly, hours)
+
+world hire_two from today:
+    staff = 8
+
+world shorter_week from today:
+    hours = 32
+
+compare cost across today, hire_two, shorter_week
+</pre>
+<pre class="out">World: today
+Cost: 6840 usd
+
+World: hire_two
+Cost: 9120 usd
+
+Change from today: +2280 usd
+
+Changed input:
+    staff: 6 -&gt; 8
+
+World: shorter_week
+Cost: 5760 usd
+
+Change from today: -1080 usd
+
+Changed input:
+    hours: 38 -&gt; 32
+</pre>
+
+  <h2>The habits</h2>
+
+  <h3>State the baseline once; derive every alternative</h3>
+  <p>An alternative is a difference, so write it as one. Copying a world hides what changed
+  and lets the copies drift apart.</p>
+  <div class="pair">
+    <div><pre class="wlt">world today:
+    price = 20
+    volume = 900
+    revenue = price * volume
+
+world promo from today:
+    price = 17</pre><p class="verdict">Write this: the change is one line, and
+    <code>compare</code> can name it.</p></div>
+    <div class="no"><pre class="wlt">world today:
+    price = 20
+    volume = 900
+    revenue = price * volume
+
+world promo:
+    price = 17
+    volume = 900
+    revenue = price * volume</pre><p class="verdict">Not this: two unrelated worlds that
+    happen to look alike.</p></div>
+  </div>
+
+  <h3>Name worlds after the decision, not the version</h3>
+  <p>A world name should say what someone would choose: <code>hire_two</code>,
+  <code>open_saturdays</code>, <code>eu_pricing</code>. Names like <code>v2</code> or
+  <code>scenario_b</code> make every comparison need a key.</p>
+
+  <h3>Put the unit on the number</h3>
+  <p>The unit belongs to the value, where the language can check it, not to the variable
+  name, where only a reader can.</p>
+  <div class="pair">
+    <div><pre class="wlt">rent = 1_200 usd
+area = 85 m^2
+show rent / area</pre><p class="verdict">Write this: the result is <code>usd/m^2</code>,
+    and adding euros to it is refused.</p></div>
+    <div class="no"><pre class="wlt">rent_usd = 1200
+area_m2 = 85
+show rent_usd / area_m2</pre><p class="verdict">Not this: a plain number that only the
+    name says is a currency.</p></div>
+  </div>
+
+  <h3>Write what you know about uncertainty</h3>
+  <p>If a number is an estimate, say how good an estimate it is. One wrong-but-precise
+  number hides the risk that the decision is about.</p>
+  <div class="pair">
+    <div><pre class="wlt">demand = 20_000 +- 3_000
+lead_time = triangular(5, 7, 14)</pre><p class="verdict">Write this: the spread
+    travels into every result.</p></div>
+    <div class="no"><pre class="wlt">demand = 20_000   # roughly
+lead_time = 7     # could be 14</pre><p class="verdict">Not this: the doubt lives in a
+    comment, where no calculation sees it.</p></div>
+  </div>
+
+  <h3>Decide on uncertain values out loud</h3>
+  <p>An uncertain value is not true or false. Say which risk you accept.</p>
+  <div class="pair">
+    <div><pre class="wlt">profit = (20_000 +- 3_000) * 4 - 60_000
+if prob(profit > 0) > 0.95:
+    show "go"</pre><p class="verdict">Write this: "go if we are 95% sure of a
+    profit".</p></div>
+    <div class="no"><pre class="wlt">profit = (20_000 +- 3_000) * 4 - 60_000
+if mean(profit) > 0:
+    show "go"</pre><p class="verdict">Allowed, but it only says "go if the average is
+    positive". Choose this on purpose, not by habit.</p></div>
+  </div>
+
+  <h3>Definitions in worlds, procedures in functions</h3>
+  <p>A world item is a formula. When a calculation needs steps, loops or branches, give it a
+  name as a function and call it from the world. The world then still reads as a list of
+  facts.</p>
+  <div class="pair">
+    <div><pre class="wlt">fn tax(income):
+    if income &lt;= 18_000:
+        return 0
+    return (income - 18_000) * 19%
+
+world current:
+    income = 52_000
+    owed = tax(income)</pre><p class="verdict">Write this.</p></div>
+    <div class="no"><pre class="wlt">world current:
+    income = 52_000
+    owed = if income &lt;= 18_000 then 0 else if income &lt;= 45_000 then (income - 18_000) * 19% else 6_270 + (income - 45_000) * 32.5%</pre><p class="verdict">Not this: a procedure squeezed
+    into one formula.</p></div>
+  </div>
+
+  <h3>Ask questions as statements, at the end</h3>
+  <p><code>compare</code>, <code>explain … from … to …</code> and <code>sensitivity</code>
+  are the point of the program. Keep them together after the worlds, so the last lines of a
+  file say what it is for.</p>
+
+  <h3>Declare units where a function is shared</h3>
+  <p>A function used by several worlds is a boundary. Declaring its units,
+  <code>fn travel(v: [km/h], t: h) -> km</code>, turns a wrong call into an error at that
+  call, and lets <code>weltra check</code> find it before running. Use a unit variable,
+  <code>fn total(a: 'u, b: 'u) -> 'u</code>, when the function works for any unit as long as
+  they match.</p>
+
+  <h3>Grant effects in the narrowest world</h3>
+  <p>Put <code>allow fs_read</code> on the world that loads data, not on the root of every
+  scenario. A world that does not need the clock should not have <code>asof</code>; one that
+  uses <code>random()</code> declares its <code>seed</code>.</p>
+
+  <h3>Track what you will be asked about</h3>
+  <p>If someone will ask "where did this number come from?", write
+  <code>track</code> in front of it now. The evidence is recorded as the program runs; it
+  cannot be reconstructed afterwards.</p>
+
+  <h2>Layout</h2>
+  <table>
+    <thead><tr><th>Rule</th><th>Write</th><th>Not</th></tr></thead>
+    <tbody>
+      <tr><td>Indent blocks four spaces; never tabs (tabs are error E0006)</td><td><code>    price = 20</code></td><td>a tab</td></tr>
+      <tr><td>One blank line between worlds and between the four parts</td><td></td><td></td></tr>
+      <tr><td>Names in <code>snake_case</code>; units in lower case</td><td><code>unit_cost = 55 usd</code></td><td><code>UnitCost = 55 USD</code></td></tr>
+      <tr><td>Group digits in large numbers</td><td><code>1_200_000</code></td><td><code>1200000</code></td></tr>
+      <tr><td>One space between a number and its unit; brackets for compound units</td><td><code>9.8 [m/s^2]</code></td><td><code>9.8m/s^2</code></td></tr>
+      <tr><td>Spaces around operators, <code>+-</code> included</td><td><code>20_000 +- 3_000</code></td><td><code>20000+-3000</code></td></tr>
+      <tr><td>Percent literals for rates</td><td><code>churn = 12%</code></td><td><code>churn = 0.12</code></td></tr>
+      <tr><td>Query clauses on their own lines, indented under <code>from</code></td><td><code>from sales</code> / <code>    where …</code></td><td>one long line</td></tr>
+    </tbody>
+  </table>
+  <p class="note"><code>weltra fmt</code>, planned for version 0.5, will apply these layout rules
+  automatically. Until then they are a convention.</p>
+</main>
+<footer>The sample with an output on this page is run by the test-suite; every other sample
+is checked to parse.</footer>
+<script src="site.js"></script>
+</body>
+</html>

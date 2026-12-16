@@ -1,24 +1,69 @@
-# Roadmap
+# Roadmap: the road to Weltra 1.0
 
-No dates are promised. Items move to IMPLEMENTATION_STATUS.md when done and tested.
+No dates are promised. Items move to IMPLEMENTATION_STATUS.md when done and
+tested. The roadmap ends at **1.0**: after it, work is maintenance and
+features added under the compatibility promise below, not a new design.
 
-## 0.3 — checks before running
+## Where it ends: what 1.0 means
+
+Weltra 1.0 is done when all of these hold:
+
+1. **A frozen language.** LANGUAGE_SPECIFICATION.md is versioned 1.0; every
+   section has tests; programs that run under 1.0 keep running under every
+   1.x release (a removed or changed feature waits for 2.0).
+2. **Checked before it runs.** `weltra check` catches unit, effect, arity and
+   type mistakes in every world, and every warning still predicts a real
+   run-time error (tested, not proven).
+3. **A style you can enforce.** `weltra fmt` rewrites any program into the
+   Weltra layout, keeping comments, so the house style is a tool, not a
+   preference.
+4. **Tools people expect.** A language server (errors as you type, hover that
+   shows a value's evidence and which world it came from), and syntax
+   highlighting for at least one editor.
+5. **Real models.** Correlated uncertain inputs, variance-based sensitivity,
+   CSV and JSON data behind capabilities, and a cache that skips unchanged
+   worlds across runs.
+6. **A guide anyone can follow.** The website in `site/` covers every
+   feature, and every code sample on it is run by the test-suite, so the
+   guide cannot drift from the language.
+7. **Release builds.** Binaries for Windows, macOS and Linux, and a public
+   repository. Going public needs the owner's go-ahead, and the name needs
+   legal clearance first (it was only checked by search).
+8. **Honest claims, reviewed.** NOVELTY_ASSESSMENT.md is re-done after the
+   tools in RESEARCH_AND_PRIOR_ART.md §17 have been run, not just read about,
+   and an outside reviewer has read it.
+
+## 0.3 — checked before it runs
+- Static arity check: calls to builtins and named functions with the wrong
+  number of arguments (E0321) found by `weltra check`.
 - Infer unit signatures for functions that declare none (TYPE_SYSTEM.md).
+- Effects of functions passed as values; effects in metrics and `e at w`.
 
 ## 0.4 — types
-- Static types with inference; world types as records; override type and
-  unit preservation; effect rows (the static effect check of world
-  definitions is done; effect annotations and effects of function values
-  are not).
+- Base types with inference (`int float bool str none list[T] record{…}
+  fn(T…) -> U`), records as rows.
+- World types: a world's type is the record of its definitions; an override
+  must keep the overridden type and unit.
+- Effect annotations on `fn`, checked against the body.
 
-## Later
+## 0.5 — the style as a tool
+- `weltra fmt`, comment-preserving, idempotent, tested on every example and
+  every site sample.
+- Language server and editor highlighting.
+- `weltra doc`: a page per program listing its worlds, what each changes, and
+  the questions (`compare`, `explain`, `sensitivity`) it asks.
+
+## 0.6 — real models
 - Correlated uncertain inputs (shared sample streams declared explicitly).
 - Global sensitivity (variance-based) beside the one-at-a-time table.
+- JSON data and further connectors, each behind a capability.
 - Persistent content-addressed cache keyed by semantic ids.
-- Data connectors beyond CSV, each behind a capability.
-- Language server: diagnostics, hover showing a value's evidence.
 - Bytecode interpreter if benchmarks show the tree walker is the bottleneck.
+
+## 1.0 — stable
+- Freeze the specification; compatibility promise for 1.x.
+- Release builds; public repository and website (owner's go-ahead).
 - Extend the literature survey to the tools it skipped (@RISK, Crystal Ball,
   Excel scenarios, Modelica, stochastic programming) and run Analytica and
   Vensim on Weltra's examples rather than reading their documentation
-  (RESEARCH_AND_PRIOR_ART.md §17).
+  (RESEARCH_AND_PRIOR_ART.md §17); update NOVELTY_ASSESSMENT.md.

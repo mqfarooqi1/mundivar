@@ -29,11 +29,12 @@ sessions: read it first.
 | Unit variables `fn add(a: 'u, b: 'u) -> 'u` (E0111, E0217, W0217) | done | solver unit test; parser, semantics and check tests; static/runtime agreement cases |
 | Unit-variable bodies checked once for all units (W0219) | done | check unit test |
 | Static effect check of world definitions through functions (W0601, W0602) | done | check unit test; static/runtime agreement cases; example with `# expect-check` |
+| Guide website `site/` (overview, tutorial, writing style, reference, roadmap) | done | `tests/site.rs` runs every sample with an output and parses every other |
 | CLI: run, check, explain, replay, world list (text and `--json`)/compare, repl | done | 6 CLI integration tests; golden test recording stdout, stderr and exit code of every command on every example (`WELTRA_BLESS=1` to accept changes) |
 | Examples (9) | run in tests | `tests/examples.rs` |
 | Benchmarks | measured | BENCHMARKS.md |
 
-Totals at last run: 98 tests passing, 0 failing; `cargo clippy --all-targets`
+Totals at last run: 99 tests passing, 0 failing; `cargo clippy --all-targets`
 reports no warnings; `cargo fmt` clean; no `unsafe` code.
 
 ## Build

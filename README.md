@@ -131,6 +131,13 @@ target/release/weltra run examples/units_and_uncertainty.wlt
 
 All data in the examples is synthetic.
 
+## Guide website
+
+`site/` is a static website: an overview, a fourteen-chapter tutorial, the
+Weltra writing style, a reference and the roadmap. Open `site/index.html`
+in a browser. Every sample on it that shows an output is run by
+`crates/weltra-runtime/tests/site.rs`, and every other sample must parse.
+
 ## Documents
 
 [VISION](VISION.md) · [LANGUAGE_SPECIFICATION](LANGUAGE_SPECIFICATION.md) ·

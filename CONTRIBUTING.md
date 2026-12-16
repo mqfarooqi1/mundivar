@@ -25,6 +25,10 @@ Thank you for your interest.
    Every example must pass `weltra check` cleanly; an example that shows
    an error on purpose lists the warnings it expects in a comment line
    `# expect-check: W0601`.
+   A change that alters a sample's output on the website fails
+   `cargo test -p weltra-runtime --test site`; re-record with
+   `WELTRA_BLESS=1 cargo test -p weltra-runtime --test site` and review
+   the diff of `site/`.
 5. Record significant design decisions in `docs/adr/`.
 
 ## Error codes

@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Weltra: a language for what-if questions</title>
+<meta name="description" content="Weltra is an experimental programming language where alternatives are worlds, units and uncertainty are part of arithmetic, and every comparison says what changed and why.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <a class="name" href="index.html">Welt<span>ra</span></a>
+  <nav aria-label="Guide">
+    <a href="index.html" aria-current="page">Overview</a>
+    <a href="learn.html">Learn</a>
+    <a href="style.html">Writing style</a>
+    <a href="reference.html">Reference</a>
+    <a href="roadmap.html">Roadmap</a>
+  </nav>
+</header>
+<main class="wide">
+  <h1>Write the plan once. Change one thing. See what moved, and why.</h1>
+  <p class="lede">Weltra is a small programming language for what-if questions. You write a
+  baseline as a <em>world</em>, derive alternatives that state only what differs, and ask
+  the question in one line. The answer names the inputs that changed.</p>
+
+  <div class="fork">
+    <div class="side">
+      <p class="label">The program</p>
+<pre class="worlds">world <span class="base">baseline</span>:
+    price = 100
+    quantity = 20
+    cost = 1200
+
+world <span class="der">expansion</span> from baseline:
+    <mark>quantity = 30</mark>
+
+fn profit(price, quantity, cost) = price * quantity - cost
+
+compare profit across baseline, expansion</pre>
+    </div>
+    <div class="side">
+      <p class="label">What <code>weltra run</code> prints</p>
+<pre class="result">World: baseline
+Profit: 800
+
+World: expansion
+Profit: 1800
+
+<mark>Change: +1000</mark>
+
+Changed input:
+    <mark>quantity: 20 -> 30</mark></pre>
+    </div>
+  </div>
+  <p class="legend"><span><span class="b">baseline</span>: a world as written</span>
+    <span><span class="d">expansion</span>: a world derived from it</span>
+    <span><span class="x">marked</span>: what the derived world changes</span></p>
+
+  <p><code>expansion</code> inherits <code>price</code> and <code>cost</code>, and
+  <code>baseline</code> never changes. The report lists only inputs the result actually
+  read, so a change to something <code>profit</code> never uses would not appear.</p>
+
+  <h2>What writing Weltra feels like</h2>
+  <ul class="ideas">
+    <li><strong>Alternatives are values.</strong> A world is a named, immutable set of
+      definitions. <code>world cheaper from baseline:</code> states exactly what differs,
+      and everything else is inherited.</li>
+    <li><strong>Definitions recompute, like a spreadsheet.</strong> <code>profit = (price - cost) * demand</code>
+      is re-evaluated in each world against that world's inputs.</li>
+    <li><strong>Units are part of the number.</strong> <code>100 usd + 5 eur</code> is an
+      error, <code>120 [km/h] * 2.5 h</code> is <code>300 km</code>, and <code>weltra check</code>
+      finds unit mistakes in every world before the program runs.</li>
+    <li><strong>Uncertainty is a literal.</strong> <code>20_000 +- 3_000</code> is a
+      distribution; arithmetic carries it through, and comparisons give probabilities.</li>
+    <li><strong>Questions are statements.</strong> <code>compare</code>, <code>explain … from a to b</code>
+      and <code>sensitivity</code> are one line each, and they say what they measured.</li>
+    <li><strong>Results carry evidence.</strong> A tracked value knows which definitions,
+      worlds, files and checks produced it, and <code>weltra replay</code> checks a run is
+      reproduced exactly.</li>
+    <li><strong>Hypotheticals are safe.</strong> Code running in a world cannot touch files,
+      randomness or the clock unless the world grants it.</li>
+  </ul>
+
+  <h2>A second taste: units and uncertainty</h2>
+  <p>This sample, like every sample marked with an output on this site, is run by the
+  test-suite, so the output you see is what the current version prints.</p>
+<pre class="wlt" data-run>world baseline:
+    price = 100 usd
+    unit_cost = 55 usd
+    demand = 20_000 +- 3_000          # uncertain: we know it roughly
+    fixed_cost = 600_000 usd
+    profit = (price - unit_cost) * demand - fixed_cost
+
+world discount from baseline:
+    price = 90 usd
+    demand = 24_000 +- 4_000
+
+compare profit across baseline, discount
+show "P(discount loses money) = {prob(discount.profit &lt; 0 usd)}"
+</pre>
+<pre class="out">World: baseline
+Profit: (297500 ± 130000 [90%: 87260 … 513400]) usd
+
+World: discount
+Profit: (237600 ± 140000 [90%: 2931 … 475300]) usd
+
+Change: -59900 usd ± 190000 (P(increase) = 0.376)
+
+Changed inputs:
+    price: 100 usd -&gt; 90 usd
+    demand: 19940 ± 2900 [90%: 15270 … 24740] -&gt; 23930 ± 4100 [90%: 17230 … 30720]
+P(discount loses money) = 0.048
+</pre>
+
+  <h2>Where it stands</h2>
+  <p class="note">Weltra is version 0.2, a research prototype: a tree-walking interpreter in
+  Rust with no third-party dependencies. It is not for production use.</p>
+  <p>None of the ideas above is new on its own. Scenario tools, unit checkers, Monte Carlo
+  estimators and provenance systems all exist, and the
+  <a href="https://github.com/mqfarooqi1/weltra/blob/master/RESEARCH_AND_PRIOR_ART.md">prior-art survey</a>
+  lists them. What Weltra tries is putting them in one small language, where scenarios
+  inherit from each other and every answer explains itself. We have not found that
+  combination elsewhere, which is a narrower claim than "first".</p>
+
+  <h2>Start here</h2>
+  <ul class="ideas">
+    <li><strong><a href="learn.html">Learn Weltra</a></strong> Fourteen short chapters, from installing
+      to publishing a world, each with code you can run.</li>
+    <li><strong><a href="style.html">The Weltra writing style</a></strong> How a Weltra program is
+      laid out, and the habits that make it read well.</li>
+    <li><strong><a href="reference.html">Reference</a></strong> Syntax, commands, builtins and every
+      error code on one page.</li>
+    <li><strong><a href="roadmap.html">Roadmap</a></strong> What is done, what comes next, and what
+      1.0 will mean.</li>
+  </ul>
+</main>
+<footer>Weltra is dual-licensed under MIT or Apache-2.0. Every runnable sample on this site
+is checked against the interpreter by <code>crates/weltra-runtime/tests/site.rs</code>.</footer>
+<script src="site.js"></script>
+</body>
+</html>

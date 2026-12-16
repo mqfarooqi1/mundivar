@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- ROADMAP.md now ends at 1.0 and says what 1.0 means.
+- Guide website in `site/`: overview, fourteen-chapter tutorial, the Weltra
+  writing style, reference and roadmap. A test runs every sample that shows
+  an output and parses every other sample.
+
 - `weltra check` warns when a world definition reaches an effect the world
   does not permit, directly or through named functions: W0601 (file access,
   `random` without `seed`), W0602 (`now()` without `asof`). Examples that

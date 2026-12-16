@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Weltra reference</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <a class="name" href="index.html">Welt<span>ra</span></a>
+  <nav aria-label="Guide">
+    <a href="index.html">Overview</a>
+    <a href="learn.html">Learn</a>
+    <a href="style.html">Writing style</a>
+    <a href="reference.html" aria-current="page">Reference</a>
+    <a href="roadmap.html">Roadmap</a>
+  </nav>
+</header>
+<main class="wide">
+  <h1>Reference</h1>
+  <p class="lede">Everything on one page, for version 0.2. The full rules are in the
+  <a href="https://github.com/mqfarooqi1/weltra/blob/master/LANGUAGE_SPECIFICATION.md">language specification</a>;
+  where the two differ, the specification wins.</p>
+  <nav class="legend" aria-label="On this page"><a href="#commands">Commands</a>
+  <a href="#values">Values</a> <a href="#expressions">Expressions</a>
+  <a href="#statements">Statements</a> <a href="#worlds">World items</a>
+  <a href="#builtins">Builtins</a> <a href="#errors">Errors and warnings</a>
+  <a href="#limits">Limits</a></nav>
+
+  <h2 id="commands">Commands</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Command</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>weltra run file.wlt [--evidence out.json] [--stats] [--seed n]</code></td><td>Run a program. <code>--evidence</code> writes the evidence log; <code>--seed</code> changes the random stream.</td></tr>
+      <tr><td><code>weltra check file.wlt</code></td><td>Find mistakes without running: undefined names, world names, unit mismatches and effects in every world.</td></tr>
+      <tr><td><code>weltra explain file.wlt</code></td><td>Run and print the evidence log as JSON.</td></tr>
+      <tr><td><code>weltra replay file.wlt out.json</code></td><td>Re-run with the recorded seed and report whether every evidence line is reproduced.</td></tr>
+      <tr><td><code>weltra world list file.wlt [--json]</code></td><td>List worlds with parent and semantic id.</td></tr>
+      <tr><td><code>weltra world compare file.wlt a b</code></td><td>Show the definitions that differ between two worlds.</td></tr>
+      <tr><td><code>weltra repl</code></td><td>Interactive session.</td></tr>
+    </tbody>
+  </table></div>
+
+  <h2 id="values">Values</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Type</th><th>Written</th><th>Notes</th></tr></thead>
+    <tbody>
+      <tr><td>int</td><td><code>42</code>, <code>1_000_000</code></td><td>64-bit; overflow is an error</td></tr>
+      <tr><td>float</td><td><code>3.5</code>, <code>1e-3</code>, <code>12%</code></td><td><code>12%</code> is <code>0.12</code></td></tr>
+      <tr><td>bool, none</td><td><code>true</code>, <code>false</code>, <code>none</code></td><td>conditions need booleans; there is no truthiness</td></tr>
+      <tr><td>str</td><td><code>"north"</code>, <code>"p = {p}"</code></td><td><code>{expr}</code> interpolates; <code>{{</code> for a brace</td></tr>
+      <tr><td>list, record</td><td><code>[1, 2]</code>, <code>{region: "n", orders: 3}</code></td><td>immutable</td></tr>
+      <tr><td>function</td><td><code>x => x * 2</code>, <code>fn(a, b) = a + b</code></td><td>closures</td></tr>
+      <tr><td>quantity</td><td><code>100 usd</code>, <code>9.8 [m/s^2]</code></td><td>a number with a unit</td></tr>
+      <tr><td>distribution</td><td><code>100 +- 10</code>, <code>uniform(1, 2)</code></td><td>2,000 samples</td></tr>
+      <tr><td>world</td><td><code>baseline</code></td><td>a handle; <code>w.name</code> reads a definition</td></tr>
+    </tbody>
+  </table></div>
+
+  <h2 id="expressions">Expressions, lowest precedence first</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Form</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><code>x => e</code>, <code>if c then a else b</code></td><td>lambda; conditional expression</td></tr>
+      <tr><td><code>e at w</code></td><td>evaluate <code>e</code> in world <code>w</code></td></tr>
+      <tr><td><code>w with x = 1, do y = 2</code></td><td>derive a world</td></tr>
+      <tr><td><code>a |> f(b)</code></td><td><code>f(a, b)</code></td></tr>
+      <tr><td><code>or</code>, <code>and</code>, <code>not</code></td><td>short-circuit</td></tr>
+      <tr><td><code>== != &lt; &lt;= &gt; &gt;=</code></td><td>not chainable</td></tr>
+      <tr><td><code>d as km</code></td><td>magnitude in another unit, as a plain number</td></tr>
+      <tr><td><code>mean +- sd</code></td><td>normal distribution (also <code>±</code>)</td></tr>
+      <tr><td><code>+ -</code>, <code>* / // %</code>, <code>-e</code>, <code>a ^ b</code></td><td>arithmetic; <code>^</code> is right-associative</td></tr>
+      <tr><td><code>100 usd</code>, <code>9.8 [m/s^2]</code></td><td>quantity</td></tr>
+      <tr><td><code>f(x)</code>, <code>xs[i]</code>, <code>r.k</code></td><td>call, index, field</td></tr>
+      <tr><td><code>from rows where … group by … select … order by … limit …</code></td><td>query</td></tr>
+      <tr><td><code>track e</code></td><td>attach evidence</td></tr>
+    </tbody>
+  </table></div>
+
+  <h2 id="statements">Statements</h2>
+<pre class="wlt">x = 1                              # assignment
+fn name(a, b) = a + b              # one-line function
+fn speed(d: km, t: h) -> [km/h] = d / t   # declared units
+fn same(a: 'u, b: 'u) -> 'u = a + b      # unit variables
+show x                             # print
+show 1500 m in km                  # print in a unit
+unit km = 1000 m                   # relate units
+world name:                        # root world
+world child from name:             # derived world
+world other = name with x = 2      # bind a world value
+metric margin = 1 - 0.6            # usable in any world
+bundle costs = [x]                 # names attributed together
+compare x across name, child
+explain x from name to child
+sensitivity x in name by 10%
+publish name to "name.json"
+assume x > 0
+verify x > 0
+require:
+    x > 0</pre>
+  <p>Blocks: <code>fn … :</code>, <code>if … :</code> / <code>elif … :</code> / <code>else:</code>,
+  <code>while … :</code>, <code>for x in xs:</code>, with <code>return</code>, <code>break</code>,
+  <code>continue</code>.</p>
+
+  <h2 id="worlds">World items</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Item</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><code>name = expr</code></td><td>a formula, evaluated in whichever world reads it</td></tr>
+      <tr><td><code>do name = expr</code></td><td>intervention: evaluated once in the parent, then pinned</td></tr>
+      <tr><td><code>assume expr</code></td><td>checked whenever the world or a descendant is used</td></tr>
+      <tr><td><code>allow fs_read, fs_write</code></td><td>file access for this world and its descendants</td></tr>
+      <tr><td><code>asof "2026-01-01"</code></td><td>what <code>now()</code> returns here</td></tr>
+      <tr><td><code>seed 42</code></td><td>seed of this world's <code>random()</code></td></tr>
+    </tbody>
+  </table></div>
+  <p><code>merge(a, b)</code> derives a child of <code>a</code> that also carries what
+  <code>b</code> changed since their common ancestor; conflicting changes are E0350.</p>
+
+  <h2 id="builtins">Builtins</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Group</th><th>Names</th></tr></thead>
+    <tbody>
+      <tr><td>Numbers</td><td><code>abs round sqrt floor ceil min max sum mean int float</code></td></tr>
+      <tr><td>Lists and text</td><td><code>len range map filter reduce sort reverse push join contains keys values str type</code></td></tr>
+      <tr><td>Uncertainty</td><td><code>normal uniform triangular lognormal prob sd quantile samples</code></td></tr>
+      <tr><td>Units</td><td><code>magnitude unit</code></td></tr>
+      <tr><td>Worlds</td><td><code>merge worlds semantic_id load_world</code></td></tr>
+      <tr><td>Effects</td><td><code>print read_file write_file load_csv random now seed</code></td></tr>
+    </tbody>
+  </table></div>
+
+  <h2 id="errors">Errors and warnings</h2>
+  <p>Errors stop the program. Warnings come from <code>weltra check</code>; each names the
+  error the program would raise if that line ran.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Code</th><th>Area</th></tr></thead>
+    <tbody>
+      <tr><td>E0001–E0008</td><td>reading the source: size, numbers, strings, characters, tabs, indentation</td></tr>
+      <tr><td>E0101–E0111</td><td>parsing: unexpected token, unclosed bracket, chained comparison, bad unit, unit variables</td></tr>
+      <tr><td>E0201–E0214</td><td>values and operators: overflow, division by zero, types, units, uncertain conditions</td></tr>
+      <tr><td>E0215–E0217</td><td>unit definitions, conversions, declared units</td></tr>
+      <tr><td>E0301–E0362</td><td>names, worlds, calls, queries, <code>merge</code> conflicts</td></tr>
+      <tr><td>E0401–E0404</td><td>contracts</td></tr>
+      <tr><td>E0501–E0505</td><td>attribution and sensitivity</td></tr>
+      <tr><td>E0601–E0603</td><td>effects</td></tr>
+      <tr><td>E0701–E0707</td><td>builtins and data</td></tr>
+      <tr><td>E0720–E0725</td><td>publishing and loading worlds</td></tr>
+      <tr><td>W0301</td><td>a name never defined</td></tr>
+      <tr><td>W0210, W0211, W0216, W0217</td><td>a unit mismatch in some world</td></tr>
+      <tr><td>W0219</td><td>a function with unit variables that only works for some units</td></tr>
+      <tr><td>W0311, W0312</td><td>a compared function missing a parameter; a non-world used as a world</td></tr>
+      <tr><td>W0601, W0602</td><td>an effect, or the clock, that a world does not permit</td></tr>
+    </tbody>
+  </table></div>
+
+  <h2 id="limits">Limits</h2>
+  <p>Nesting depth 32; call depth 300; <code>range</code> at most 10,000,000 items; exact
+  attribution up to 12 changed definitions (sampled above that, at most 63); 2,000 samples
+  per distribution; source files up to 16 MiB.</p>
+</main>
+<footer>Weltra 0.2 reference.</footer>
+<script src="site.js"></script>
+</body>
+</html>

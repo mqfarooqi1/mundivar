@@ -1,0 +1,183 @@
+/* Weltra guide. Two world colours carry meaning everywhere:
+   --base marks a world as written, --derived a world derived from it,
+   --changed what a derived world changes. */
+:root {
+  --paper: #f3f5f7;
+  --sheet: #ffffff;
+  --ink: #17212b;
+  --muted: #56636f;
+  --rule: #d5dbe1;
+  --base: #0e7c74;
+  --derived: #4b3fb5;
+  --changed: #9a5406;
+  --changed-bg: #fbefdc;
+  --code-bg: #eef1f4;
+  --out-bg: #17212b;
+  --out-ink: #e6ebf0;
+  --serif: "Iowan Old Style", "Charter", "Palatino Linotype", "Book Antiqua", Georgia, serif;
+  --mono: "Cascadia Mono", "Cascadia Code", Consolas, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #12181e;
+    --sheet: #18212a;
+    --ink: #e4e9ee;
+    --muted: #9aa7b3;
+    --rule: #2c3844;
+    --base: #4cc3b8;
+    --derived: #a59bff;
+    --changed: #f0a94a;
+    --changed-bg: #3a2a12;
+    --code-bg: #1e2933;
+    --out-bg: #0c1116;
+    --out-ink: #d9e0e6;
+  }
+}
+* { box-sizing: border-box; }
+html { font-size: 112.5%; scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--serif);
+  line-height: 1.6;
+}
+a { color: var(--derived); text-underline-offset: 0.15em; }
+a:focus-visible { outline: 3px solid var(--changed); outline-offset: 2px; }
+
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.5rem 1.6rem;
+  padding: 1rem clamp(1rem, 4vw, 3rem);
+  border-bottom: 1px solid var(--rule);
+  background: var(--sheet);
+}
+.top .name {
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: var(--ink);
+  text-decoration: none;
+  letter-spacing: -0.01em;
+}
+.top .name span { color: var(--base); }
+.top nav { display: flex; flex-wrap: wrap; gap: 0.3rem 1.2rem; }
+.top nav a { color: var(--muted); text-decoration: none; }
+.top nav a[aria-current="page"] { color: var(--ink); border-bottom: 2px solid var(--base); }
+.top nav a:hover { color: var(--ink); }
+
+main {
+  max-width: 46rem;
+  margin: 0 auto;
+  padding: 2.5rem clamp(1rem, 4vw, 2rem) 5rem;
+}
+main.wide { max-width: 72rem; }
+h1 { font-size: 2.3rem; line-height: 1.15; margin: 0 0 1rem; letter-spacing: -0.015em; }
+h2 { font-size: 1.5rem; line-height: 1.25; margin: 3rem 0 0.8rem; }
+h3 { font-size: 1.12rem; margin: 2rem 0 0.5rem; }
+p, li { max-width: 68ch; }
+.lede { font-size: 1.2rem; color: var(--muted); max-width: 60ch; }
+code {
+  font-family: var(--mono);
+  font-size: 0.86em;
+  background: var(--code-bg);
+  padding: 0.05em 0.3em;
+  border-radius: 3px;
+}
+
+/* Code and its real output: the output block always follows its sample. */
+pre {
+  font-family: var(--mono);
+  font-size: 0.84rem;
+  line-height: 1.5;
+  overflow-x: auto;
+  margin: 1rem 0 0;
+  padding: 0.9rem 1.1rem;
+}
+pre.wlt { background: var(--code-bg); border-left: 4px solid var(--base); border-radius: 0 4px 0 0; }
+pre.wlt:not([data-run]) { margin-bottom: 1.4rem; border-radius: 0 4px 4px 0; }
+pre.out {
+  background: var(--out-bg);
+  color: var(--out-ink);
+  margin: 0 0 1.4rem;
+  border-left: 4px solid var(--muted);
+  border-radius: 0 0 4px 0;
+}
+pre.out::before {
+  content: "output";
+  display: block;
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: 0.8rem;
+  color: #8d9aa6;
+  margin-bottom: 0.3rem;
+}
+pre.shell { background: var(--code-bg); border-left: 4px solid var(--rule); margin-bottom: 1.4rem; }
+.k { color: var(--derived); font-weight: 600; }
+.u { color: var(--base); }
+.c { color: var(--muted); font-style: italic; }
+.s { color: var(--changed); }
+
+/* The hero: one program, two worlds, the difference marked. */
+.fork {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 0 2rem;
+  margin: 2rem 0 1rem;
+}
+.fork .side { min-width: 0; }
+.fork .label { font-style: italic; color: var(--muted); font-size: 0.95rem; margin: 0 0 0.3rem; }
+.fork pre { margin: 0; border-radius: 4px; }
+.fork .worlds { background: var(--code-bg); border-left: 4px solid var(--base); }
+.fork .der { color: var(--derived); font-weight: 600; }
+.fork .base { color: var(--base); font-weight: 600; }
+.fork mark {
+  background: var(--changed-bg);
+  color: var(--changed);
+  font-weight: 700;
+  padding: 0 0.15em;
+  border-radius: 2px;
+}
+.fork .result { background: var(--out-bg); color: var(--out-ink); border-left: 4px solid var(--derived); }
+.fork .result mark { background: transparent; color: #f0a94a; }
+@media (max-width: 1000px) { .fork { grid-template-columns: 1fr; gap: 1.2rem; } }
+
+.legend { display: flex; flex-wrap: wrap; gap: 0.4rem 1.6rem; color: var(--muted); font-size: 0.95rem; }
+.legend .b { color: var(--base); font-weight: 600; }
+.legend .d { color: var(--derived); font-weight: 600; }
+.legend .x { color: var(--changed); font-weight: 600; }
+
+/* Lists of ideas where order does not matter. */
+.ideas { list-style: none; padding: 0; display: grid; gap: 1.1rem; }
+.ideas li { padding-left: 1rem; border-left: 3px solid var(--rule); }
+.ideas li strong { display: block; }
+
+/* Style rules: a rule, then a do / don't pair. */
+.pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 1.2rem; }
+.pair > div { min-width: 0; }
+.pair .no pre { border-left-color: #b2443a; }
+.pair .verdict { font-style: italic; color: var(--muted); font-size: 0.92rem; margin: 0.6rem 0 0.2rem; }
+@media (max-width: 760px) { .pair { grid-template-columns: 1fr; } }
+
+/* Learn page: chapter list beside the text on wide screens. */
+.with-toc { display: grid; grid-template-columns: 13rem minmax(0, 46rem); gap: 3rem; justify-content: center; }
+.with-toc main { margin: 0; padding-left: 0; padding-right: 0; }
+.toc { position: sticky; top: 1.5rem; align-self: start; font-size: 0.95rem; padding-top: 2.5rem; }
+.toc ol { padding-left: 2rem; margin: 0; }
+.toc li { margin: 0.25rem 0; }
+.toc a { color: var(--muted); text-decoration: none; }
+.toc a:hover { color: var(--ink); }
+@media (max-width: 980px) {
+  .with-toc { grid-template-columns: 1fr; gap: 0; padding: 0 clamp(1rem, 4vw, 2rem); }
+  .toc { position: static; }
+}
+
+table { border-collapse: collapse; width: 100%; margin: 1rem 0 1.6rem; font-size: 0.95rem; }
+th, td { text-align: left; vertical-align: top; padding: 0.45rem 0.7rem 0.45rem 0; border-bottom: 1px solid var(--rule); }
+th { font-weight: 600; }
+.table-wrap { overflow-x: auto; }
+
+.note { border-left: 3px solid var(--changed); padding: 0.2rem 0 0.2rem 1rem; color: var(--muted); }
+footer { border-top: 1px solid var(--rule); color: var(--muted); font-size: 0.9rem; padding: 1.5rem clamp(1rem, 4vw, 3rem); }

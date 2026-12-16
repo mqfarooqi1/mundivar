@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Learn Weltra</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <a class="name" href="index.html">Welt<span>ra</span></a>
+  <nav aria-label="Guide">
+    <a href="index.html">Overview</a>
+    <a href="learn.html" aria-current="page">Learn</a>
+    <a href="style.html">Writing style</a>
+    <a href="reference.html">Reference</a>
+    <a href="roadmap.html">Roadmap</a>
+  </nav>
+</header>
+<div class="with-toc">
+<nav class="toc" aria-label="Chapters">
+  <ol>
+    <li><a href="#install">Install and run</a></li>
+    <li><a href="#first">Your first world</a></li>
+    <li><a href="#derive">Deriving worlds</a></li>
+    <li><a href="#compare">Comparing</a></li>
+    <li><a href="#units">Units</a></li>
+    <li><a href="#uncertainty">Uncertainty</a></li>
+    <li><a href="#explain">Explaining a change</a></li>
+    <li><a href="#functions">Functions</a></li>
+    <li><a href="#queries">Data and queries</a></li>
+    <li><a href="#contracts">Contracts</a></li>
+    <li><a href="#evidence">Evidence</a></li>
+    <li><a href="#effects">Effects</a></li>
+    <li><a href="#check">Checking before running</a></li>
+    <li><a href="#publish">Publishing a world</a></li>
+  </ol>
+</nav>
+<main>
+  <h1>Learn Weltra</h1>
+  <p class="lede">Fourteen short chapters, in order. Each one adds one idea and shows the
+  output the current interpreter prints for it.</p>
+
+  <h2 id="install">1. Install and run</h2>
+  <p>Weltra is built from source with Rust (stable, 1.75 or later). It has no other
+  dependencies.</p>
+<pre class="shell">git clone https://github.com/mqfarooqi1/weltra
+cd weltra
+cargo build --release
+cargo test</pre>
+  <p>The binary is <code>target/release/weltra</code>. Source files end in <code>.wlt</code>.
+  Save a program as <code>hello.wlt</code> and run it:</p>
+<pre class="shell">weltra run hello.wlt
+weltra check hello.wlt      # find mistakes without running
+weltra repl                 # try lines interactively</pre>
+<pre class="wlt" data-run>show "hello from Weltra"
+show 2 + 3 * 4
+</pre>
+<pre class="out">hello from Weltra
+14
+</pre>
+  <p>Blocks are made by indentation after a colon, as in Python. There are no braces and no
+  semicolons. Comments start with <code>#</code>.</p>
+
+  <h2 id="first">2. Your first world</h2>
+  <p>A world is a named set of definitions. Each definition is a formula, not a step: it is
+  evaluated when something reads it, in the world that reads it.</p>
+<pre class="wlt" data-run>world shop:
+    price = 12
+    cups_per_day = 140
+    revenue = price * cups_per_day
+
+show shop.revenue
+</pre>
+<pre class="out">1680
+</pre>
+  <p><code>shop.revenue</code> reads <code>revenue</code> in the world <code>shop</code>. The
+  order of definitions inside a world does not matter; <code>revenue</code> could come first.</p>
+
+  <h2 id="derive">3. Deriving worlds</h2>
+  <p>A derived world states only what differs. Everything else, formulas included, is
+  inherited, and recomputed against the new inputs.</p>
+<pre class="wlt" data-run>world shop:
+    price = 12
+    cups_per_day = 140
+    revenue = price * cups_per_day
+
+world summer from shop:
+    cups_per_day = 210
+
+dearer = shop with price = 14
+
+show summer.revenue
+show dearer.revenue
+show shop.revenue
+</pre>
+<pre class="out">2520
+1960
+1680
+</pre>
+  <p><code>shop with price = 14</code> derives a world in one line; assigned to a name, it
+  takes that name. <code>shop</code> itself never changes.</p>
+  <p>A definition that reads its own name reads the parent's version, so a change can be
+  stated relative to the original:</p>
+<pre class="wlt" data-run>world shop:
+    price = 12
+    revenue = price * 140
+
+world rise from shop:
+    price = price * 1.25
+
+show rise.price
+show rise.revenue
+</pre>
+<pre class="out">15
+2100
+</pre>
+  <p><code>do name = expr</code> is an intervention: the expression is evaluated once, in the
+  parent world, and pins the value, so later formulas that would have changed it no longer
+  do.</p>
+<pre class="wlt" data-run>world plan:
+    staff = 4
+    wage = 900
+    payroll = staff * wage
+    budget = payroll * 1.2
+
+world frozen from plan:
+    do budget = budget
+    staff = 6
+
+show frozen.payroll
+show frozen.budget
+</pre>
+<pre class="out">5400
+4320
+</pre>
+
+  <p><code>frozen.budget</code> stays at the plan's value although its payroll grew, because
+  the intervention pinned it.</p>
+
+  <h2 id="compare">4. Comparing</h2>
+  <p><code>compare</code> evaluates one target in several worlds and reports the change and
+  the inputs that caused it. The target can be a function, whose parameters are filled from
+  each world's definitions of the same names, or any expression.</p>
+<pre class="wlt" data-run>world baseline:
+    price = 100
+    quantity = 20
+    cost = 1200
+
+world expansion from baseline:
+    quantity = 30
+
+fn profit(price, quantity, cost) = price * quantity - cost
+
+compare profit across baseline, expansion
+</pre>
+<pre class="out">World: baseline
+Profit: 800
+
+World: expansion
+Profit: 1800
+
+Change: +1000
+
+Changed input:
+    quantity: 20 -&gt; 30
+</pre>
+  <p>Two worlds changed independently can be combined with <code>merge</code>. If both
+  changed the same name differently, that is an error (E0350) rather than a silent choice.</p>
+<pre class="wlt" data-run>world base:
+    price = 10
+    volume = 100
+    revenue = price * volume
+
+world pricing from base:
+    price = 12
+
+world growth from base:
+    volume = 130
+
+both = merge(pricing, growth)
+compare revenue across base, both
+</pre>
+<pre class="out">World: base
+Revenue: 1000
+
+World: both
+Revenue: 1560
+
+Change: +560
+
+Changed inputs:
+    price: 10 -&gt; 12
+    volume: 100 -&gt; 130
+</pre>
+
+  <h2 id="units">5. Units</h2>
+  <p>A number followed by a name has a unit: <code>100 usd</code>, <code>3 m^2</code>.
+  Compound units go in brackets: <code>9.8 [m/s^2]</code>. Adding different units, or a unit
+  and a plain number, is an error. Multiplying and dividing combine units.</p>
+<pre class="wlt" data-run>speed = 120 [km/h]
+time = 2.5 h
+show speed * time
+show (6 usd) / (2 usd)
+</pre>
+<pre class="out">300 km
+3
+</pre>
+  <p>Relate units with <code>unit</code>, convert with <code>as</code> (a plain number), or
+  display in a unit with <code>show … in</code>:</p>
+<pre class="wlt" data-run>unit km = 1000 m
+unit h = 3600 s
+distance = 42 km + 195 m
+show distance
+show distance as km
+show distance in km
+show distance / (2 h + 1500 s) as [km/h]
+</pre>
+<pre class="out">42195 m
+42.195
+42.195 km
+17.46
+</pre>
+  <p>Mixing units stops the program with a clear message:</p>
+<pre class="wlt" data-run>rent = 1200 usd
+deposit = 500 eur
+show rent + deposit
+</pre>
+<pre class="out">error[E0210]: cannot add `usd` and `eur`
+</pre>
+
+  <h2 id="uncertainty">6. Uncertainty</h2>
+  <p><code>mean +- sd</code> is a normal distribution of 2,000 samples. <code>uniform</code>,
+  <code>triangular</code> and <code>lognormal</code> are also built in. Arithmetic works
+  sample by sample, and a comparison gives a probability.</p>
+<pre class="wlt" data-run>visitors = 5_000 +- 800
+conversion = uniform(2%, 4%)
+orders = visitors * conversion
+show orders
+show prob(orders > 150)
+show round(mean(orders))
+</pre>
+<pre class="out">148.7 ± 38 [90%: 92.15 … 214.6]
+0.452
+149
+</pre>
+  <p>An uncertain value cannot be used as a condition directly, because it is not one
+  answer. Decide on a probability or a summary:</p>
+<pre class="wlt" data-run>orders = (5_000 +- 800) * 3%
+if prob(orders > 120) > 0.9:
+    show "order the bigger stock"
+else:
+    show "stay small"
+</pre>
+<pre class="out">stay small
+</pre>
+  <p>Samples are seeded from the program seed and the position in the source, so runs are
+  reproducible. An uncertain input that a child world inherits has the same samples in both
+  worlds, so their difference carries no noise from it.</p>
+
+  <h2 id="explain">7. Explaining a change</h2>
+  <p><code>explain target from a to b</code> splits a change into contributions from each
+  changed definition, using Shapley values; they always add up to the total. It explains
+  the program's arithmetic, not real-world causes.</p>
+<pre class="wlt" data-run>world last_year:
+    price = 20
+    customers = 1_000
+    churn = 10%
+    revenue = price * customers * (1 - churn)
+
+world this_year from last_year:
+    price = 22
+    customers = 1_150
+    churn = 12%
+
+explain revenue from last_year to this_year
+</pre>
+<pre class="out">Change in revenue from last_year to this_year: 18000 -&gt; 22264 (+4264)
+Method: exact Shapley attribution over 3 factors (8 world evaluations)
+    customers: +2803 (alone: +2700)
+    price: +1913 (alone: +1800)
+    churn: -452 (alone: -400)
+Interaction (total minus one-at-a-time effects): +164
+Note: this attributes a computed change to changed definitions in the program.
+      It is not an estimate of real-world causal effects.
+</pre>
+  <p><code>sensitivity</code> moves each input one at a time and ranks them by how far the
+  target swings:</p>
+<pre class="wlt" data-run>world plan:
+    price = 20
+    customers = 1_000
+    churn = 10%
+    revenue = price * customers * (1 - churn)
+
+sensitivity revenue in plan by 10%
+</pre>
+<pre class="out">Sensitivity of Revenue in plan (each input moved -10% and +10%, one at a time)
+Base: 18000
+    customers  16200 .. 19800   swing 3600
+    price      16200 .. 19800   swing 3600
+    churn      18200 .. 17800   swing 400
+Note: one input at a time; interactions between inputs are not shown.
+</pre>
+
+  <h2 id="functions">8. Functions</h2>
+  <p>One-line functions use <code>=</code>; longer ones use a block and <code>return</code>.
+  Short lambdas are written <code>x => x * 2</code>.</p>
+<pre class="wlt" data-run>fn margin(price, cost) = (price - cost) / price
+
+fn grade(m):
+    if m > 40%:
+        return "healthy"
+    elif m > 15%:
+        return "thin"
+    return "losing"
+
+show margin(50, 35)
+show grade(margin(50, 35))
+show map([10, 20, 30], x => x * 2)
+show [4, 9, 16] |> map(sqrt)
+</pre>
+<pre class="out">0.3
+thin
+[20, 40, 60]
+[2, 3, 4]
+</pre>
+  <p>A function can declare the units it takes and returns. A unit variable such as
+  <code>'u</code> stands for whatever unit the call supplies:</p>
+<pre class="wlt" data-run>unit km = 1000 m
+unit h = 3600 s
+fn travel(v: [km/h], t: h) -> km = v * t
+fn total(a: 'u, b: 'u) -> 'u = a + b
+
+show travel(80 [km/h], 1.5 h) in km
+show total(3 usd, 4 usd)
+show total(2 m, 30 s)
+</pre>
+<pre class="out">120 km
+7 usd
+error[E0217]: argument `b` of `total` is `s`, declared `'u`
+</pre>
+
+  <p>The last call gives <code>'u</code> two different units, metres and seconds, so it is
+  refused.</p>
+
+  <h2 id="queries">9. Data and queries</h2>
+  <p>A query is an ordinary expression over a list of records, written like SQL. Inside the
+  clauses, each row's fields are plain names.</p>
+<pre class="wlt" data-run>sales = [
+    {region: "north", orders: 40, price: 12},
+    {region: "south", orders: 25, price: 15},
+    {region: "north", orders: 30, price: 11},
+    {region: "east", orders: 10, price: 20},
+]
+
+top = from sales
+    where region != "east"
+    select region, revenue = orders * price
+    order by revenue desc
+    limit 2
+show top
+
+by_region = from sales
+    group by region
+    select region, total = sum(orders)
+    order by total desc
+show by_region
+</pre>
+<pre class="out">[{region: "north", revenue: 480}, {region: "south", revenue: 375}]
+[{region: "north", total: 70}, {region: "south", total: 25}, {region: "east", total: 10}]
+</pre>
+  <p>Data from files comes in with <code>load_csv("file.csv")</code>, a list of records. A
+  query can be a world definition, and is then re-run in each world.</p>
+
+  <h2 id="contracts">10. Contracts</h2>
+  <p><code>assume</code> states an assumption, <code>verify</code> checks a result, and
+  <code>require:</code> lists conditions. They are checked when they run, and the log says
+  <code>runtime_validated</code>, never "proven".</p>
+<pre class="wlt" data-run>world plan:
+    staff = 5
+    budget = 6_000
+    payroll = staff * 1_000
+    assume staff > 0
+
+verify plan.payroll &lt;= plan.budget
+require:
+    plan.staff &lt; 10
+    plan.budget > 0
+show "plan is within budget"
+
+world hiring from plan:
+    staff = 7
+verify hiring.payroll &lt;= hiring.budget
+</pre>
+<pre class="out">plan is within budget
+error[E0403]: verification failed: `hiring.payroll &lt;= hiring.budget` is false
+</pre>
+
+  <h2 id="evidence">11. Evidence</h2>
+  <p><code>track</code> attaches evidence to a value: the definitions it read, from which
+  world, and the checks and data behind it. <code>explain</code> prints it.</p>
+<pre class="wlt" data-run>world plan:
+    price = 25
+    units = 300
+    revenue = price * units
+
+r = track plan.revenue
+explain r
+</pre>
+<pre class="out">r = 7500
+  computed by: plan.revenue (line 6)
+  world: (top level, no world)
+  read: price = 25 [input, defined in plan, world plan]
+  read: units = 300 [input, defined in plan, world plan]
+  read: revenue = 7500 [derived, defined in plan, world plan]
+</pre>
+  <p><code>weltra run file.wlt --evidence out.json</code> writes every record to a file, and
+  <code>weltra replay file.wlt out.json</code> re-runs the program and reports whether every
+  line is reproduced.</p>
+
+  <h2 id="effects">12. Effects</h2>
+  <p>Code that runs inside a world cannot read or write files, use <code>random()</code> or
+  read the clock unless the world says so. Top-level code can.</p>
+<pre class="wlt" data-run>world draw:
+    seed 7
+    pick = random()
+
+world dated:
+    asof "2026-01-01"
+    stamp = now()
+
+show draw.pick > 0
+show dated.stamp
+
+world leaky:
+    report = write_file("out.txt", "x")
+show leaky.report
+</pre>
+<pre class="out">true
+2026-01-01
+error[E0601]: effect `fs_write` is not permitted inside world `leaky`
+</pre>
+  <p><code>allow fs_read</code> or <code>allow fs_write</code> grants file access to a world
+  and every world derived from it.</p>
+
+  <h2 id="check">13. Checking before running</h2>
+  <p><code>weltra check</code> reads a program without running it. It finds undefined names,
+  unit mistakes in every world, and effects a world does not permit, including through
+  functions. Each warning names the error the program would raise if that line ran.</p>
+<pre class="wlt">world b:
+    p = 100 usd
+    c = 55 usd
+    m = p - c
+
+world eu from b:
+    c = 50 eur
+
+fn noisy(x) = x + random()
+
+world sim:
+    x = noisy(1)</pre>
+<pre class="shell">$ weltra check plan.wlt
+warning[W0210]: `-` would subtract `usd` and `eur` in world `eu`
+  --&gt; plan.wlt:4:9
+   |
+ 4 |     m = p - c
+   |         ^^^^^
+  = hint: give both sides the same unit (a plain number is not silently a quantity); this fails with E0210 when it runs
+warning[W0601]: `noisy` (through `random`) uses effect `random` without a seed in world `sim`
+  --&gt; plan.wlt:12:9
+    |
+ 12 |     x = noisy(1)
+    |         ^^^^^
+  = hint: add a line `seed 42` under `world sim:` so results are reproducible; this fails when the line runs
+plan.wlt: 0 error(s), 2 warning(s)</pre>
+  <p>The world <code>b</code> is fine on its own; the mistake only exists in
+  <code>eu</code>, and the checker says so.</p>
+
+  <h2 id="publish">14. Publishing a world</h2>
+  <p><code>publish w to "plan.json"</code> writes a world and its ancestors to a file, with a
+  content hash for each. <code>load_world("plan.json")</code> rebuilds them in another
+  program, refuses the file if any hash differs, and gives identical results, uncertain
+  samples included.</p>
+<pre class="wlt">world plan:
+    price = 100 usd
+    demand = 20_000 +- 3_000
+    revenue = price * demand
+
+publish plan to "plan.json"
+
+# in another program:
+world plan = load_world("plan.json")
+show mean(plan.revenue)</pre>
+  <p>A world that grants file access is only loaded with <code>load_world(path, true)</code>,
+  because its definitions would gain that access.</p>
+  <p>Next: <a href="style.html">the Weltra writing style</a>, or the
+  <a href="reference.html">reference</a>.</p>
+</main>
+</div>
+<footer>Every sample with an output on this page is run by the test-suite.</footer>
+<script src="site.js"></script>
+</body>
+</html>
