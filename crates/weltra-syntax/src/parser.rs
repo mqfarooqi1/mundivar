@@ -667,6 +667,36 @@ impl Parser {
         } else {
             None
         };
+        let uses = if self.is_word("uses") {
+            self.advance();
+            if self.eat_kw(Kw::None) {
+                Some(Vec::new())
+            } else {
+                let mut list = Vec::new();
+                loop {
+                    let (e, span) = self.ident("an effect such as `random` or `fs_read`, or `none`")?;
+                    if !EFFECTS.contains(&e.as_str()) {
+                        return Err(
+                            Diagnostic::error("E0112", format!("`{e}` is not an effect"), Some(span)).with_hint(
+                                format!(
+                                    "the effects are {}; `uses none` declares a pure function",
+                                    EFFECTS.join(", ")
+                                ),
+                            ),
+                        );
+                    }
+                    if !list.contains(&e) {
+                        list.push(e);
+                    }
+                    if !self.eat_sym(Sym::Comma) {
+                        break;
+                    }
+                }
+                Some(list)
+            }
+        } else {
+            None
+        };
         if self.eat_sym(Sym::Assign) {
             let e = self.expr()?;
             let span = e.span;
@@ -682,6 +712,7 @@ impl Parser {
                     params,
                     units,
                     returns,
+                    uses,
                     body,
                     span: start,
                 },
@@ -695,6 +726,7 @@ impl Parser {
                 params,
                 units,
                 returns,
+                uses,
                 body,
                 span: start,
             },
@@ -794,6 +826,7 @@ impl Parser {
                 units: vec![None; params.len()],
                 params,
                 returns: None,
+                uses: None,
                 body,
                 span: start,
             })),
@@ -1408,6 +1441,28 @@ mod tests {
         assert!(set_expr_spans(&mut back, &spans));
         assert_eq!(expr_spans(&back), spans);
         assert!(!set_expr_spans(&mut back, &spans[1..]));
+    }
+
+    #[test]
+    fn declared_effects_on_functions() {
+        let p = parse("fn roll() uses random = random()\nfn io(p) -> usd uses fs_read, fs_write, fs_read:\n    return 1 usd\nfn pure(x) uses none = x\nfn plain() = 1\n").unwrap();
+        let uses: Vec<Option<Vec<String>>> = p
+            .stmts
+            .iter()
+            .map(|s| match &s.kind {
+                StmtKind::Fn(f) => f.uses.clone(),
+                _ => panic!(),
+            })
+            .collect();
+        let v = |xs: &[&str]| Some(xs.iter().map(|x| x.to_string()).collect::<Vec<_>>());
+        assert_eq!(uses, vec![v(&["random"]), v(&["fs_read", "fs_write"]), v(&[]), None]);
+        let e = parse("fn f() uses network = 1\n").unwrap_err();
+        assert_eq!(e.code, "E0112");
+        // an anonymous function keeps its declared effects when printed
+        let text = "fn(x) uses none = x + 1";
+        assert_eq!(crate::printer::expr_to_string(&parse_expression(text).unwrap()), text);
+        // `uses` stays an ordinary name elsewhere
+        assert!(parse("uses = 3\nshow uses\n").is_ok());
     }
 
     #[test]

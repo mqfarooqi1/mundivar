@@ -1545,7 +1545,43 @@ impl Units {
         self.check_polymorphic_bodies(prog);
         self.check_effects(prog);
         self.check_world_types();
+        self.check_declared_effects();
         self.out
+    }
+
+    /// A function that declares its effects with `uses` may reach only those:
+    /// W0604 predicts E0604 when it runs.
+    fn check_declared_effects(&mut self) {
+        let mut defs: Vec<(String, Rc<FnDef>)> = self.fns.iter().map(|(n, f)| (n.clone(), f.clone())).collect();
+        for (n, e) in &self.globals {
+            if let ExprKind::Lambda(f) = &e.kind {
+                defs.push((n.clone(), f.clone()));
+            }
+        }
+        defs.sort_by(|a, b| a.0.cmp(&b.0));
+        for (name, f) in defs {
+            let Some(list) = &f.uses else { continue };
+            let reached = self.effects_of_name(&name, &mut HashSet::new());
+            for (kind, via) in reached {
+                if list.iter().any(|e| e == kind) {
+                    continue;
+                }
+                let declared = if list.is_empty() {
+                    "`uses none`".to_string()
+                } else {
+                    format!("`uses {}`", list.join(", "))
+                };
+                let through = if via == kind {
+                    String::new()
+                } else {
+                    format!(" through `{via}`")
+                };
+                let msg = format!("`{name}` declares {declared} but reaches `{kind}`{through}");
+                let hint =
+                    format!("add `{kind}` to the `uses` list of `{name}`; this fails with E0604 when the call runs");
+                self.warn("W0604", f.span, msg, &Ctx::default(), &hint);
+            }
+        }
     }
 
     /// World types: a world's type is the record of its definitions, and an
@@ -2156,6 +2192,21 @@ mod tests {
         assert_eq!(
             codes("world a:\n    x = abs()\nworld b from a:\n    y = 1\n"),
             vec!["W0321"]
+        );
+    }
+
+    #[test]
+    fn declared_effects_are_checked() {
+        // what is declared is allowed, through helpers too; undeclared is free
+        let fine = "fn roll() uses random = random()\nfn twice() uses random = roll() + roll()\nfn pure(x) uses none = x * 2\nfn free() = random()\nf = fn(x) uses none = pure(x)\nshow pure(2)\n";
+        assert!(codes(fine).is_empty());
+        assert_eq!(
+            codes("fn twice() uses none = roll() + 1\nfn roll() = random()\n"),
+            vec!["W0604"]
+        );
+        assert_eq!(
+            codes("g = fn() uses fs_read = write_file(\"o.txt\", 1)\n"),
+            vec!["W0604"]
         );
     }
 

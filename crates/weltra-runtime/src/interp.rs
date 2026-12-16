@@ -115,6 +115,9 @@ pub struct Interp {
     out: Box<dyn Write>,
     pub(crate) recorders: Vec<Recorder>,
     pub(crate) world_stack: Vec<usize>,
+    /// Functions being called that declare their effects with `uses`:
+    /// (name, declared effects), innermost last.
+    pub(crate) fn_limits: Vec<(String, Vec<String>)>,
     cache: HashMap<(usize, String, Option<usize>), CacheEntry>,
     in_progress: Vec<(usize, String, Option<usize>)>,
     #[allow(clippy::type_complexity)]
@@ -151,6 +154,7 @@ impl Interp {
             out,
             recorders: Vec::new(),
             world_stack: Vec::new(),
+            fn_limits: Vec::new(),
             cache: HashMap::new(),
             in_progress: Vec::new(),
             fn_cache: HashMap::new(),
@@ -747,9 +751,15 @@ impl Interp {
         if let Some(top) = self.recorders.last_mut() {
             top.functions.insert(fname.clone());
         }
+        if let Some(list) = &c.def.uses {
+            self.fn_limits.push((fname.clone(), list.clone()));
+        }
         self.depth += 1;
         let r = self.exec_block(&c.def.body, &scope);
         self.depth -= 1;
+        if c.def.uses.is_some() {
+            self.fn_limits.pop();
+        }
         let declared = |me: &mut Self, v: Value| -> R<Value> {
             if let Some(u) = &c.def.returns {
                 let base = numeric::normalize(u, &me.unit_defs).1;

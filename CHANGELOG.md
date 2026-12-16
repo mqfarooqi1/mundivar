@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Functions can declare their effects: `fn roll() uses random = random()`,
+  `uses none` for a pure function. A function that reaches an undeclared
+  effect fails with E0604, and `weltra check` reports it beforehand (W0604).
+
 - World types: `weltra check` reports an override that changes the type or
   unit of the definition it replaces (W0313), such as `cost = 50 eur` over
   `55 usd`, or `do price = 12` over `10 usd`.

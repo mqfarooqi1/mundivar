@@ -125,7 +125,9 @@ test-suite.
    definition it replaces, in the parent world, and reports a change of type
    or unit (W0313). Another unit of the same dimension keeps the type. It is
    a warning, not an error, while the rule meets real programs.
-4. **Effect rows.** Functions carry the effects they may perform, in the
+4. **Effect rows.** *Declarations done:* `fn f() uses random, fs_read`
+   limits a function to those effects at run time (E0604) and `weltra
+   check` verifies the body against them (W0604). Functions carry the effects they may perform, in the
    spirit of Koka, so that "this world may not write files" becomes a
    check-time error rather than E0601 at run time. *First step done:*
    `weltra check` computes the effects a world definition reaches through

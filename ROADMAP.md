@@ -47,7 +47,8 @@ Weltra 1.0 is done when all of these hold:
   fn(T…) -> U`), records as rows.
 - ~~World types: a world's type is the record of its definitions; an override
   must keep the overridden type and unit~~ (done: W0313).
-- Effect annotations on `fn`, checked against the body.
+- ~~Effect annotations on `fn`, checked against the body~~ (done: `uses`,
+  E0604 at run time, W0604 in `weltra check`).
 
 ## 0.5 — the style as a tool
 - `weltra fmt`, comment-preserving, idempotent, tested on every example and

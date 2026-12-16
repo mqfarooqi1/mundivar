@@ -194,6 +194,11 @@ compound unit goes in brackets: `9.8 [m/s^2]`, `4 [kg*m/s^2]`.
   number whose unit has the declared dimension (`km` accepts `m`), else
   E0217; a plain number does not match a declared unit. Anonymous `fn(…)`
   functions take annotations too; `x => e` lambdas do not.
+- A function may declare the effects it performs, after any result unit:
+  `fn roll() uses random = random()`, `fn load(p) -> usd uses fs_read:`,
+  `fn double(x) uses none = x * 2`. The effects are `random`, `clock`,
+  `fs_read` and `fs_write` (section 11); anything else is E0112. A function
+  with no `uses` clause declares nothing and is not limited.
 - A unit variable `'u` stands for whatever unit the call supplies, the same
   everywhere it appears in that call: `fn add(a: 'u, b: 'u) -> 'u`,
   `fn rate(t: 'u, d: s) -> ['u/s]`, `fn area(x: 'u) -> 'u^2`. A variable may
@@ -340,6 +345,15 @@ checked against that world: `e at w`, `w.m`, and the targets of `compare`,
 `explain … from … to` and `sensitivity`. Not covered: functions that reach a
 world only through a local variable, list or record.
 
+A function that declares its effects with `uses` is limited to them while it
+runs, including through the functions it calls: reaching another effect is
+E0604, reported for the innermost declaring function. `uses none` declares a
+pure function. Reading `now()` counts as `clock` even in a world with a fixed
+`asof` time. `print` and `show` are not limited. `weltra check` compares each
+declaration with the effects the body can reach (W0604, predicting E0604), so
+a declaration is a checked part of the function's signature, and a world's
+permission and a function's declaration are checked independently.
+
 ## 12. Builtins
 
 `print len sum mean min max abs round sqrt floor ceil range map filter reduce
@@ -359,12 +373,12 @@ line with a caret, and a hint where one helps.
 | Range | Area |
 |---|---|
 | E0001–E0008 | lexing (size, numbers, strings, escapes, characters, tabs, indentation, interpolation) |
-| E0101–E0111 | parsing (unexpected token, unclosed bracket, chained comparison, nesting, duplicates, missing block, bad unit, `group by` without `select`, a result unit variable no parameter fixes) |
+| E0101–E0112 | parsing (unexpected token, unclosed bracket, chained comparison, nesting, duplicates, missing block, bad unit, `group by` without `select`, a result unit variable no parameter fixes, an unknown effect after `uses`) |
 | E0201–E0214 | values and operators (overflow, division by zero, types, units, uncertain conditions, distribution parameters) |
 | E0301–E0362 | names, worlds, calls, queries, `merge` conflicts |
 | E0401–E0404 | contracts |
 | E0501–E0505 | attribution and sensitivity |
-| E0601–E0603 | effects |
+| E0601–E0604 | effects (E0604: a function reaches an effect its `uses` list does not declare) |
 | E0701–E0707 | builtins and data |
 | E0215–E0216 | unit definitions and `as` / `in` conversions |
 | E0217 | an argument or result does not have its declared unit |
@@ -373,6 +387,7 @@ line with a caret, and a hint where one helps.
 | W0210, W0211, W0216, W0217 | `weltra check`: a unit mismatch that fails with E0210, E0211, E0216 or E0217 if that line runs in that world |
 | W0601 | `weltra check`: a world definition reaches an effect (`read_file`, `write_file`, `random`) that the world does not permit; predicts E0601 |
 | W0602 | `weltra check`: a world definition reaches `now()` in a world without `asof`; predicts E0602 |
+| W0604 | `weltra check`: a function's body reaches an effect its `uses` list does not declare; predicts E0604 |
 | W0203, W0204, W0205, W0206 | `weltra check`: a value whose type is certain used where it fails: a number, string or list as a condition (E0203; E0212 for an uncertain value), a number looped over (E0204), arithmetic on a string or list other than `+` joining two of a kind (E0205), ordering anything but two numbers or two strings (E0206) |
 | W0313 | `weltra check`: an override (`x = …` or `do x = …` in a world derived from another) that changes the type or unit of the definition it replaces; a world-type rule, not a prediction of a runtime error |
 | W0321 | `weltra check`: a call to a named function or builtin with a number of arguments it cannot take; predicts E0321 |

@@ -31,6 +31,7 @@ sessions: read it first.
 | Static effect check of world definitions through functions, world-held functions, metrics, and top-level `e at w`, `w.m`, `compare`, `explain`, `sensitivity` (W0601, W0602) | done | check unit test; static/runtime agreement cases; example with `# expect-check` |
 | Static check of certain type errors: conditions, loops, operators on numbers, strings and lists (W0203–W0206) | done | check unit test; static/runtime agreement cases |
 | World types: an override keeps the type and unit it replaces (W0313) | done | check unit tests |
+| Effect declarations on functions: `uses`, enforced at run time (E0604) and checked statically (W0604) | done | parser test; check unit test; static/runtime agreement cases |
 | Static arity check of calls to named functions and builtins (W0321) | done | check unit test; static/runtime agreement cases; table-versus-runtime test for every builtin |
 | Unit signatures inferred for functions (`weltra check --signatures`) | done | check unit tests (signatures, equation solver) |
 | Guide website `site/` (overview, tutorial, writing style, reference, roadmap) | done | `tests/site.rs` runs every sample with an output and parses every other |
@@ -38,7 +39,7 @@ sessions: read it first.
 | Examples (9) | run in tests | `tests/examples.rs` |
 | Benchmarks | measured | BENCHMARKS.md |
 
-Totals at last run: 105 tests passing, 0 failing; `cargo clippy --all-targets`
+Totals at last run: 107 tests passing, 0 failing; `cargo clippy --all-targets`
 reports no warnings; `cargo fmt` clean; no `unsafe` code.
 
 ## Build

@@ -506,6 +506,18 @@ fn static_warnings_match_runtime_errors() {
         ("world w:\n    x = sqrt()\nshow w.x\n", "W0321", "E0321"),
         ("world b:\n    x = random()\nshow b.x\n", "W0601", "E0601"),
         ("name = \"Ann\"\nshow name + 3\n", "W0205", "E0205"),
+        ("fn roll() uses none = random()\nshow roll()\n", "W0604", "E0604"),
+        ("fn load(p) uses random = read_file(p)\nshow load(\"x.txt\")\n", "W0604", "E0604"),
+        (
+            "fn stamp() uses none = now()\nworld a:\n    asof \"2026-01-01\"\n    t = stamp()\nshow a.t\n",
+            "W0604",
+            "E0604",
+        ),
+        (
+            "fn inner() uses none = random()\nfn outer() uses random = inner() + 1\nshow outer()\n",
+            "W0604",
+            "E0604",
+        ),
         ("show \"ab\" * 2\n", "W0205", "E0205"),
         ("show [1] + 2\n", "W0205", "E0205"),
         ("show -\"a\"\n", "W0205", "E0205"),

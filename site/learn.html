@@ -442,6 +442,26 @@ error[E0601]: effect `fs_write` is not permitted inside world `leaky`
 </pre>
   <p><code>allow fs_read</code> or <code>allow fs_write</code> grants file access to a world
   and every world derived from it.</p>
+  <p>A function can say which effects it performs, after its parameters:
+  <code>uses random</code>, <code>uses fs_read, fs_write</code>, or <code>uses none</code> for a
+  function that performs none. The declaration holds through every function it calls, so
+  a helper cannot smuggle an effect in:</p>
+<pre class="wlt" data-run>fn double(x) uses none = x * 2
+fn roll() uses random = random()
+fn jitter(x) uses none = x + roll()
+
+world sim:
+    seed 3
+    a = double(21)
+    b = jitter(1)
+show sim.a
+show sim.b
+</pre>
+<pre class="out">42
+error[E0604]: `jitter` performs `random` but declares `uses none`
+</pre>
+  <p>The world allows <code>random</code>; the function forbade it. Both rules apply, and
+  <code>weltra check</code> reports this one before the program runs (W0604).</p>
 
   <h2 id="check">13. Checking before running</h2>
   <p><code>weltra check</code> reads a program without running it. It finds undefined names,

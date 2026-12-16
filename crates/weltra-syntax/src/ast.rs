@@ -134,6 +134,9 @@ pub struct FnDef {
     pub units: Vec<Option<Unit>>,
     /// Declared result unit, `fn f(d: km) -> km`.
     pub returns: Option<Unit>,
+    /// Declared effects, `fn f() uses random, fs_read`; `uses none` is the
+    /// empty list (a pure function); `None` when the function declares none.
+    pub uses: Option<Vec<String>>,
     pub body: Block,
     pub span: Span,
 }
@@ -421,3 +424,6 @@ pub fn set_expr_spans(e: &mut Expr, spans: &[Span]) -> bool {
     let mut i = 0;
     go(e, spans, &mut i) && i == spans.len()
 }
+
+/// The effects a function may declare with `uses`.
+pub const EFFECTS: [&str; 4] = ["random", "clock", "fs_read", "fs_write"];

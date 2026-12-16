@@ -112,7 +112,31 @@ fn splitmix(state: &mut u64) -> u64 {
     z ^ (z >> 31)
 }
 
+/// Every function being called that declares its effects must list `kind`
+/// (E0604); the innermost one that does not is reported.
+pub(crate) fn declared_effect(it: &Interp, kind: &str, span: Span) -> R<()> {
+    for (f, list) in it.fn_limits.iter().rev() {
+        if !list.iter().any(|e| e == kind) {
+            let declared = if list.is_empty() {
+                "`uses none`".to_string()
+            } else {
+                format!("`uses {}`", list.join(", "))
+            };
+            return fail_hint(
+                "E0604",
+                format!("`{f}` performs `{kind}` but declares {declared}"),
+                format!("add `{kind}` to the `uses` list of `{f}`, or remove the call that performs it"),
+                span,
+            );
+        }
+    }
+    Ok(())
+}
+
 pub(crate) fn effect(it: &mut Interp, kind: &'static str, span: Span) -> R<()> {
+    if kind != "console" {
+        declared_effect(it, kind, span)?;
+    }
     if let Some(&w) = it.world_stack.last() {
         let ok = match kind {
             "console" => true,
@@ -684,6 +708,8 @@ pub fn call(it: &mut Interp, name: &'static str, args: Vec<Value>, span: Span) -
         }
         "now" => {
             arity(name, &args, 0, 0, span)?;
+            // reading a world's fixed time is still reading the clock
+            declared_effect(it, "clock", span)?;
             if let Some(&w) = it.world_stack.last() {
                 return match it.find_def(Some(w), "@asof") {
                     Some(d) => {

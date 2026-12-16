@@ -241,7 +241,9 @@ fn write_expr(e: &Expr, out: &mut String) {
             out.push('.');
             out.push_str(name);
         }
-        ExprKind::Lambda(def) if def.returns.is_some() || def.units.iter().any(Option::is_some) => {
+        ExprKind::Lambda(def)
+            if def.returns.is_some() || def.uses.is_some() || def.units.iter().any(Option::is_some) =>
+        {
             // annotated: only the `fn(...)` form can carry the units
             let params: Vec<String> = def
                 .params
@@ -255,6 +257,11 @@ fn write_expr(e: &Expr, out: &mut String) {
             out.push_str(&format!("fn({})", params.join(", ")));
             if let Some(r) = &def.returns {
                 out.push_str(&format!(" -> {}", unit_annotation(r)));
+            }
+            match def.uses.as_deref() {
+                Some([]) => out.push_str(" uses none"),
+                Some(list) => out.push_str(&format!(" uses {}", list.join(", "))),
+                None => {}
             }
             out.push_str(" = ");
             match def.body.stmts.as_slice() {

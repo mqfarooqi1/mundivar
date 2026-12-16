@@ -83,6 +83,8 @@
 fn name(a, b) = a + b              # one-line function
 fn speed(d: km, t: h) -> [km/h] = d / t   # declared units
 fn same(a: 'u, b: 'u) -> 'u = a + b      # unit variables
+fn roll() uses random = random()         # declared effects
+fn double(x) uses none = x * 2           # a pure function
 show x                             # print
 show 1500 m in km                  # print in a unit
 unit km = 1000 m                   # relate units
@@ -144,7 +146,7 @@ require:
       <tr><td>E0301–E0362</td><td>names, worlds, calls, queries, <code>merge</code> conflicts</td></tr>
       <tr><td>E0401–E0404</td><td>contracts</td></tr>
       <tr><td>E0501–E0505</td><td>attribution and sensitivity</td></tr>
-      <tr><td>E0601–E0603</td><td>effects</td></tr>
+      <tr><td>E0601–E0604</td><td>effects; E0604: an effect a function's <code>uses</code> does not declare</td></tr>
       <tr><td>E0701–E0707</td><td>builtins and data</td></tr>
       <tr><td>E0720–E0725</td><td>publishing and loading worlds</td></tr>
       <tr><td>W0301</td><td>a name never defined</td></tr>
@@ -155,6 +157,7 @@ require:
       <tr><td>W0321</td><td>a call with a number of arguments the function cannot take</td></tr>
       <tr><td>W0311, W0312</td><td>a compared function missing a parameter; a non-world used as a world</td></tr>
       <tr><td>W0601, W0602</td><td>an effect, or the clock, that a world does not permit</td></tr>
+      <tr><td>W0604</td><td>a function that reaches an effect its <code>uses</code> does not declare</td></tr>
     </tbody>
   </table></div>
 
