@@ -843,6 +843,12 @@ impl Units {
             }
             ExprKind::Call(f, args) => {
                 if let ExprKind::Ident(n) = &f.kind {
+                    if !self.shadowed(ctx, n) && !self.arity_ok(n, args.len(), e.span, ctx) {
+                        args.iter().for_each(|a| {
+                            self.infer(a, ctx);
+                        });
+                        return U::Other;
+                    }
                     if matches!(n.as_str(), "map" | "filter" | "reduce") && self.is_builtin(ctx, n) {
                         return self.higher_order(n, args, ctx);
                     }
@@ -956,6 +962,41 @@ impl Units {
 
     /// `map(xs, f)`, `filter(xs, f)`, `reduce(xs, init, f)` with `f` a lambda
     /// or a named function: the function is followed with the element unit.
+    /// W0321: a call to a named function or builtin with a number of
+    /// arguments it cannot take, which fails with E0321 when it runs.
+    fn arity_ok(&mut self, n: &str, given: usize, span: Span, ctx: &Ctx) -> bool {
+        let (lo, hi) = if let Some(f) = self.fns.get(n) {
+            (f.params.len(), f.params.len())
+        } else if let Some(ExprKind::Lambda(f)) = self.globals.get(n).map(|g| &g.kind) {
+            (f.params.len(), f.params.len())
+        } else if self.globals.contains_key(n) || self.assigned.contains(n) {
+            return true;
+        } else if let Some(r) = builtins::arity_of(n) {
+            r
+        } else {
+            return true;
+        };
+        if (lo..=hi).contains(&given) {
+            return true;
+        }
+        let want = if lo == hi {
+            format!("{lo} argument{}", if lo == 1 { "" } else { "s" })
+        } else if hi == usize::MAX {
+            format!("at least {lo} argument{}", if lo == 1 { "" } else { "s" })
+        } else {
+            format!("{lo} to {hi} arguments")
+        };
+        let were = if given == 1 { "was" } else { "were" };
+        self.warn(
+            "W0321",
+            span,
+            format!("`{n}` takes {want} but {given} {were} given"),
+            ctx,
+            "this call fails with E0321 when it runs",
+        );
+        false
+    }
+
     fn higher_order(&mut self, n: &str, args: &[Expr], ctx: &Ctx) -> U {
         let us: Vec<U> = args.iter().map(|a| self.infer(a, ctx)).collect();
         let elem = match us.first() {
@@ -1644,6 +1685,22 @@ mod tests {
         // an intervention runs in the parent world, which grants the seed
         assert!(codes("world a:\n    seed 1\n    x = 1\nworld b from a:\n    do x = random()\n").is_empty());
         assert_eq!(codes("world a:\n    t = now()\n"), vec!["W0602"]);
+    }
+
+    #[test]
+    fn calls_with_the_wrong_number_of_arguments_are_found() {
+        assert_eq!(codes("fn f(a, b) = a + b\nshow f(1)\n"), vec!["W0321"]);
+        assert_eq!(codes("if true:\n    show sort()\n"), vec!["W0321"]);
+        // optional and variadic arguments are accepted
+        assert!(codes("show round(1.5)\nshow round(1.5, 1)\nshow max(1, 2, 3)\nprint()\n").is_empty());
+        // a parameter, local or redefinition is not the builtin
+        assert!(codes("fn h(len) = len(1, 2)\nshow h(x => x)\n").is_empty());
+        assert!(codes("fn len(a, b) = a\nshow len(1, 2)\n").is_empty());
+        // reported once even when the definition is read in several worlds
+        assert_eq!(
+            codes("world a:\n    x = abs()\nworld b from a:\n    y = 1\n"),
+            vec!["W0321"]
+        );
     }
 
     #[test]

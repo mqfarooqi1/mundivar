@@ -78,6 +78,24 @@ pub const CAPABILITIES: &[&str] = &["fs_read", "fs_write"];
 /// Largest list `range` will build.
 pub const MAX_RANGE: i64 = 10_000_000;
 
+/// How many arguments each builtin accepts, as (fewest, most). Used by
+/// `weltra check`; a test keeps it in step with the checks in `call`.
+pub fn arity_of(name: &str) -> Option<(usize, usize)> {
+    Some(match name {
+        "print" => (0, usize::MAX),
+        "min" | "max" => (1, usize::MAX),
+        "random" | "now" | "worlds" => (0, 0),
+        "round" | "range" | "load_world" => (1, 2),
+        "map" | "filter" | "push" | "join" | "contains" | "write_file" | "quantile" | "merge" | "normal"
+        | "uniform" | "lognormal" => (2, 2),
+        "reduce" | "triangular" => (3, 3),
+        "len" | "sum" | "mean" | "abs" | "sqrt" | "floor" | "ceil" | "sort" | "reverse" | "keys" | "values" | "str"
+        | "int" | "float" | "type" | "read_file" | "load_csv" | "seed" | "semantic_id" | "prob" | "sd" | "samples"
+        | "magnitude" | "unit" => (1, 1),
+        _ => return None,
+    })
+}
+
 pub fn lookup(name: &str) -> Option<&'static str> {
     BUILTINS.iter().find(|b| **b == name).copied()
 }

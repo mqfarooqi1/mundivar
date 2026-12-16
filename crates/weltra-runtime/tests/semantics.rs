@@ -499,6 +499,11 @@ fn static_warnings_match_runtime_errors() {
             "W0210",
             "E0210",
         ),
+        ("fn f(a, b) = a + b\nshow f(1)\n", "W0321", "E0321"),
+        ("g = x => x * 2\nshow g(1, 2)\n", "W0321", "E0321"),
+        ("show len([1], 2)\n", "W0321", "E0321"),
+        ("show max()\n", "W0321", "E0321"),
+        ("world w:\n    x = sqrt()\nshow w.x\n", "W0321", "E0321"),
         ("world b:\n    x = random()\nshow b.x\n", "W0601", "E0601"),
         (
             "fn noisy() = random()\nworld b:\n    x = noisy()\nshow b.x\n",
@@ -653,4 +658,21 @@ fn unit_variables_take_one_unit_per_call() {
     assert_eq!(err_code("fn f(x) -> 'u = x\n"), "E0111");
     assert_eq!(err_code("show 3 ['u]\n"), "E0101");
     assert_eq!(err_code("show 3 m as 'u\n"), "E0101");
+}
+
+#[test]
+fn the_static_arity_table_matches_the_runtime() {
+    // weltra check uses builtins::arity_of; every builtin must be in it, and
+    // one argument too few or too many must fail with E0321 when run.
+    for name in weltra_runtime::builtins::BUILTINS {
+        let (lo, hi) =
+            weltra_runtime::builtins::arity_of(name).unwrap_or_else(|| panic!("`{name}` is missing from arity_of"));
+        let call = |n: usize| format!("show {name}({})\n", vec!["1"; n].join(", "));
+        if hi != usize::MAX {
+            assert_eq!(err_code(&call(hi + 1)), "E0321", "{name} with {} arguments", hi + 1);
+        }
+        if lo > 0 {
+            assert_eq!(err_code(&call(lo - 1)), "E0321", "{name} with {} arguments", lo - 1);
+        }
+    }
 }

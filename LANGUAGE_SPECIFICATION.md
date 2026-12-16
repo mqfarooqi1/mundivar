@@ -370,6 +370,7 @@ line with a caret, and a hint where one helps.
 | W0210, W0211, W0216, W0217 | `weltra check`: a unit mismatch that fails with E0210, E0211, E0216 or E0217 if that line runs in that world |
 | W0601 | `weltra check`: a world definition reaches an effect (`read_file`, `write_file`, `random`) that the world does not permit; predicts E0601 |
 | W0602 | `weltra check`: a world definition reaches `now()` in a world without `asof`; predicts E0602 |
+| W0321 | `weltra check`: a call to a named function or builtin with a number of arguments it cannot take; predicts E0321 |
 | W0219 | `weltra check`: a function with unit variables whose body works only for some units (a signature problem; it fails at run time only for the units that clash) |
 | W0311 | `weltra check`: a function compared across a world that lacks one of its parameters (E0311 at run time) |
 | W0312 | `weltra check`: a function, metric, bundle or plain value used where a world is expected |
@@ -378,7 +379,9 @@ line with a caret, and a hint where one helps.
 
 `weltra check file.wlt` parses a program and reports, without running it:
 undefined names (W0301), unknown or duplicate parent worlds (E0318, E0314),
-the compare and world-name warnings above, and unit mismatches.
+the compare and world-name warnings above, calls with the wrong number of
+arguments (W0321; names a function, parameter or local has redefined are
+left alone), unit mismatches, and effects (section 11).
 
 The unit check follows every world definition in every world that inherits
 it, through calls to named functions and top-level lambdas, one-line or

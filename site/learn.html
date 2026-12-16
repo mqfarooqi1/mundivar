@@ -445,8 +445,8 @@ error[E0601]: effect `fs_write` is not permitted inside world `leaky`
 
   <h2 id="check">13. Checking before running</h2>
   <p><code>weltra check</code> reads a program without running it. It finds undefined names,
-  unit mistakes in every world, and effects a world does not permit, including through
-  functions. Each warning names the error the program would raise if that line ran.</p>
+  calls with the wrong number of arguments, unit mistakes in every world, and effects a
+  world does not permit, including through functions. Each warning names the error the program would raise if that line ran.</p>
 <pre class="wlt">world b:
     p = 100 usd
     c = 55 usd

@@ -34,8 +34,7 @@ Weltra 1.0 is done when all of these hold:
    and an outside reviewer has read it.
 
 ## 0.3 — checked before it runs
-- Static arity check: calls to builtins and named functions with the wrong
-  number of arguments (E0321) found by `weltra check`.
+- ~~Static arity check~~ (done: W0321 predicts E0321).
 - Infer unit signatures for functions that declare none (TYPE_SYSTEM.md).
 - Effects of functions passed as values; effects in metrics and `e at w`.
 

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `weltra check` warns about calls to named functions and builtins with a
+  number of arguments they cannot take (W0321, predicts E0321).
+
 - ROADMAP.md now ends at 1.0 and says what 1.0 means.
 - Guide website in `site/`: overview, fourteen-chapter tutorial, the Weltra
   writing style, reference and roadmap. A test runs every sample that shows
