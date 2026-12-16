@@ -7,6 +7,7 @@
 //! at run time (E0301). Unknown parent worlds and duplicate worlds are errors.
 
 use crate::builtins;
+use crate::numeric;
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::rc::Rc;
 use weltra_syntax::ast::{
@@ -505,25 +506,55 @@ impl Units {
         }
         let fname = f.name.clone().unwrap_or_else(|| "<fn>".into());
         let mut args = args;
+        // match the declared units against the arguments whose unit is known
+        let mut pairs = Vec::new();
+        let mut who = Vec::new();
+        let mut declared_base: Vec<Option<Unit>> = Vec::new();
         for (i, (p, declared)) in f.params.iter().zip(&f.units).enumerate() {
-            let Some(want) = declared.as_ref().and_then(|u| self.normalize(u)) else {
+            let want = declared.as_ref().and_then(|u| self.normalize(u));
+            declared_base.push(want.clone());
+            let (Some(want), Some(written)) = (want, declared.as_ref()) else {
                 continue;
             };
-            let found = match &args[i] {
-                U::Num(have) if *have != want => Some(unit_name(have)),
-                U::List(_) => Some("a list".to_string()),
-                _ => None,
-            };
-            if let Some(found) = found {
+            match &args[i] {
+                U::Num(have) => {
+                    pairs.push((want, have.clone()));
+                    who.push((i, p.clone(), written.clone(), unit_name(have)));
+                }
+                U::List(_) => {
+                    let msg = format!(
+                        "argument `{p}` of `{fname}` would be a list, declared `{}`",
+                        unit_text(written)
+                    );
+                    let span = at.get(i).copied().unwrap_or(f.span);
+                    self.warn("W0217", span, msg, ctx, "this fails with E0217 when it runs");
+                }
+                U::Other => {}
+            }
+        }
+        let bound = match numeric::match_units(&pairs) {
+            Ok(bound) => bound,
+            Err(numeric::UnitMatch::Mismatch(j)) => {
+                let (i, p, written, found) = &who[j];
                 let msg = format!(
                     "argument `{p}` of `{fname}` would be {found}, declared `{}`",
-                    unit_text(declared.as_ref().unwrap())
+                    unit_text(written)
                 );
-                let span = at.get(i).copied().unwrap_or(f.span);
+                let span = at.get(*i).copied().unwrap_or(f.span);
                 self.warn("W0217", span, msg, ctx, "this fails with E0217 when it runs");
+                HashMap::new()
             }
-            // inside the body the declared unit holds, whatever was passed
-            args[i] = U::Num(want);
+            Err(numeric::UnitMatch::Undetermined(_)) => HashMap::new(),
+        };
+        // inside the body the declared unit holds, whatever was passed; a
+        // unit variable no known argument fixed leaves its parameter unknown
+        for (i, want) in declared_base.iter().enumerate() {
+            if let Some(want) = want {
+                args[i] = match numeric::substitute(want, &bound) {
+                    (u, free) if free.is_empty() => U::Num(u),
+                    _ => U::Other,
+                };
+            }
         }
         self.depth += 1;
         let mut locals = outer;
@@ -551,15 +582,25 @@ impl Units {
         let Some(want) = f.returns.as_ref().and_then(|u| self.normalize(u)) else {
             return r;
         };
+        let want = match numeric::substitute(&want, &bound) {
+            (u, free) if free.is_empty() => u,
+            _ => return r,
+        };
         let found = match &r {
             U::Num(have) if *have != want => Some(unit_name(have)),
             U::List(_) => Some("a list".to_string()),
             _ => None,
         };
         if let Some(found) = found {
+            let written = f.returns.as_ref().unwrap();
+            let here = if written.iter().any(|(n, _)| numeric::is_unit_var(n)) {
+                format!(" (here {})", unit_name(&want))
+            } else {
+                String::new()
+            };
             let msg = format!(
-                "`{fname}` would return {found}, declared `{}`",
-                unit_text(f.returns.as_ref().unwrap())
+                "`{fname}` would return {found}, declared `{}`{here}",
+                unit_text(written)
             );
             self.warn(
                 "W0217",
@@ -1328,7 +1369,7 @@ mod tests {
     fn declared_units_check_calls_and_stand_in_for_unknown_arguments() {
         let pre = "unit km = 1000 m\nfn speed(d: km, t: s) -> [m/s] = d / t\n";
         assert!(codes(&format!("{pre}show speed(5 m, 2 s) + 1 [km/s]\n")).is_empty());
-        assert_eq!(codes(&format!("{pre}show speed(2 s, 5 m)\n")), vec!["W0217", "W0217"]);
+        assert_eq!(codes(&format!("{pre}show speed(2 s, 5 m)\n")), vec!["W0217"]);
         // a declared unit is known inside the body even when the argument is not
         let unknown = "fn pace(d: m, t) = d / t\nx = load_csv(\"f.csv\")\nshow pace(x, 2 s) + 1 usd\n";
         assert_eq!(codes(unknown), vec!["W0210"]);
@@ -1338,6 +1379,25 @@ mod tests {
             codes("fn f(xs) -> m:\n    for x in xs:\n        return x\n    return 0 m\nshow f([]) + 1 s\n"),
             vec!["W0210"]
         );
+    }
+
+    #[test]
+    fn unit_variables_are_solved_per_call() {
+        let pre = "fn add(a: 'u, b: 'u) -> 'u = a + b\nfn rate(t: 'u, d: s) -> ['u/s] = t / d\n";
+        assert!(codes(&format!(
+            "{pre}show add(1 m, 2 m) + 1 m\nshow rate(4 usd, 2 s) + 1 [usd/s]\n"
+        ))
+        .is_empty());
+        assert_eq!(codes(&format!("{pre}show add(1 m, 1 s)\n")), vec!["W0217"]);
+        assert_eq!(codes(&format!("{pre}show rate(4 usd, 2 s) + 1 [m/s]\n")), vec!["W0210"]);
+        // one known argument is enough to fix the variable
+        assert_eq!(
+            codes(&format!("{pre}x = load_csv(\"f.csv\")\nshow add(x, 1 m) + 1 s\n")),
+            vec!["W0210"]
+        );
+        // with nothing known the result is unknown, never guessed
+        assert!(codes(&format!("{pre}x = load_csv(\"f.csv\")\nshow add(x, x) + 1 s\n")).is_empty());
+        assert_eq!(codes("fn sq(x: 'u) -> 'u = x * x\nshow sq(2 m)\n"), vec!["W0217"]);
     }
 
     #[test]

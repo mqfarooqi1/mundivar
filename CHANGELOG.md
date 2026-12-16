@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Unit variables in signatures, `fn rate(t: 'u, d: s) -> ['u/s]`, solved per
+  call at run time and by `weltra check` (E0111, E0217, W0217). A call with
+  several wrong arguments now gets one warning, for the first, as at run time.
+
 - Declared function units, `fn speed(d: km, t: h) -> [km/h]`, checked when
   the function runs (E0217) and by `weltra check` (W0217).
 - `weltra check` follows units through list elements and through functions

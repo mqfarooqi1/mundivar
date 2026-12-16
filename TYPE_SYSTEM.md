@@ -66,6 +66,16 @@ Declared units, `fn f(d: km) -> [km/h]`, are checked at every call (W0217)
 and stand in for the argument inside the body, so a function's result is
 known even when called with data whose unit is not. The declared result unit
 is the call's unit; a body that would return another unit is W0217.
+
+Unit variables (`fn add(a: 'u, b: 'u) -> 'u`) are solved per call from the
+arguments whose unit is known. Units with integer exponents form a free
+abelian group, so each pattern is a fixed part times variables; a pattern
+with one unknown variable `'u^k` fixes it when the remaining exponents
+divide by `k`, and patterns are revisited until nothing more is learnt (the
+same procedure runs when the function is called). A variable fixed by no
+known argument leaves its parameter, and a result that uses it, unknown.
+The body is followed once per call with the solved units; it is not checked
+on its own for every possible unit (see below).
 Every world definition is inferred in every world that inherits it, so an
 override in a child world that breaks an inherited formula is reported
 against that child (W0210).
@@ -89,9 +99,10 @@ test-suite.
 
 ## Planned design (not implemented)
 
-1. **Unit variables.** Signatures that relate units without fixing them,
-   `fn double(x: 'u) -> 'u`, in the manner of F# units of measure (Kennedy,
-   see RESEARCH_AND_PRIOR_ART.md); declared units today are fixed dimensions.
+1. **Polymorphic bodies.** Check a body with unit variables once, for every
+   unit at the same time, as F# units of measure do (Kennedy, see
+   RESEARCH_AND_PRIOR_ART.md), instead of per call; and infer unit
+   variables for functions that declare none.
 2. **Base types and inference** for `int float bool str none list[T]
    record{…} fn(T…) -> U`, Hindley–Milner style with records as rows.
 3. **World types.** A world's type is the record of its definitions' types;

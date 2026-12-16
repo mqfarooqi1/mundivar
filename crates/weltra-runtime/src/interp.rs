@@ -739,11 +739,7 @@ impl Interp {
                 span,
             );
         }
-        for ((p, u), a) in c.def.params.iter().zip(&c.def.units).zip(&args) {
-            if let Some(u) = u {
-                self.check_declared_unit(a, u, || format!("argument `{p}` of `{fname}`"), span)?;
-            }
-        }
+        let bound = self.match_declared_units(&c.def, &fname, &args, span)?;
         let scope = Scope::child(&c.env);
         for (p, a) in c.def.params.iter().zip(args) {
             scope.vars.borrow_mut().insert(p.clone(), a);
@@ -756,7 +752,16 @@ impl Interp {
         self.depth -= 1;
         let declared = |me: &mut Self, v: Value| -> R<Value> {
             if let Some(u) = &c.def.returns {
-                me.check_declared_unit(&v, u, || format!("the result of `{fname}`"), span)?;
+                let base = numeric::normalize(u, &me.unit_defs).1;
+                let (want, _) = numeric::substitute(&base, &bound);
+                if !fits(&v, &want) {
+                    let shown = if want != base {
+                        format!(" (here `{}`)", unit_text(&want))
+                    } else {
+                        String::new()
+                    };
+                    return unit_mismatch(&v, &format!("the result of `{fname}`"), u, &shown, span);
+                }
             }
             Ok(v)
         };
@@ -768,27 +773,37 @@ impl Interp {
         }
     }
 
-    /// E0217 unless `v` is a number whose unit has the dimension of `want`.
-    fn check_declared_unit(&self, v: &Value, want: &Unit, what: impl Fn() -> String, span: Span) -> R<()> {
-        let (mag, have) = numeric::split(v);
-        let base = numeric::normalize(want, &self.unit_defs).1;
-        let numeric = mag.is_numeric() || matches!(mag.plain(), Value::Dist(_));
-        if numeric && have == base {
-            return Ok(());
+    /// Check the declared parameter units of a call (E0217) and solve its
+    /// unit variables; returns what each variable stands for in this call.
+    fn match_declared_units(&self, def: &FnDef, fname: &str, args: &[Value], span: Span) -> R<HashMap<String, Unit>> {
+        let mut pairs = Vec::new();
+        let mut who = Vec::new();
+        for ((p, u), a) in def.params.iter().zip(&def.units).zip(args) {
+            let Some(u) = u else { continue };
+            let (mag, have) = numeric::split(a);
+            if !is_number(&mag) {
+                return unit_mismatch(a, &format!("argument `{p}` of `{fname}`"), u, "", span);
+            }
+            pairs.push((numeric::normalize(u, &self.unit_defs).1, have));
+            who.push((p, a, u));
         }
-        let found = if !numeric {
-            format!("a {}", v.type_name())
-        } else if have.is_empty() {
-            "a plain number".to_string()
-        } else {
-            format!("`{}`", unit_text(&have))
-        };
-        fail_hint(
-            "E0217",
-            format!("{} is {found}, declared `{}`", what(), unit_text(want)),
-            "a declared unit accepts any unit of the same dimension (`km` accepts `m`), and only numbers",
-            span,
-        )
+        match numeric::match_units(&pairs) {
+            Ok(bound) => Ok(bound),
+            Err(numeric::UnitMatch::Mismatch(i)) => {
+                let (p, a, u) = who[i];
+                unit_mismatch(a, &format!("argument `{p}` of `{fname}`"), u, "", span)
+            }
+            Err(numeric::UnitMatch::Undetermined(i)) => fail_hint(
+                "E0217",
+                format!(
+                    "the unit variables in `{}` (argument `{}` of `{fname}`) cannot be told apart",
+                    unit_text(who[i].2),
+                    who[i].0
+                ),
+                "give each unit variable a parameter of its own, e.g. `fn f(a: 'u, b: 'v, c: ['u*'v])`",
+                span,
+            ),
+        }
     }
 
     fn field(&mut self, v: &Value, name: &str, span: Span) -> R<Value> {
@@ -2657,4 +2672,37 @@ fn closest(name: &str, candidates: &[String]) -> Option<String> {
         .filter(|(d, _)| *d <= 2 && *d < name.len())
         .min_by_key(|(d, c)| (*d, (*c).clone()))
         .map(|(_, c)| c.clone())
+}
+
+fn is_number(v: &Value) -> bool {
+    v.is_numeric() || matches!(v.plain(), Value::Dist(_))
+}
+
+/// Does `v` have exactly the base unit `want`?
+fn fits(v: &Value, want: &Unit) -> bool {
+    let (mag, have) = numeric::split(v);
+    is_number(&mag) && have == *want
+}
+
+/// E0217 for a value that does not have its declared unit.
+fn unit_mismatch<T>(v: &Value, what: &str, declared: &Unit, shown: &str, span: Span) -> R<T> {
+    let (mag, have) = numeric::split(v);
+    let found = if !is_number(&mag) {
+        format!("a {}", v.type_name())
+    } else if have.is_empty() {
+        "a plain number".to_string()
+    } else {
+        format!("`{}`", unit_text(&have))
+    };
+    let hint = if declared.iter().any(|(n, _)| numeric::is_unit_var(n)) {
+        "a unit variable such as `'u` stands for one unit in a call, the same everywhere it appears"
+    } else {
+        "a declared unit accepts any unit of the same dimension (`km` accepts `m`), and only numbers"
+    };
+    fail_hint(
+        "E0217",
+        format!("{what} is {found}, declared `{}`{shown}", unit_text(declared)),
+        hint,
+        span,
+    )
 }

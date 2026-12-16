@@ -492,6 +492,13 @@ fn static_warnings_match_runtime_errors() {
         ("fn f(d: m) = d\nshow f(3)\n", "W0217", "E0217"),
         ("fn f(d: m) -> s = d\nshow f(3 m)\n", "W0217", "E0217"),
         ("fn f(d: m) -> m = d * 2\nshow f(3 m) + 1 usd\n", "W0210", "E0210"),
+        ("fn f(a: 'u, b: 'u) = a\nshow f(1 m, 1 s)\n", "W0217", "E0217"),
+        ("fn f(x: 'u) -> 'u = x * x\nshow f(2 m)\n", "W0217", "E0217"),
+        (
+            "fn f(t: 'u, d: s) -> ['u/s] = t / d\nshow f(4 usd, 2 s) + 1 [m/s]\n",
+            "W0210",
+            "E0210",
+        ),
     ];
     for (src, warning, error) in cases {
         let found: Vec<&str> = weltra_runtime::check::check(&weltra_syntax::parse(src).unwrap())
@@ -606,4 +613,27 @@ fn declared_units_are_checked_when_functions_run() {
     ] {
         assert_eq!(err_code(&format!("{pre}{bad}")), "E0217", "{bad}");
     }
+}
+
+#[test]
+fn unit_variables_take_one_unit_per_call() {
+    let pre = "unit km = 1000 m\nfn add(a: 'u, b: 'u) -> 'u = a + b\nfn area(s: 'u) -> 'u^2 = s * s\nfn rate(t: 'u, d: s) -> ['u/s] = t / d\n";
+    assert_eq!(
+        ok(&format!(
+            "{pre}show add(1 km, 500 m)\nshow add(2, 3)\nshow area(3 m)\nshow rate(10 usd, 5 s)\n"
+        )),
+        "1500 m\n5\n9 m^2\n2 usd/s\n"
+    );
+    for bad in [
+        "show add(1 m, 1 s)\n",
+        "show add(1 m, \"x\")\n",
+        "fn sq(x: 'u) -> 'u = x * x\nshow sq(2 m)\n",
+        "fn f(x: ['a*'b]) = x\nshow f(1 m)\n",
+    ] {
+        assert_eq!(err_code(&format!("{pre}{bad}")), "E0217", "{bad}");
+    }
+    // where unit variables may and may not be written
+    assert_eq!(err_code("fn f(x) -> 'u = x\n"), "E0111");
+    assert_eq!(err_code("show 3 ['u]\n"), "E0101");
+    assert_eq!(err_code("show 3 m as 'u\n"), "E0101");
 }

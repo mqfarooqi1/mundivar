@@ -194,6 +194,14 @@ compound unit goes in brackets: `9.8 [m/s^2]`, `4 [kg*m/s^2]`.
   number whose unit has the declared dimension (`km` accepts `m`), else
   E0217; a plain number does not match a declared unit. Anonymous `fn(…)`
   functions take annotations too; `x => e` lambdas do not.
+- A unit variable `'u` stands for whatever unit the call supplies, the same
+  everywhere it appears in that call: `fn add(a: 'u, b: 'u) -> 'u`,
+  `fn rate(t: 'u, d: s) -> ['u/s]`, `fn area(x: 'u) -> 'u^2`. A variable may
+  stand for no unit (a plain number). Arguments that give a variable two
+  different units, a result that does not match, and variables that the
+  arguments cannot separate (`['a*'b]` alone) are E0217. A variable in the
+  result must appear in a parameter (E0111); variables are written only in
+  signatures.
 - Results display in base units unless shown with `show e in km`, which
   prints the converted value with that unit. Undefined unit names are unrelated to each
   other: `km` and `m` are only connected by a `unit` definition.
@@ -339,7 +347,7 @@ line with a caret, and a hint where one helps.
 | Range | Area |
 |---|---|
 | E0001–E0008 | lexing (size, numbers, strings, escapes, characters, tabs, indentation, interpolation) |
-| E0101–E0110 | parsing (unexpected token, unclosed bracket, chained comparison, nesting, duplicates, missing block, bad unit, `group by` without `select`) |
+| E0101–E0111 | parsing (unexpected token, unclosed bracket, chained comparison, nesting, duplicates, missing block, bad unit, `group by` without `select`, a result unit variable no parameter fixes) |
 | E0201–E0214 | values and operators (overflow, division by zero, types, units, uncertain conditions, distribution parameters) |
 | E0301–E0362 | names, worlds, calls, queries, `merge` conflicts |
 | E0401–E0404 | contracts |

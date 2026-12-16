@@ -19,6 +19,8 @@ pub enum Tok {
     /// A string containing `{expr}` holes: literal and expression parts.
     Template(Vec<TemplatePart>),
     Ident(String),
+    /// A unit variable `'u` (the name without the quote), used in signatures.
+    UnitVar(String),
     Kw(Kw),
     Sym(Sym),
     Newline,
@@ -403,6 +405,16 @@ fn raw_tokens(src: &str) -> Result<Vec<Raw>, Diagnostic> {
             } else {
                 value
             }
+        } else if c == '\'' && chars.get(i + 1).is_some_and(|d| d.1.is_alphabetic()) {
+            i += 1;
+            col += 1;
+            let mut text = String::new();
+            while i < chars.len() && (chars[i].1.is_alphanumeric() || chars[i].1 == '_') {
+                text.push(chars[i].1);
+                i += 1;
+                col += 1;
+            }
+            Tok::UnitVar(text)
         } else if c.is_alphabetic() || c == '_' {
             let mut text = String::new();
             while i < chars.len() && (chars[i].1.is_alphanumeric() || chars[i].1 == '_') {

@@ -463,3 +463,114 @@ mod tests {
         assert_eq!(sig(1234.5678, 3), 1230.0);
     }
 }
+
+/// Is this unit name a unit variable (`'u`)?
+pub fn is_unit_var(n: &str) -> bool {
+    n.starts_with('\'')
+}
+
+/// Why a set of declared units could not be matched.
+#[derive(Debug, Clone, PartialEq)]
+pub enum UnitMatch {
+    /// Pair `i` contradicts the declaration (or the variables fixed so far).
+    Mismatch(usize),
+    /// Pair `i` leaves its unit variables undetermined.
+    Undetermined(usize),
+}
+
+/// Replace the bound variables in `pattern`; returns the unit with every
+/// bound variable expanded, and the unbound variables that remain.
+pub fn substitute(pattern: &Unit, bound: &HashMap<String, Unit>) -> (Unit, Vec<(String, i32)>) {
+    let mut fixed: Unit = Vec::new();
+    let mut free = Vec::new();
+    for (n, e) in pattern {
+        if !is_unit_var(n) {
+            fixed = combine(&fixed, &vec![(n.clone(), *e)], 1);
+        } else if let Some(u) = bound.get(n) {
+            let scaled: Unit = u.iter().map(|(b, be)| (b.clone(), be * e)).collect();
+            fixed = combine(&fixed, &scaled, 1);
+        } else {
+            free.push((n.clone(), *e));
+        }
+    }
+    (fixed, free)
+}
+
+/// Solve declared units against actual base units. Each pair is a pattern
+/// (in base units, possibly with variables) and the unit an argument has.
+/// Units form a free abelian group, so a pattern with one unknown variable
+/// `'u^k` fixes it when every exponent of the residual divides by `k`;
+/// pairs are revisited until nothing more can be learnt.
+pub fn match_units(pairs: &[(Unit, Unit)]) -> Result<HashMap<String, Unit>, UnitMatch> {
+    let mut bound: HashMap<String, Unit> = HashMap::new();
+    let mut open: Vec<usize> = (0..pairs.len()).collect();
+    loop {
+        let mut progress = false;
+        let mut still = Vec::new();
+        for &i in &open {
+            let (pattern, actual) = &pairs[i];
+            let (fixed, free) = substitute(pattern, &bound);
+            let residual = combine(actual, &fixed, -1);
+            match free.as_slice() {
+                [] if residual.is_empty() => progress = true,
+                [] => return Err(UnitMatch::Mismatch(i)),
+                [(v, k)] => {
+                    if residual.iter().any(|(_, e)| e % k != 0) {
+                        return Err(UnitMatch::Mismatch(i));
+                    }
+                    bound.insert(v.clone(), residual.iter().map(|(n, e)| (n.clone(), e / k)).collect());
+                    progress = true;
+                }
+                _ => still.push(i),
+            }
+        }
+        open = still;
+        if open.is_empty() {
+            return Ok(bound);
+        }
+        if !progress {
+            return Err(UnitMatch::Undetermined(open[0]));
+        }
+    }
+}
+
+#[cfg(test)]
+mod unit_match_tests {
+    use super::*;
+    fn u(xs: &[(&str, i32)]) -> Unit {
+        let mut v: Unit = xs.iter().map(|(n, e)| (n.to_string(), *e)).collect();
+        v.sort();
+        v
+    }
+
+    #[test]
+    fn variables_are_solved_across_arguments() {
+        // fn f(a: 'u, b: ['u/s]) with a in m, b in m/s
+        let pairs = vec![
+            (u(&[("'u", 1)]), u(&[("m", 1)])),
+            (u(&[("'u", 1), ("s", -1)]), u(&[("m", 1), ("s", -1)])),
+        ];
+        assert_eq!(match_units(&pairs).unwrap()["'u"], u(&[("m", 1)]));
+        // b in usd/s contradicts 'u = m
+        let bad = vec![pairs[0].clone(), (pairs[1].0.clone(), u(&[("s", -1), ("usd", 1)]))];
+        assert_eq!(match_units(&bad), Err(UnitMatch::Mismatch(1)));
+        // 'u^2 against m^2 gives m; against m^3 is impossible
+        assert_eq!(
+            match_units(&[(u(&[("'u", 2)]), u(&[("m", 2)]))]).unwrap()["'u"],
+            u(&[("m", 1)])
+        );
+        assert_eq!(
+            match_units(&[(u(&[("'u", 2)]), u(&[("m", 3)]))]),
+            Err(UnitMatch::Mismatch(0))
+        );
+        // a plain number binds a variable to the empty unit
+        assert_eq!(match_units(&[(u(&[("'u", 1)]), u(&[]))]).unwrap()["'u"], u(&[]));
+        // two unknowns in one pattern are solved once another pair fixes one
+        let later = vec![
+            (u(&[("'a", 1), ("'b", 1)]), u(&[("m", 1), ("s", 1)])),
+            (u(&[("'a", 1)]), u(&[("m", 1)])),
+        ];
+        assert_eq!(match_units(&later).unwrap()["'b"], u(&[("s", 1)]));
+        assert_eq!(match_units(&later[..1]), Err(UnitMatch::Undetermined(0)));
+    }
+}

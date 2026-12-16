@@ -18,14 +18,24 @@ const NOT_UNITS: &[&str] = &["then", "across", "to", "as", "desc", "asc", "on", 
 
 pub fn parse(src: &str) -> Result<Program, Diagnostic> {
     let toks = lex(src)?;
-    let mut p = Parser { toks, pos: 0, depth: 0 };
+    let mut p = Parser {
+        toks,
+        pos: 0,
+        depth: 0,
+        unit_vars: false,
+    };
     p.program()
 }
 
 /// Parse a single expression (used by tools and tests).
 pub fn parse_expression(src: &str) -> Result<Expr, Diagnostic> {
     let toks = lex(src)?;
-    let mut p = Parser { toks, pos: 0, depth: 0 };
+    let mut p = Parser {
+        toks,
+        pos: 0,
+        depth: 0,
+        unit_vars: false,
+    };
     let e = p.expr()?;
     while matches!(p.peek().tok, Tok::Newline) {
         p.advance();
@@ -40,6 +50,8 @@ struct Parser {
     toks: Vec<Token>,
     pos: usize,
     depth: usize,
+    /// Unit variables (`'u`) are allowed: only inside a function signature.
+    unit_vars: bool,
 }
 
 type PResult<T> = Result<T, Diagnostic>;
@@ -50,6 +62,7 @@ fn describe(t: &Tok) -> String {
         Tok::Float(v) => format!("number `{v}`"),
         Tok::Str(_) | Tok::Template(_) => "a string".into(),
         Tok::Ident(n) => format!("`{n}`"),
+        Tok::UnitVar(n) => format!("unit variable `'{n}`"),
         Tok::Kw(k) => format!("keyword `{}`", keyword_text(*k)),
         Tok::Sym(s) => format!("`{}`", s.text()),
         Tok::Newline => "end of line".into(),
@@ -619,7 +632,10 @@ impl Parser {
             }
             params.push(p);
             units.push(if self.eat_sym(Sym::Colon) {
-                Some(self.named_unit("`:`")?)
+                self.unit_vars = true;
+                let u = self.named_unit("`:`");
+                self.unit_vars = false;
+                Some(u?)
             } else {
                 None
             });
@@ -629,9 +645,25 @@ impl Parser {
         }
         self.expect_sym(Sym::RParen, "`)` or `,`")?;
         let returns = if self.is_sym(Sym::Minus) && self.peek_at(1).tok == Tok::Sym(Sym::Gt) {
+            let at = self.advance().span;
             self.advance();
-            self.advance();
-            Some(self.named_unit("`->`")?)
+            self.unit_vars = true;
+            let u = self.named_unit("`->`");
+            self.unit_vars = false;
+            let u = u?;
+            // a result variable must be fixed by the arguments
+            for (v, _) in u.iter().filter(|(n, _)| n.starts_with('\'')) {
+                let bound = units.iter().flatten().any(|p| p.iter().any(|(n, _)| n == v));
+                if !bound {
+                    return Err(Diagnostic::error(
+                        "E0111",
+                        format!("unit variable `{v}` in the result does not appear in any parameter"),
+                        Some(at),
+                    )
+                    .with_hint("a unit variable takes its unit from an argument, e.g. `fn f(x: 'u) -> 'u`"));
+                }
+            }
+            Some(u)
         } else {
             None
         };
@@ -918,12 +950,26 @@ impl Parser {
         Ok(e)
     }
 
-    /// A unit after `as` or `in`: `km`, `m^2` or `[km/h]`.
+    /// One name inside a unit: a unit, or `'u` where unit variables are allowed.
+    fn unit_word(&mut self) -> PResult<String> {
+        match &self.peek().tok {
+            Tok::UnitVar(v) if self.unit_vars => {
+                let v = format!("'{v}");
+                self.advance();
+                Ok(v)
+            }
+            Tok::UnitVar(_) => Err(self
+                .unexpected("a unit name")
+                .with_hint("unit variables such as `'u` are written only in function signatures")),
+            _ => Ok(self.ident("a unit name")?.0),
+        }
+    }
+
+    /// A unit after `as`, `in`, `:` or `->`: `km`, `m^2`, `'u` or `[km/h]`.
     fn named_unit(&mut self, after: &str) -> PResult<Unit> {
         match &self.peek().tok {
-            Tok::Ident(n) => {
-                let n = n.clone();
-                self.advance();
+            Tok::Ident(_) | Tok::UnitVar(_) => {
+                let n = self.unit_word()?;
                 let mut exp = 1;
                 if self.eat_sym(Sym::Caret) {
                     exp = self.unit_exponent()?;
@@ -1067,7 +1113,7 @@ impl Parser {
                 let mut unit: Vec<(String, i32)> = Vec::new();
                 let mut sign = 1;
                 loop {
-                    let (n, _) = self.ident("a unit name")?;
+                    let n = self.unit_word()?;
                     let mut exp = 1;
                     if self.eat_sym(Sym::Caret) {
                         exp = self.unit_exponent()?;
@@ -1146,6 +1192,7 @@ impl Parser {
                                 toks,
                                 pos: 0,
                                 depth: self.depth,
+                                unit_vars: false,
                             };
                             let e = sub.expr()?;
                             if !matches!(sub.peek().tok, Tok::Eof) {
@@ -1383,6 +1430,13 @@ mod tests {
         assert_eq!(text, "fn(x: usd) -> usd = x");
         assert_eq!(crate::printer::expr_to_string(&parse_expression(&text).unwrap()), text);
         assert!(parse("fn f(x:) = x\n").is_err());
+        let p = parse("g = fn(t: 'u, d: s) -> ['u/s] = t / d\n").unwrap();
+        let StmtKind::Assign { value, .. } = &p.stmts[0].kind else {
+            panic!()
+        };
+        let text = crate::printer::expr_to_string(value);
+        assert_eq!(text, "fn(t: 'u, d: s) -> ['u/s] = t / d");
+        assert_eq!(crate::printer::expr_to_string(&parse_expression(&text).unwrap()), text);
     }
 
     #[test]
