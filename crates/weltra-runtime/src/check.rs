@@ -19,6 +19,10 @@ use weltra_syntax::{Diagnostic, Span};
 struct Names {
     defined: HashSet<String>,
     uses: Vec<(String, weltra_syntax::Span)>,
+    /// expressions the program evaluates inside a named world:
+    /// `e at w`, `w.m`, and the targets of `compare`, `explain … from … to`
+    /// and `sensitivity` (the world name may turn out not to be a world)
+    reads: Vec<(Expr, String)>,
 }
 
 impl Names {
@@ -27,11 +31,17 @@ impl Names {
             ExprKind::Ident(n) => self.uses.push((n.clone(), e.span)),
             ExprKind::List(xs) => xs.iter().for_each(|x| self.expr(x)),
             ExprKind::Record(fs) => fs.iter().for_each(|(_, x)| self.expr(x)),
-            ExprKind::Unary(_, a)
-            | ExprKind::Track(a)
-            | ExprKind::Field(a, _)
-            | ExprKind::Quantity(a, _)
-            | ExprKind::As(a, _) => self.expr(a),
+            ExprKind::Field(a, n) => {
+                if let ExprKind::Ident(w) = &a.kind {
+                    let read = Expr {
+                        kind: ExprKind::Ident(n.clone()),
+                        span: e.span,
+                    };
+                    self.reads.push((read, w.clone()));
+                }
+                self.expr(a);
+            }
+            ExprKind::Unary(_, a) | ExprKind::Track(a) | ExprKind::Quantity(a, _) | ExprKind::As(a, _) => self.expr(a),
             ExprKind::Interp(parts) => {
                 for p in parts {
                     if let StrPart::Expr(x) = p {
@@ -60,6 +70,9 @@ impl Names {
                 args.iter().for_each(|x| self.expr(x));
             }
             ExprKind::EvalIn { expr, world } => {
+                if let ExprKind::Ident(w) = &world.kind {
+                    self.reads.push(((**expr).clone(), w.clone()));
+                }
                 self.expr(expr);
                 self.expr(world);
             }
@@ -143,16 +156,29 @@ impl Names {
                 self.defined.insert(name.clone());
             }
             StmtKind::Compare { target, worlds } => {
+                for w in worlds {
+                    if let ExprKind::Ident(w) = &w.kind {
+                        self.reads.push((target.clone(), w.clone()));
+                    }
+                }
                 self.expr(target);
                 worlds.iter().for_each(|w| self.expr(w));
             }
             StmtKind::ExplainChange { target, from, to, .. } => {
+                for w in [from, to] {
+                    if let ExprKind::Ident(w) = &w.kind {
+                        self.reads.push((target.clone(), w.clone()));
+                    }
+                }
                 self.expr(target);
                 self.expr(from);
                 self.expr(to);
             }
             StmtKind::Require(es) => es.iter().for_each(|e| self.expr(e)),
             StmtKind::Sensitivity { target, world, by } => {
+                if let ExprKind::Ident(w) = &world.kind {
+                    self.reads.push((target.clone(), w.clone()));
+                }
                 self.expr(target);
                 self.expr(world);
                 by.iter().for_each(|b| self.expr(b));
@@ -1302,7 +1328,7 @@ impl Units {
         }
         self.stmts(&prog.stmts);
         self.check_polymorphic_bodies(prog);
-        self.check_effects();
+        self.check_effects(prog);
         self.out
     }
 
@@ -1375,7 +1401,7 @@ impl Units {
     /// permit: W0601 predicts E0601, W0602 predicts E0602. A definition that
     /// is itself a function value is not run by being defined, so it is
     /// skipped; an intervention `do x = e` runs in the parent world.
-    fn check_effects(&mut self) {
+    fn check_effects(&mut self, prog: &Program) {
         for w in self.order.clone() {
             let Some(info) = self.worlds.get(&w) else { continue };
             let mut defs: Vec<(String, Rc<Expr>, bool)> =
@@ -1394,51 +1420,104 @@ impl Units {
                 } else {
                     w.clone()
                 };
-                let mut names = Names::default();
-                names.expr(&e);
-                for (u, span) in names.uses {
-                    if names.defined.contains(&u) || self.find_def(Some(at.clone()), &u).is_some() {
-                        continue;
-                    }
-                    for (kind, via) in self.effects_of_name(&u, &mut HashSet::new()) {
-                        let through = if via == u {
-                            format!("`{u}`")
-                        } else {
-                            format!("`{u}` (through `{via}`)")
-                        };
-                        let ctx = Ctx::in_world(Some(at.clone()));
-                        match kind {
-                            "random" if !self.world_grants(&at, "seed") => self.warn(
-                                "W0601",
-                                span,
-                                format!("{through} uses effect `random` without a seed"),
-                                &ctx,
-                                &format!("add a line `seed 42` under `world {at}:` so results are reproducible; this fails when the line runs"),
-                            ),
-                            "clock" if !self.world_grants(&at, "asof") => self.warn(
-                                "W0602",
-                                span,
-                                format!("{through} reads the clock with no fixed time"),
-                                &ctx,
-                                &format!("add a line `asof \"2026-01-01\"` under `world {at}:`; this fails when the line runs"),
-                            ),
-                            "fs_read" | "fs_write" if !self.world_grants(&at, kind) => self.warn(
-                                "W0601",
-                                span,
-                                format!("{through} uses effect `{kind}`, which is not permitted"),
-                                &ctx,
-                                &format!("worlds are isolated by default; add `allow {kind}` to `{at}` (or an ancestor) if this is intended; this fails when the line runs"),
-                            ),
-                            _ => {}
-                        }
-                    }
+                self.report_effects(&e, &at);
+            }
+        }
+        // expressions the top level evaluates inside a world
+        let mut top = Names::default();
+        for s in &prog.stmts {
+            top.stmt(s);
+        }
+        for (e, w) in top.reads {
+            if self.worlds.contains_key(&w) {
+                self.report_effects(&e, &w);
+            }
+        }
+    }
+
+    /// The effects reading `u` in world `at` performs: a function held in a
+    /// world definition or a metric is followed into; a plain definition is
+    /// checked where it is defined; anything else is a function or builtin.
+    fn reach_use(&self, u: &str, at: &str, seen: &mut HashSet<String>) -> Vec<(&'static str, String)> {
+        let names = if let Some(dw) = self.find_def(Some(at.to_string()), u) {
+            let Some((e, _)) = self.worlds.get(&dw).and_then(|i| i.defs.get(u)) else {
+                return Vec::new();
+            };
+            let ExprKind::Lambda(f) = &e.kind else {
+                return Vec::new();
+            };
+            if !seen.insert(format!("{dw}.{u}")) {
+                return Vec::new();
+            }
+            let mut n = Names::default();
+            n.func(f);
+            n
+        } else if let Some(m) = self.metrics.get(u).cloned() {
+            if !seen.insert(format!("metric {u}")) {
+                return Vec::new();
+            }
+            let mut n = Names::default();
+            n.expr(&m);
+            n
+        } else {
+            return self.effects_of_name(u, &mut HashSet::new());
+        };
+        let mut out = Vec::new();
+        for (v, _) in &names.uses {
+            if names.defined.contains(v) {
+                continue;
+            }
+            for (kind, via) in self.reach_use(v, at, seen) {
+                if !out.contains(&(kind, via.clone())) {
+                    out.push((kind, via));
+                }
+            }
+        }
+        out
+    }
+
+    fn report_effects(&mut self, e: &Expr, at: &str) {
+        let mut names = Names::default();
+        names.expr(e);
+        for (u, span) in names.uses {
+            if names.defined.contains(&u) {
+                continue;
+            }
+            for (kind, via) in self.reach_use(&u, at, &mut HashSet::new()) {
+                let through = if via == u {
+                    format!("`{u}`")
+                } else {
+                    format!("`{u}` (through `{via}`)")
+                };
+                let ctx = Ctx::in_world(Some(at.to_string()));
+                match kind {
+                    "random" if !self.world_grants(at, "seed") => self.warn(
+                        "W0601",
+                        span,
+                        format!("{through} uses effect `random` without a seed"),
+                        &ctx,
+                        &format!("add a line `seed 42` under `world {at}:` so results are reproducible; this fails when the line runs"),
+                    ),
+                    "clock" if !self.world_grants(at, "asof") => self.warn(
+                        "W0602",
+                        span,
+                        format!("{through} reads the clock with no fixed time"),
+                        &ctx,
+                        &format!("add a line `asof \"2026-01-01\"` under `world {at}:`; this fails when the line runs"),
+                    ),
+                    "fs_read" | "fs_write" if !self.world_grants(at, kind) => self.warn(
+                        "W0601",
+                        span,
+                        format!("{through} uses effect `{kind}`, which is not permitted"),
+                        &ctx,
+                        &format!("worlds are isolated by default; add `allow {kind}` to `{at}` (or an ancestor) if this is intended; this fails when the line runs"),
+                    ),
+                    _ => {}
                 }
             }
         }
     }
 
-    /// Follow each function that declares unit variables once with every
-    /// variable as an opaque unit, as if called with all units at once.
     fn check_polymorphic_bodies(&mut self, prog: &Program) {
         let mut defs: Vec<(String, Rc<FnDef>)> = Vec::new();
         for s in &prog.stmts {
@@ -1685,6 +1764,13 @@ mod tests {
         // an intervention runs in the parent world, which grants the seed
         assert!(codes("world a:\n    seed 1\n    x = 1\nworld b from a:\n    do x = random()\n").is_empty());
         assert_eq!(codes("world a:\n    t = now()\n"), vec!["W0602"]);
+        // a metric or world-held function is followed into; granted: quiet
+        assert!(codes(
+            "metric m = random()\nworld a:\n    seed 1\n    x = m\nshow a.x\nshow a.m\nshow random() at a\n"
+        )
+        .is_empty());
+        // reading a plain definition from the top level adds nothing new
+        assert!(codes("world a:\n    x = 1\nshow a.x\nshow x at a\n").is_empty());
     }
 
     #[test]

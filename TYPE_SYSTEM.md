@@ -118,8 +118,11 @@ test-suite.
    check-time error rather than E0601 at run time. *First step done:*
    `weltra check` computes the effects a world definition reaches through
    named functions and warns (W0601, W0602; LANGUAGE_SPECIFICATION.md §11).
-   Still to do: effects of functions passed as values, written effect
-   annotations on `fn`, and making the check an error rather than a warning.
+   It also follows functions held in world definitions, metrics, and the
+   expressions the top level evaluates in a world (`e at w`, `compare`,
+   `sensitivity`, `explain`). Still to do: functions stored in lists or
+   records, written effect annotations on `fn`, and making the check an
+   error rather than a warning.
 
 Each step will be specified here, with tests, before it is described as
 implemented.

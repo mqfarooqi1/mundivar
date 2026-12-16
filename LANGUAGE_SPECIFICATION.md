@@ -333,9 +333,12 @@ world's own definitions it collects the effects they can reach, through
 named functions at any depth, and warns when the world (with its ancestors)
 does not grant them: W0601 predicts E0601 and W0602 predicts E0602. A
 definition whose value is a function is skipped, since defining it runs
-nothing; `do x = e` is checked against the parent world, where it runs.
-Not covered: metrics, `e in w` expressions, and functions passed around as
-values other than through a direct call.
+nothing, but a call to it from another definition follows its body; a metric
+read in a world is followed the same way; `do x = e` is checked against the
+parent world, where it runs. Top-level expressions evaluated in a world are
+checked against that world: `e at w`, `w.m`, and the targets of `compare`,
+`explain … from … to` and `sensitivity`. Not covered: functions that reach a
+world only through a local variable, list or record.
 
 ## 12. Builtins
 

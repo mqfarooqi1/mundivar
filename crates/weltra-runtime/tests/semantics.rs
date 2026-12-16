@@ -506,6 +506,29 @@ fn static_warnings_match_runtime_errors() {
         ("world w:\n    x = sqrt()\nshow w.x\n", "W0321", "E0321"),
         ("world b:\n    x = random()\nshow b.x\n", "W0601", "E0601"),
         (
+            "world a:\n    f = fn() = random()\n    x = f()\nshow a.x\n",
+            "W0601",
+            "E0601",
+        ),
+        ("metric m = random()\nworld a:\n    x = m + 1\nshow a.x\n", "W0601", "E0601"),
+        ("world a:\n    y = 1\nshow random() at a\n", "W0601", "E0601"),
+        ("metric m = random()\nworld a:\n    y = 1\nshow a.m\n", "W0601", "E0601"),
+        (
+            "metric m = random()\nworld a:\n    y = 1\nworld b from a:\n    y = 2\ncompare m across a, b\n",
+            "W0601",
+            "E0601",
+        ),
+        (
+            "fn load() = read_file(\"none.txt\")\nworld a:\n    y = 1\nworld b from a:\n    y = 2\ncompare load across a, b\n",
+            "W0601",
+            "E0601",
+        ),
+        (
+            "world a:\n    y = 1\n    t = y * now()\nsensitivity t in a\n",
+            "W0602",
+            "E0602",
+        ),
+        (
             "fn noisy() = random()\nworld b:\n    x = noisy()\nshow b.x\n",
             "W0601",
             "E0601",

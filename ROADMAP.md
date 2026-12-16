@@ -36,7 +36,8 @@ Weltra 1.0 is done when all of these hold:
 ## 0.3 — checked before it runs
 - ~~Static arity check~~ (done: W0321 predicts E0321).
 - Infer unit signatures for functions that declare none (TYPE_SYSTEM.md).
-- Effects of functions passed as values; effects in metrics and `e at w`.
+- ~~Effects of functions held in worlds, metrics, `e at w`, `compare`,
+  `sensitivity`~~ (done); functions stored in lists or records remain.
 
 ## 0.4 — types
 - Base types with inference (`int float bool str none list[T] record{…}

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- The static effect check also follows functions held in world definitions
+  and metrics, and checks `e at w`, `w.m`, `compare`, `explain … from … to`
+  and `sensitivity` against the worlds they evaluate in.
+
 - `weltra check` warns about calls to named functions and builtins with a
   number of arguments they cannot take (W0321, predicts E0321).
 

@@ -28,7 +28,7 @@ sessions: read it first.
 | Declared function units `fn f(d: km) -> [km/h]` (E0217, W0217) | done | parser, semantics and check tests; static/runtime agreement cases; used in `units_and_uncertainty.wlt` |
 | Unit variables `fn add(a: 'u, b: 'u) -> 'u` (E0111, E0217, W0217) | done | solver unit test; parser, semantics and check tests; static/runtime agreement cases |
 | Unit-variable bodies checked once for all units (W0219) | done | check unit test |
-| Static effect check of world definitions through functions (W0601, W0602) | done | check unit test; static/runtime agreement cases; example with `# expect-check` |
+| Static effect check of world definitions through functions, world-held functions, metrics, and top-level `e at w`, `w.m`, `compare`, `explain`, `sensitivity` (W0601, W0602) | done | check unit test; static/runtime agreement cases; example with `# expect-check` |
 | Static arity check of calls to named functions and builtins (W0321) | done | check unit test; static/runtime agreement cases; table-versus-runtime test for every builtin |
 | Guide website `site/` (overview, tutorial, writing style, reference, roadmap) | done | `tests/site.rs` runs every sample with an output and parses every other |
 | CLI: run, check, explain, replay, world list (text and `--json`)/compare, repl | done | 6 CLI integration tests; golden test recording stdout, stderr and exit code of every command on every example (`WELTRA_BLESS=1` to accept changes) |
