@@ -12,6 +12,9 @@ USAGE:
                                          also prints each function's inferred units
     weltra fmt [--check] <file.wlt>...   lay files out in the one Weltra style, in place;
                                          --check lists the files that would change
+    weltra lsp                           language server on standard input and output,
+                                         for editors (diagnostics, hover, go to
+                                         definition, outline, formatting)
     weltra doc <file.wlt> [-o <out.md>]  describe the program's worlds, functions and
                                          questions as Markdown, without running it
     weltra explain <file.wlt>            run, then print the evidence log as JSON

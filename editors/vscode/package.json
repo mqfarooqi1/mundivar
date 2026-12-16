@@ -1,0 +1,54 @@
+{
+  "name": "weltra",
+  "displayName": "Weltra",
+  "description": "Weltra language support: highlighting, and diagnostics, hover, go to definition, outline and formatting through `weltra lsp`.",
+  "version": "0.2.0",
+  "publisher": "weltra",
+  "private": true,
+  "license": "MIT OR Apache-2.0",
+  "engines": {
+    "vscode": "^1.82.0"
+  },
+  "categories": [
+    "Programming Languages",
+    "Formatters",
+    "Linters"
+  ],
+  "main": "./extension.js",
+  "activationEvents": [],
+  "contributes": {
+    "languages": [
+      {
+        "id": "weltra",
+        "aliases": [
+          "Weltra",
+          "weltra"
+        ],
+        "extensions": [
+          ".wlt"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "weltra",
+        "scopeName": "source.weltra",
+        "path": "./syntaxes/weltra.tmLanguage.json"
+      }
+    ],
+    "configuration": {
+      "title": "Weltra",
+      "properties": {
+        "weltra.serverPath": {
+          "type": "string",
+          "default": "weltra",
+          "description": "The `weltra` executable used for `weltra lsp`."
+        }
+      }
+    }
+  },
+  "dependencies": {
+    "vscode-languageclient": "^9.0.1"
+  }
+}

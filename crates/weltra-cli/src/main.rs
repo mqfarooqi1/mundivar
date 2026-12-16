@@ -14,6 +14,9 @@ USAGE:
                                          also prints each function's inferred units
     weltra fmt [--check] <file.wlt>...   lay files out in the one Weltra style, in place;
                                          --check lists the files that would change
+    weltra lsp                           language server on standard input and output,
+                                         for editors (diagnostics, hover, go to
+                                         definition, outline, formatting)
     weltra doc <file.wlt> [-o <out.md>]  describe the program's worlds, functions and
                                          questions as Markdown, without running it
     weltra explain <file.wlt>            run, then print the evidence log as JSON
@@ -201,6 +204,22 @@ fn cmd_fmt(args: &[String]) -> ExitCode {
         ExitCode::from(1)
     } else {
         ExitCode::SUCCESS
+    }
+}
+
+fn cmd_lsp(args: &[String]) -> ExitCode {
+    // editors may pass `--stdio`; standard input and output is the only transport
+    if args.iter().any(|a| a != "--stdio") {
+        return usage_error("`lsp` takes no arguments (it speaks on standard input and output)");
+    }
+    let stdin = std::io::stdin();
+    match weltra_runtime::lsp::serve(stdin.lock(), std::io::stdout().lock()) {
+        Ok(true) => ExitCode::SUCCESS,
+        Ok(false) => ExitCode::from(1),
+        Err(e) => {
+            eprintln!("error: language server stopped: {e}");
+            ExitCode::from(1)
+        }
     }
 }
 
@@ -446,6 +465,7 @@ fn real_main() -> ExitCode {
         Some("check") => cmd_check(rest),
         Some("fmt") => cmd_fmt(rest),
         Some("doc") => cmd_doc(rest),
+        Some("lsp") => cmd_lsp(rest),
         Some("explain") => cmd_explain(rest),
         Some("world") => cmd_world(rest),
         Some("replay") => cmd_replay(rest),

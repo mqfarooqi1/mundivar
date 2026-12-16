@@ -33,19 +33,7 @@ struct Doc<'a> {
 /// The Markdown page for `src`, titled `title` (usually the file name).
 pub fn document(src: &str, title: &str) -> Result<String, Diagnostic> {
     let prog = weltra_syntax::parse(src)?;
-    let mut comments = HashMap::new();
-    let mut trailing = HashMap::new();
-    for (line, text, own) in weltra_syntax::format::line_comments(src)? {
-        // test directives are not prose
-        if text.starts_with("expect-check:") {
-            continue;
-        }
-        if own {
-            comments.insert(line, text);
-        } else {
-            trailing.insert(line, text);
-        }
-    }
+    let (comments, trailing) = comment_lines(src)?;
     let mut d = Doc {
         p: Printer::with_source(src),
         comments,
@@ -54,6 +42,42 @@ pub fn document(src: &str, title: &str) -> Result<String, Diagnostic> {
     };
     d.page(&prog, title);
     Ok(d.out)
+}
+
+/// Comments by line: those on a line of their own, and those ending a line
+/// of code. Test directives (`expect-check:`) are left out.
+pub(crate) type Lines = HashMap<u32, String>;
+
+pub(crate) fn comment_lines(src: &str) -> Result<(Lines, Lines), Diagnostic> {
+    let mut own_line = HashMap::new();
+    let mut trailing = HashMap::new();
+    for (line, text, own) in weltra_syntax::format::line_comments(src)? {
+        if text.starts_with("expect-check:") {
+            continue;
+        }
+        if own {
+            own_line.insert(line, text);
+        } else {
+            trailing.insert(line, text);
+        }
+    }
+    Ok((own_line, trailing))
+}
+
+/// The run of comment lines directly above `line`, joined.
+pub(crate) fn comment_above(comments: &Lines, line: u32) -> Option<String> {
+    let mut lines = Vec::new();
+    let mut l = line.checked_sub(1)?;
+    while l > 0 {
+        match comments.get(&l) {
+            Some(t) => lines.push(t.as_str()),
+            None => break,
+        }
+        l -= 1;
+    }
+    lines.reverse();
+    let text = lines.join(" ").trim().to_string();
+    (!text.is_empty()).then_some(text)
 }
 
 /// Text for a Markdown table cell or inline code span.
@@ -84,18 +108,7 @@ impl Doc<'_> {
 
     /// The comment lines directly above `line`, joined; `None` if there are none.
     fn about(&self, line: u32) -> Option<String> {
-        let mut lines = Vec::new();
-        let mut l = line.checked_sub(1)?;
-        while l > 0 {
-            match self.comments.get(&l) {
-                Some(t) => lines.push(t.as_str()),
-                None => break,
-            }
-            l -= 1;
-        }
-        lines.reverse();
-        let text = lines.join(" ").trim().to_string();
-        (!text.is_empty()).then_some(text)
+        comment_above(&self.comments, line)
     }
 
     /// A description for code on `line`: the comments above it, else the

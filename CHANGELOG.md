@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- `weltra lsp`: a language server on standard input and output. It
+  publishes parse errors and `weltra check` warnings on every change, shows
+  on hover how a name is defined in each world (or a function's inferred
+  units and effects, with its comment), answers go to definition, lists
+  worlds, definitions and functions as an outline, and formats through
+  `weltra fmt`. No new dependencies.
+- `editors/`: a TextMate grammar, language configuration and VS Code
+  extension folder (not published), with setup for Neovim and Helix.
+
 - `weltra doc <file> [-o <out.md>]` writes a Markdown page describing a
   program without running it: each world and what it changes from its
   parent, merged worlds, functions with inferred units and declared effects,

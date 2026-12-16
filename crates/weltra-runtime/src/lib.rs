@@ -8,6 +8,7 @@ pub mod evidence;
 pub mod hash;
 pub mod interp;
 pub mod json;
+pub mod lsp;
 pub mod numeric;
 mod publish;
 pub mod value;

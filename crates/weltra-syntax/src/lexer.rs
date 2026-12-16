@@ -118,6 +118,11 @@ fn keyword(word: &str) -> Option<Kw> {
     KEYWORDS.iter().find(|(w, _)| *w == word).map(|(_, k)| *k)
 }
 
+/// Every reserved word, for tools such as editor grammars.
+pub fn keywords() -> impl Iterator<Item = &'static str> {
+    KEYWORDS.iter().map(|(w, _)| *w)
+}
+
 pub fn keyword_text(kw: Kw) -> &'static str {
     KEYWORDS.iter().find(|(_, k)| *k == kw).map(|(w, _)| *w).unwrap_or("?")
 }

@@ -53,7 +53,11 @@ Weltra 1.0 is done when all of these hold:
 ## 0.5 — the style as a tool
 - ~~`weltra fmt`, comment-preserving, idempotent, tested on every example and
   every site sample~~ (done; the examples are kept formatted by a test).
-- Language server and editor highlighting.
+- ~~Language server and editor highlighting~~ (done: `weltra lsp` with
+  diagnostics, hover, go to definition, outline and formatting; a TextMate
+  grammar and a VS Code extension folder, not published). Hover shows
+  definitions, not computed values or their evidence: that needs running
+  the program and is left for later.
 - ~~`weltra doc`: a page per program listing its worlds, what each changes, and
   the questions (`compare`, `explain`, `sensitivity`) it asks~~ (done; golden
   pages for every example).
