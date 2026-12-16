@@ -11,7 +11,7 @@ USAGE:
     weltra run <file.wlt> [--evidence <out.json>] [--stats] [--seed <n>]
     weltra check <file.wlt> [--signatures]
                                          find mistakes without running; --signatures
-                                         also prints each function's inferred units
+                                         also prints each function's inferred types and units
     weltra fmt [--check] <file.wlt>...   lay files out in the one Weltra style, in place;
                                          --check lists the files that would change
     weltra lsp                           language server on standard input and output,
@@ -148,7 +148,7 @@ fn cmd_check(args: &[String]) -> ExitCode {
     }
     let warnings = findings.len() - errors;
     if show_signatures {
-        for s in check::signatures(&prog) {
+        for s in weltra_runtime::types::signatures(&prog) {
             println!("{s}");
         }
     }

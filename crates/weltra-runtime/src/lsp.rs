@@ -432,7 +432,7 @@ fn hover(src: &str, line: i64, character: i64) -> Option<Json> {
     let block = |code: &str| format!("```weltra\n{code}\n```");
     let text = match find(&prog, &name)? {
         Found::Function(f, span) => {
-            let sig = check::signatures(&prog)
+            let sig = crate::types::signatures(&prog)
                 .into_iter()
                 .find(|s| {
                     s.strip_prefix("fn ")
@@ -484,6 +484,20 @@ fn hover(src: &str, line: i64, character: i64) -> Option<Json> {
                 }
             }
             let mut t = block(&lines.join("\n"));
+            // the inferred type, when every world that defines the name agrees
+            let mut kinds: Vec<String> = crate::types::infer_program(&prog)
+                .definitions
+                .iter()
+                .filter(|(_, n, _)| *n == name)
+                .map(|(_, _, ty)| crate::types::type_text(ty))
+                .collect();
+            kinds.sort();
+            kinds.dedup();
+            if let [k] = kinds.as_slice() {
+                if k != "any" {
+                    t = format!("{t}\n\ntype `{k}`");
+                }
+            }
             if defs.len() > 1 {
                 t = format!("{t}\n\ndefined in {} places", defs.len());
             }

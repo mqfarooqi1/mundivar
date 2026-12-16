@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Static types: functions and definitions get types inferred with type
+  variables and row records (`fn largest(xs: list[T]) -> T`,
+  `fn twice(f: fn(T) -> T, x: T) -> T`). Inference is gradual: where a value
+  can hold different types it is `any`, never an error. Shown by
+  `weltra check --signatures` (numbers still by their units), hover in
+  `weltra lsp` (which now also gives a definition's type) and `weltra doc`.
+  A test checks every inferred definition type in the examples and site
+  samples against `type()` at run time.
+
 - `weltra lsp`: a language server on standard input and output. It
   publishes parse errors and `weltra check` warnings on every change, shows
   on hover how a name is defined in each world (or a function's inferred

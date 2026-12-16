@@ -434,6 +434,14 @@ has no annotation; a body whose units contradict each other gives "units
 could not be inferred". Signatures are information only: they add no
 warnings.
 
+The same signatures carry types for everything that is not a number,
+inferred with type variables (TYPE_SYSTEM.md, "Static types"):
+`fn largest(xs) = max(xs)` gives `fn largest(xs: list[T]) -> T`,
+`fn twice(f, x) = f(f(x))` gives `fn twice(f: fn(T) -> T, x: T) -> T`, and
+`fn add(x, y) = x + y` gives `fn add(x: T, y: T) -> T`, because `+` also
+joins strings and lists. A number is still shown by its unit. Hover in
+`weltra lsp` and `weltra doc` show the same signatures.
+
 The unit check follows every world definition in every world that inherits
 it, through calls to named functions and top-level lambdas, one-line or
 block (including functions compared across worlds), functions passed to

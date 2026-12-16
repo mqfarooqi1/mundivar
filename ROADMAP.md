@@ -43,8 +43,12 @@ Weltra 1.0 is done when all of these hold:
 ## 0.4 — types
 - ~~First slice: certain type errors~~ (done: W0203–W0206 predict E0203–E0206
   for values known to be numbers, strings or lists).
-- Base types with inference (`int float bool str none list[T] record{…}
-  fn(T…) -> U`), records as rows.
+- ~~Base types with inference (`int float bool str none list[T] record{…}
+  fn(T…) -> U`), records as rows~~ (done as gradual inference: one `num`
+  type for every number, `any` where a value can hold different types;
+  shown in signatures, hover and `weltra doc`, checked against run-time
+  types on every example; no new warnings yet). Next: warnings from inferred
+  types, and `int`/`float` kept apart.
 - ~~World types: a world's type is the record of its definitions; an override
   must keep the overridden type and unit~~ (done: W0313).
 - ~~Effect annotations on `fn`, checked against the body~~ (done: `uses`,

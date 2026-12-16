@@ -11,6 +11,7 @@ pub mod json;
 pub mod lsp;
 pub mod numeric;
 mod publish;
+pub mod types;
 pub mod value;
 
 pub use interp::{Interp, Stats};

@@ -97,10 +97,56 @@ lacks (W0311), and non-worlds used as worlds (W0312).
 
 Tracked values are a wrapper, not a separate type: `type(track 3)` is `"int"`.
 
+### Static types (v0.2, unreleased)
+
+`weltra check --signatures`, hover in `weltra lsp` and `weltra doc` show
+types inferred without running the program (`crates/weltra-runtime/src/types.rs`).
+It is Hindley–Milner inference made *gradual*, because Weltra is dynamic:
+
+| Type | Values it covers at run time |
+|---|---|
+| `num` | `int`, `float`, quantity, distribution (units are shown separately) |
+| `bool` | `bool`, and the boolean distribution a comparison of uncertain numbers gives |
+| `str`, `none` | `string`, `none` |
+| `list[T]` | a list whose every element is a `T` |
+| `{a: T, b: U}` | a record with exactly these fields; `{a: T, ..}` has at least these |
+| `fn(T, U) -> V` | a function |
+| `world` | a world |
+| `T`, `U`, … | a type variable: the same type wherever it appears |
+| `any` | no claim |
+
+- Top-level functions are generalised: `fn twice(f, x) = f(f(x))` has type
+  `fn(T) -> T, T -> T` and every call instantiates it afresh.
+- Records are rows. A record built from a literal is closed; rows read by
+  `load_csv` are open (`{..}`), and reading a field of an open record adds
+  the field to its row. A field of a list of records is the column, a list.
+- A world definition is inferred in every world that inherits it; inside
+  an override, the overridden name means the parent's definition, and a
+  `do` value is inferred in the parent world.
+- Where the language is dynamic, inference gives up locally instead of
+  failing: branches of different types, a variable (local, or at top level)
+  assigned values of different types, a function whose `return`s disagree,
+  and an operation applied to a value that cannot take it all give `any`.
+  A variable that meets `any` becomes `any`, so a type variable that
+  remains in a signature is a real claim of polymorphism.
+- Reading a field of a value of unknown type claims nothing, because the
+  value may be a record, a world or a list of records; indexing one claims
+  nothing because it may be a list or a string.
+
+Every stated type is a claim about every value the expression can produce.
+A test (`crates/weltra-runtime/tests/types.rs`) checks the claims for every
+world and top-level definition of every example, CLI fixture and site
+sample against `type()` at run time, and every element of every list it
+claims a type for: at the last run, 192 definitions and 27 list elements,
+with no disagreement. Tests are evidence, not a proof.
+
+What it does not do yet: it issues no warnings (the abstract values of
+W0203–W0206 still find type mistakes), it does not tell `int` from `float`,
+and there is no syntax for writing a type in a program.
+
 ## Not claimed
 
-There is no static type checker beyond the unit inference above, and no
-soundness theorem. Statements about runtime checks are exercised by the
+There is no soundness theorem for the unit or type inference above. Statements about runtime checks are exercised by the
 test-suite.
 
 ## Planned design (not implemented)
@@ -118,7 +164,10 @@ test-suite.
    when such a value meets an operator, condition or loop that rejects it
    (W0203–W0206). Each warning is matched against the runtime error it
    predicts by the static/runtime agreement test. Values of unknown type are
-   still accepted silently; full inference with type variables remains.
+   still accepted silently. *Inference done:* gradual Hindley–Milner
+   inference with type variables and row records (see "Static types"
+   above), shown in signatures, hover and `weltra doc`. Still to do:
+   warnings from inferred types, and telling `int` from `float`.
 3. **World types.** A world's type is the record of its definitions' types;
    an override must keep the overridden type and unit.
    *Done as a warning:* `weltra check` compares each override with the

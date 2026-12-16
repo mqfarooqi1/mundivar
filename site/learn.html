@@ -495,17 +495,28 @@ warning[W0601]: `noisy` (through `random`) uses effect `random` without a seed i
 plan.wlt: 0 error(s), 2 warning(s)</pre>
   <p>The world <code>b</code> is fine on its own; the mistake only exists in
   <code>eu</code>, and the checker says so.</p>
-  <p><code>--signatures</code> also prints the units each function works with, inferred
-  from its body. <code>'a</code> and <code>'b</code> stand for any unit, and <code>1</code>
-  for a plain number:</p>
+  <p><code>--signatures</code> also prints the types and units each function works with,
+  inferred from its body. A number is shown by its unit: <code>'a</code> and <code>'b</code>
+  stand for any unit and <code>1</code> for a plain number. Other values are shown by their
+  type, where <code>T</code> stands for any type, the same wherever it appears:</p>
 <pre class="wlt">fn speed(d, t) = d / t
 fn add(x, y) = x + y
-fn pay(hours) = hours * 30 usd</pre>
+fn pay(hours) = hours * 30 usd
+fn greet(name) = "hello " + name
+fn largest(xs) = max(xs)
+fn twice(f, x) = f(f(x))</pre>
 <pre class="shell">$ weltra check --signatures funcs.wlt
 fn speed(d: 'a, t: 'b) -&gt; ['a/'b]
-fn add(x: 'a, y: 'a) -&gt; 'a
+fn add(x: T, y: T) -&gt; T
 fn pay(hours: 'a) -&gt; ['a*usd]
+fn greet(name: str) -&gt; str
+fn largest(xs: list[T]) -&gt; T
+fn twice(f: fn(T) -&gt; T, x: T) -&gt; T
 funcs.wlt: 0 error(s), 0 warning(s)</pre>
+  <p><code>add</code> works on any two values of the same type, because <code>+</code> also
+  joins strings and lists. Where a program is dynamic, a value that could hold different
+  types is shown as <code>any</code> (or a parameter with no type at all) rather than
+  reported as a mistake.</p>
   <p>A world derived with <code>from</code> keeps the type and unit of every definition
   it overrides, so all worlds answer the same question in the same terms. Forgetting
   the unit in an intervention is the usual slip:</p>

@@ -29,7 +29,7 @@ Inherits 3 other definitions from `baseline` unchanged.
 
 ## Functions
 
-Units are inferred from each body: `'a` and `'b` stand for any unit, `1` for a plain number.
+Types and units are inferred from each body: `T` and `U` stand for any type, `'a` and `'b` for any unit, and `1` for a plain number; a parameter shown without a type can be anything.
 
 | Function and units | Effects | Note |
 |---|---|---|

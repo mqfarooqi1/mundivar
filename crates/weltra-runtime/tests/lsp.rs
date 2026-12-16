@@ -168,6 +168,7 @@ fn a_whole_session() {
     assert!(margin.contains("base: margin = 25%"), "{margin}");
     assert!(margin.contains("premium: margin = 40%"), "{margin}");
     assert!(margin.contains("agreed in March"), "{margin}");
+    assert!(margin.contains("type `num`"), "{margin}");
     let f = hover(3);
     assert!(f.contains("fn price_of(cost: 'a, margin: 1) -> 'a"), "{f}");
     assert!(f.contains("effects not declared"), "{f}");

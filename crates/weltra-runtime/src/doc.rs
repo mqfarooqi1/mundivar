@@ -346,7 +346,7 @@ impl Doc<'_> {
     }
 
     fn functions(&mut self, prog: &Program) {
-        let sigs: HashMap<String, String> = check::signatures(prog)
+        let sigs: HashMap<String, String> = crate::types::signatures(prog)
             .into_iter()
             .filter_map(|s| {
                 let body = s.strip_prefix("fn ")?;
@@ -384,7 +384,10 @@ impl Doc<'_> {
         let with_notes = rows.iter().any(|r| r.2.is_some());
         self.line("## Functions");
         self.line("");
-        self.line("Units are inferred from each body: `'a` and `'b` stand for any unit, `1` for a plain number.");
+        self.line(
+            "Types and units are inferred from each body: `T` and `U` stand for any type, `'a` and `'b` for any unit, \
+             and `1` for a plain number; a parameter shown without a type can be anything.",
+        );
         self.line("");
         if with_notes {
             self.line("| Function and units | Effects | Note |");
@@ -611,7 +614,7 @@ mod tests {
     fn functions_questions_and_warnings() {
         let src = "fn roll() uses random = random()\nfn speed(d, t) = d / t\nworld a:\n    x = 1\nworld b from a:\n    x = \"one\"\ncompare x across a, b\nsensitivity x in a\n";
         let page = document(src, "t.wlt").unwrap();
-        assert!(page.contains("| `roll()` | `random` |"), "{page}");
+        assert!(page.contains("| `roll() -> num` | `random` |"), "{page}");
         assert!(
             page.contains("| `speed(d: 'a, t: 'b) -> ['a/'b]` | not declared |"),
             "{page}"

@@ -1862,7 +1862,40 @@ impl Units {
 /// parameter without a declared unit gets its own unit variable, and the
 /// equations `+`, `-` and comparisons demand are solved. `1` is a plain
 /// number; a parameter the body never uses as a number has no annotation.
+/// One function's inferred units: for each parameter its unit, when one was
+/// inferred; the result's unit (`list of …` for a list of quantities); and
+/// whether the unit equations had a solution at all.
+pub struct UnitSig {
+    pub name: String,
+    pub params: Vec<(String, Option<String>)>,
+    pub ret: Option<String>,
+    pub solved: bool,
+}
+
+/// Each function's inferred units, as text: `fn name(a: 'a, b: 1) -> 'a`.
 pub fn signatures(prog: &Program) -> Vec<String> {
+    unit_signatures(prog)
+        .into_iter()
+        .map(|s| {
+            if !s.solved {
+                let names: Vec<&str> = s.params.iter().map(|(p, _)| p.as_str()).collect();
+                return format!("fn {}({}): units could not be inferred", s.name, names.join(", "));
+            }
+            let params: Vec<String> = s
+                .params
+                .iter()
+                .map(|(p, u)| match u {
+                    Some(u) => format!("{p}: {u}"),
+                    None => p.clone(),
+                })
+                .collect();
+            let ret = s.ret.map(|r| format!(" -> {r}")).unwrap_or_default();
+            format!("fn {}({}){ret}", s.name, params.join(", "))
+        })
+        .collect()
+}
+
+pub fn unit_signatures(prog: &Program) -> Vec<UnitSig> {
     let mut u = Units::new(prog);
     let mut counts = HashMap::new();
     count_assignments(&prog.stmts, &mut counts);
@@ -1900,10 +1933,12 @@ pub fn signatures(prog: &Program) -> Vec<String> {
         let eqs = u.inferring.take().unwrap_or_default();
         let solved = if u.infer_failed { None } else { solve_units(&eqs) };
         let Some(sol) = solved else {
-            out.push(format!(
-                "fn {name}({}): units could not be inferred",
-                f.params.join(", ")
-            ));
+            out.push(UnitSig {
+                name,
+                params: f.params.iter().map(|p| (p.clone(), None)).collect(),
+                ret: None,
+                solved: false,
+            });
             continue;
         };
         // name the remaining variables 'a, 'b, … in order of appearance
@@ -1944,22 +1979,27 @@ pub fn signatures(prog: &Program) -> Vec<String> {
         let mut params = Vec::new();
         for (i, (p, a)) in f.params.iter().zip(&args).enumerate() {
             if let Some(d) = &f.units[i] {
-                params.push(format!("{p}: {}", weltra_syntax::printer::unit_annotation(d)));
+                params.push((p.clone(), Some(weltra_syntax::printer::unit_annotation(d))));
                 continue;
             }
             match a {
                 U::Num(x) if used.contains(&format!("'_{i}")) => {
-                    params.push(format!("{p}: {}", show(&subst(x, &sol), &mut rename)));
+                    params.push((p.clone(), Some(show(&subst(x, &sol), &mut rename))));
                 }
-                _ => params.push(p.clone()),
+                _ => params.push((p.clone(), None)),
             }
         }
         let ret = match (&result, &result_unit) {
-            (U::List(_), Some(r)) => format!(" -> list of {}", show(r, &mut rename)),
-            (_, Some(r)) => format!(" -> {}", show(r, &mut rename)),
-            _ => String::new(),
+            (U::List(_), Some(r)) => Some(format!("list of {}", show(r, &mut rename))),
+            (_, Some(r)) => Some(show(r, &mut rename)),
+            _ => None,
         };
-        out.push(format!("fn {name}({}){ret}", params.join(", ")));
+        out.push(UnitSig {
+            name,
+            params,
+            ret,
+            solved: true,
+        });
     }
     out
 }
