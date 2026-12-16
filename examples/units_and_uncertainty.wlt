@@ -2,7 +2,7 @@
 world baseline:
     price = 100 usd
     unit_cost = 55 usd
-    demand = 20_000 +- 3_000          # a normal distribution, sampled
+    demand = 20_000 +- 3_000  # a normal distribution, sampled
     fixed_cost = 600_000 usd
     profit = (price - unit_cost) * demand - fixed_cost
 

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- `weltra fmt [--check] <file>...` lays programs out in the one Weltra style,
+  keeping comments and literals as written. It re-parses its output and
+  refuses (E0901) rather than change what a program means. A multi-line
+  function inside an expression is not laid out yet (E0902).
+
 - Functions can declare their effects: `fn roll() uses random = random()`,
   `uses none` for a pure function. A function that reaches an undeclared
   effect fails with E0604, and `weltra check` reports it beforehand (W0604).

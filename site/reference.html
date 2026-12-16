@@ -33,6 +33,7 @@
     <thead><tr><th>Command</th><th>What it does</th></tr></thead>
     <tbody>
       <tr><td><code>weltra run file.wlt [--evidence out.json] [--stats] [--seed n]</code></td><td>Run a program. <code>--evidence</code> writes the evidence log; <code>--seed</code> changes the random stream.</td></tr>
+      <tr><td><code>weltra fmt [--check] file.wlt …</code></td><td>Lay files out in the Weltra style, in place, keeping comments. <code>--check</code> lists the files that would change and exits with status 1 if any would.</td></tr>
       <tr><td><code>weltra check file.wlt [--signatures]</code></td><td>Find mistakes without running: undefined names, world names, argument counts, unit mismatches and effects in every world. <code>--signatures</code> prints each function's inferred units.</td></tr>
       <tr><td><code>weltra explain file.wlt</code></td><td>Run and print the evidence log as JSON.</td></tr>
       <tr><td><code>weltra replay file.wlt out.json</code></td><td>Re-run with the recorded seed and report whether every evidence line is reproduced.</td></tr>
@@ -149,6 +150,7 @@ require:
       <tr><td>E0601–E0604</td><td>effects; E0604: an effect a function's <code>uses</code> does not declare</td></tr>
       <tr><td>E0701–E0707</td><td>builtins and data</td></tr>
       <tr><td>E0720–E0725</td><td>publishing and loading worlds</td></tr>
+      <tr><td>E0901, E0902</td><td><code>weltra fmt</code> declined to format (the file is left unchanged)</td></tr>
       <tr><td>W0301</td><td>a name never defined</td></tr>
       <tr><td>W0210, W0211, W0216, W0217</td><td>a unit mismatch in some world</td></tr>
       <tr><td>W0219</td><td>a function with unit variables that only works for some units</td></tr>

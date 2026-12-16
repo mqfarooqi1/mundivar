@@ -32,6 +32,7 @@ sessions: read it first.
 | Static check of certain type errors: conditions, loops, operators on numbers, strings and lists (W0203–W0206) | done | check unit test; static/runtime agreement cases |
 | World types: an override keeps the type and unit it replaces (W0313) | done | check unit tests |
 | Effect declarations on functions: `uses`, enforced at run time (E0604) and checked statically (W0604) | done | parser test; check unit test; static/runtime agreement cases |
+| `weltra fmt`: canonical layout keeping comments and literals, re-parsed to the same program before writing | done | formatter unit tests; every example, fixture and site sample formats idempotently and prints the same; examples must stay formatted |
 | Static arity check of calls to named functions and builtins (W0321) | done | check unit test; static/runtime agreement cases; table-versus-runtime test for every builtin |
 | Unit signatures inferred for functions (`weltra check --signatures`) | done | check unit tests (signatures, equation solver) |
 | Guide website `site/` (overview, tutorial, writing style, reference, roadmap) | done | `tests/site.rs` runs every sample with an output and parses every other |
@@ -39,7 +40,7 @@ sessions: read it first.
 | Examples (9) | run in tests | `tests/examples.rs` |
 | Benchmarks | measured | BENCHMARKS.md |
 
-Totals at last run: 107 tests passing, 0 failing; `cargo clippy --all-targets`
+Totals at last run: 115 tests passing, 0 failing; `cargo clippy --all-targets`
 reports no warnings; `cargo fmt` clean; no `unsafe` code.
 
 ## Build

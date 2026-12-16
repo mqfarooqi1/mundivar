@@ -12,5 +12,6 @@ show regions.best
 # Group, aggregate, then filter on the aggregate.
 sizes = [{team: "a", size: 3}, {team: "b", size: 5}, {team: "a", size: 4}]
 totals = from sizes group by team select team, people = sum(size), n = len(rows)
+
 for t in totals:
     show "team {t.team}: {t.people} people in {t.n} squads"

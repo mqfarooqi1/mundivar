@@ -32,6 +32,15 @@ compare profit across baseline, discount
 sensitivity profit in baseline by 10%
 ```
 
+`weltra fmt` lays a program out in this style: four-space blocks, one
+statement per line, single spaces around operators and after commas, a blank
+line around every top-level block, at most one blank line in a row, and a
+query written over several lines (or longer than 88 characters) one clause
+per line. Comments are kept; literals are kept as written. The output is
+parsed again and must be the same program, or the file is left unchanged
+(E0901). A multi-line function written inside an expression is not laid out
+yet (E0902).
+
 ## 2. Lexical structure
 
 - Source is UTF-8, at most 16 MiB. Comments run from `#` to the end of the line.
@@ -383,6 +392,7 @@ line with a caret, and a hint where one helps.
 | E0215–E0216 | unit definitions and `as` / `in` conversions |
 | E0217 | an argument or result does not have its declared unit |
 | E0720–E0725 | publishing and loading worlds |
+| E0901, E0902 | `weltra fmt`: the result would not be the same program (the file is left unchanged); a multi-line function inside an expression |
 | W0301 | `weltra check`: a name never defined anywhere |
 | W0210, W0211, W0216, W0217 | `weltra check`: a unit mismatch that fails with E0210, E0211, E0216 or E0217 if that line runs in that world |
 | W0601 | `weltra check`: a world definition reaches an effect (`read_file`, `write_file`, `random`) that the world does not permit; predicts E0601 |

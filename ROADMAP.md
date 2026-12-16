@@ -51,8 +51,8 @@ Weltra 1.0 is done when all of these hold:
   E0604 at run time, W0604 in `weltra check`).
 
 ## 0.5 — the style as a tool
-- `weltra fmt`, comment-preserving, idempotent, tested on every example and
-  every site sample.
+- ~~`weltra fmt`, comment-preserving, idempotent, tested on every example and
+  every site sample~~ (done; the examples are kept formatted by a test).
 - Language server and editor highlighting.
 - `weltra doc`: a page per program listing its worlds, what each changes, and
   the questions (`compare`, `explain`, `sensitivity`) it asks.

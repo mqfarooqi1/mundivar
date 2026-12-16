@@ -10,6 +10,8 @@ USAGE:
     weltra check <file.wlt> [--signatures]
                                          find mistakes without running; --signatures
                                          also prints each function's inferred units
+    weltra fmt [--check] <file.wlt>...   lay files out in the one Weltra style, in place;
+                                         --check lists the files that would change
     weltra explain <file.wlt>            run, then print the evidence log as JSON
     weltra world list <file.wlt> [--json]
                                          run, then list the worlds it declared

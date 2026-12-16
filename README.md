@@ -108,6 +108,7 @@ target/release/weltra run examples/units_and_uncertainty.wlt
 | Command | Purpose |
 |---|---|
 | `weltra run <file> [--evidence out.json] [--stats] [--seed n]` | run a program |
+| `weltra fmt [--check] <file>...` | lay files out in the Weltra style, in place, keeping comments; `--check` only lists files that would change |
 | `weltra check <file> [--signatures]` | static checks without executing: undefined names, world names, argument counts, unit mismatches and effects per world; `--signatures` prints each function's inferred units |
 | `weltra explain <file>` | run, print the evidence log as JSON |
 | `weltra replay <file> <evidence.json>` | re-run and check the evidence is reproduced |

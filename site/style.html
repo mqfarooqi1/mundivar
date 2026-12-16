@@ -196,8 +196,22 @@ world current:
       <tr><td>Query clauses on their own lines, indented under <code>from</code></td><td><code>from sales</code> / <code>    where …</code></td><td>one long line</td></tr>
     </tbody>
   </table>
-  <p class="note"><code>weltra fmt</code>, planned for version 0.5, will apply these layout rules
-  automatically. Until then they are a convention.</p>
+  <h2>Letting the tool do it</h2>
+  <p><code>weltra fmt file.wlt</code> rewrites a file in this layout, in place:
+  four-space blocks, one statement per line, single spaces around operators and after commas,
+  a blank line around every top-level block, at most one blank line in a row, and a query
+  written over several lines (or longer than 88 characters) laid out a clause per line.
+  Comments stay where they were; a comment at the end of a line sits two spaces after the code.
+  Numbers and strings are kept as you wrote them, so grouping digits and writing rates as
+  percentages stay your choice.</p>
+<pre class="shell">$ weltra fmt --check examples/*.wlt
+would reformat examples/draft.wlt
+$ weltra fmt examples/draft.wlt
+formatted examples/draft.wlt</pre>
+  <p>Formatting never changes what a program does: the result is parsed again and compared with
+  the original, and if anything but the layout differs the file is left untouched. Every example
+  and every sample on this site is formatted, formatted again (nothing changes the second time)
+  and run before and after, with identical output.</p>
 </main>
 <footer>The sample with an output on this page is run by the test-suite; every other sample
 is checked to parse.</footer>

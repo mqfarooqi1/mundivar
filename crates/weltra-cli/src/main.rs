@@ -12,6 +12,8 @@ USAGE:
     weltra check <file.wlt> [--signatures]
                                          find mistakes without running; --signatures
                                          also prints each function's inferred units
+    weltra fmt [--check] <file.wlt>...   lay files out in the one Weltra style, in place;
+                                         --check lists the files that would change
     weltra explain <file.wlt>            run, then print the evidence log as JSON
     weltra world list <file.wlt> [--json]
                                          run, then list the worlds it declared
@@ -147,6 +149,53 @@ fn cmd_check(args: &[String]) -> ExitCode {
     }
     println!("{file}: {errors} error(s), {warnings} warning(s)");
     if errors > 0 {
+        ExitCode::from(1)
+    } else {
+        ExitCode::SUCCESS
+    }
+}
+
+fn cmd_fmt(args: &[String]) -> ExitCode {
+    let check_only = args.iter().any(|a| a == "--check");
+    let files: Vec<&String> = args.iter().filter(|a| *a != "--check").collect();
+    if files.is_empty() {
+        return usage_error("`fmt` needs at least one file");
+    }
+    if let Some(f) = files.iter().find(|f| f.starts_with('-')) {
+        return usage_error(&format!("unknown option `{f}` for `fmt`"));
+    }
+    let mut failed = false;
+    let mut differ = 0;
+    for file in files {
+        let src = match read_source(file) {
+            Ok(s) => s,
+            Err(_) => {
+                failed = true;
+                continue;
+            }
+        };
+        let formatted = match weltra_syntax::format::format(&src) {
+            Ok(t) => t,
+            Err(d) => {
+                eprint!("{}", d.render(&src, file));
+                failed = true;
+                continue;
+            }
+        };
+        if formatted == src {
+            continue;
+        }
+        differ += 1;
+        if check_only {
+            println!("would reformat {file}");
+        } else if let Err(e) = std::fs::write(file, &formatted) {
+            eprintln!("error: cannot write `{file}`: {e}");
+            failed = true;
+        } else {
+            println!("formatted {file}");
+        }
+    }
+    if failed || (check_only && differ > 0) {
         ExitCode::from(1)
     } else {
         ExitCode::SUCCESS
@@ -360,6 +409,7 @@ fn real_main() -> ExitCode {
     match args.first().map(String::as_str) {
         Some("run") => cmd_run(rest),
         Some("check") => cmd_check(rest),
+        Some("fmt") => cmd_fmt(rest),
         Some("explain") => cmd_explain(rest),
         Some("world") => cmd_world(rest),
         Some("replay") => cmd_replay(rest),
