@@ -23,7 +23,16 @@ fn all_examples_run() {
         let src = std::fs::read_to_string(&path).unwrap();
         let prog = weltra_syntax::parse(&src).unwrap();
         round_trips(&name, &prog);
-        let findings = weltra_runtime::check::check(&prog);
+        // an example that demonstrates an error names the warning it expects
+        let expected: Vec<&str> = src
+            .lines()
+            .filter_map(|l| l.trim().strip_prefix("# expect-check:"))
+            .flat_map(|l| l.split(',').map(str::trim))
+            .collect();
+        let findings: Vec<_> = weltra_runtime::check::check(&prog)
+            .into_iter()
+            .filter(|d| !expected.contains(&d.code))
+            .collect();
         assert!(
             findings.is_empty(),
             "{name}: `weltra check` reports {:?}",

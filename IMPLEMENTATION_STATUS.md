@@ -28,11 +28,12 @@ sessions: read it first.
 | Declared function units `fn f(d: km) -> [km/h]` (E0217, W0217) | done | parser, semantics and check tests; static/runtime agreement cases; used in `units_and_uncertainty.wlt` |
 | Unit variables `fn add(a: 'u, b: 'u) -> 'u` (E0111, E0217, W0217) | done | solver unit test; parser, semantics and check tests; static/runtime agreement cases |
 | Unit-variable bodies checked once for all units (W0219) | done | check unit test |
+| Static effect check of world definitions through functions (W0601, W0602) | done | check unit test; static/runtime agreement cases; example with `# expect-check` |
 | CLI: run, check, explain, replay, world list (text and `--json`)/compare, repl | done | 6 CLI integration tests; golden test recording stdout, stderr and exit code of every command on every example (`WELTRA_BLESS=1` to accept changes) |
 | Examples (9) | run in tests | `tests/examples.rs` |
 | Benchmarks | measured | BENCHMARKS.md |
 
-Totals at last run: 97 tests passing, 0 failing; `cargo clippy --all-targets`
+Totals at last run: 98 tests passing, 0 failing; `cargo clippy --all-targets`
 reports no warnings; `cargo fmt` clean; no `unsafe` code.
 
 ## Build
@@ -49,8 +50,9 @@ session is working inside it.
 
 ## Backlog, in priority order
 
-1. Static types and effect rows; inferred unit signatures for functions
-   that declare none.
+1. Static arity check of calls (E0321 before run time), then base types
+   with inference; effect annotations on `fn` and effects of function
+   values; inferred unit signatures for functions that declare none.
 
 ## Blocked / needs the owner
 

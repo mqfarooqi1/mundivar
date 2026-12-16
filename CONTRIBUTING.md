@@ -22,6 +22,9 @@ Thank you for your interest.
    If a change alters what a command prints, the golden test fails; run
    `WELTRA_BLESS=1 cargo test -p weltra-cli --test golden`, then review the
    diff of `crates/weltra-cli/tests/golden/` before committing it.
+   Every example must pass `weltra check` cleanly; an example that shows
+   an error on purpose lists the warnings it expects in a comment line
+   `# expect-check: W0601`.
 5. Record significant design decisions in `docs/adr/`.
 
 ## Error codes

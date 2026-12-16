@@ -7,7 +7,9 @@ No dates are promised. Items move to IMPLEMENTATION_STATUS.md when done and test
 
 ## 0.4 — types
 - Static types with inference; world types as records; override type and
-  unit preservation; effect rows.
+  unit preservation; effect rows (the static effect check of world
+  definitions is done; effect annotations and effects of function values
+  are not).
 
 ## Later
 - Correlated uncertain inputs (shared sample streams declared explicitly).

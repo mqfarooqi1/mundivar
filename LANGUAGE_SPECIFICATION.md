@@ -328,6 +328,15 @@ and lists the inputs by the swing of `t`. It shows no interactions.
 Distributions are not an effect: their samples are a deterministic function
 of the program seed and source position.
 
+`weltra check` finds these failures before the program runs. For each
+world's own definitions it collects the effects they can reach, through
+named functions at any depth, and warns when the world (with its ancestors)
+does not grant them: W0601 predicts E0601 and W0602 predicts E0602. A
+definition whose value is a function is skipped, since defining it runs
+nothing; `do x = e` is checked against the parent world, where it runs.
+Not covered: metrics, `e in w` expressions, and functions passed around as
+values other than through a direct call.
+
 ## 12. Builtins
 
 `print len sum mean min max abs round sqrt floor ceil range map filter reduce
@@ -359,6 +368,8 @@ line with a caret, and a hint where one helps.
 | E0720–E0725 | publishing and loading worlds |
 | W0301 | `weltra check`: a name never defined anywhere |
 | W0210, W0211, W0216, W0217 | `weltra check`: a unit mismatch that fails with E0210, E0211, E0216 or E0217 if that line runs in that world |
+| W0601 | `weltra check`: a world definition reaches an effect (`read_file`, `write_file`, `random`) that the world does not permit; predicts E0601 |
+| W0602 | `weltra check`: a world definition reaches `now()` in a world without `asof`; predicts E0602 |
 | W0219 | `weltra check`: a function with unit variables whose body works only for some units (a signature problem; it fails at run time only for the units that clash) |
 | W0311 | `weltra check`: a function compared across a world that lacks one of its parameters (E0311 at run time) |
 | W0312 | `weltra check`: a function, metric, bundle or plain value used where a world is expected |

@@ -499,6 +499,23 @@ fn static_warnings_match_runtime_errors() {
             "W0210",
             "E0210",
         ),
+        ("world b:\n    x = random()\nshow b.x\n", "W0601", "E0601"),
+        (
+            "fn noisy() = random()\nworld b:\n    x = noisy()\nshow b.x\n",
+            "W0601",
+            "E0601",
+        ),
+        ("world b:\n    t = now()\nshow b.t\n", "W0602", "E0602"),
+        (
+            "fn load(p) = read_file(p)\nworld b:\n    s = load(\"none.txt\")\nshow b.s\n",
+            "W0601",
+            "E0601",
+        ),
+        (
+            "world b:\n    w = write_file(\"none-written.txt\", 1)\nshow b.w\n",
+            "W0601",
+            "E0601",
+        ),
     ];
     for (src, warning, error) in cases {
         let found: Vec<&str> = weltra_runtime::check::check(&weltra_syntax::parse(src).unwrap())

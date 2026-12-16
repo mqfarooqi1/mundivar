@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- `weltra check` warns when a world definition reaches an effect the world
+  does not permit, directly or through named functions: W0601 (file access,
+  `random` without `seed`), W0602 (`now()` without `asof`). Examples that
+  demonstrate an error declare the warning with `# expect-check: CODE`.
+
 - `weltra check` follows each function with unit variables once with the
   variables as arbitrary units, and reports bodies that hold only for some
   units (W0219).

@@ -115,7 +115,11 @@ test-suite.
    an override must keep the overridden type and unit.
 4. **Effect rows.** Functions carry the effects they may perform, in the
    spirit of Koka, so that "this world may not write files" becomes a
-   check-time error rather than E0601 at run time.
+   check-time error rather than E0601 at run time. *First step done:*
+   `weltra check` computes the effects a world definition reaches through
+   named functions and warns (W0601, W0602; LANGUAGE_SPECIFICATION.md §11).
+   Still to do: effects of functions passed as values, written effect
+   annotations on `fn`, and making the check an error rather than a warning.
 
 Each step will be specified here, with tests, before it is described as
 implemented.

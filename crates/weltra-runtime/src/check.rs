@@ -184,6 +184,10 @@ struct WorldInfo {
     parent: Option<String>,
     /// name -> (expression, is an intervention `do x = e`)
     defs: HashMap<String, (Rc<Expr>, bool)>,
+    /// capabilities granted by `allow` in this world itself
+    allow: HashSet<String>,
+    seed: bool,
+    asof: bool,
 }
 
 #[derive(Clone, Default)]
@@ -322,6 +326,7 @@ impl Units {
         };
         let add_world = |u: &mut Units, name: &str, parent: Option<String>, items: &[WorldItem]| {
             let mut defs = HashMap::new();
+            let (mut allow, mut seed, mut asof) = (HashSet::new(), false, false);
             for it in items {
                 match it {
                     WorldItem::Bind { name, expr, .. } => {
@@ -330,13 +335,25 @@ impl Units {
                     WorldItem::Intervene { name, expr, .. } => {
                         defs.insert(name.clone(), (expr.clone(), true));
                     }
-                    _ => {}
+                    WorldItem::Allow(caps, _) => allow.extend(caps.iter().cloned()),
+                    WorldItem::Seed(_) => seed = true,
+                    WorldItem::Asof(_) => asof = true,
+                    WorldItem::Assume(_) => {}
                 }
             }
             if !u.worlds.contains_key(name) {
                 u.order.push(name.to_string());
             }
-            u.worlds.insert(name.to_string(), WorldInfo { parent, defs });
+            u.worlds.insert(
+                name.to_string(),
+                WorldInfo {
+                    parent,
+                    defs,
+                    allow,
+                    seed,
+                    asof,
+                },
+            );
         };
         for s in &prog.stmts {
             match &s.kind {
@@ -1244,7 +1261,139 @@ impl Units {
         }
         self.stmts(&prog.stmts);
         self.check_polymorphic_bodies(prog);
+        self.check_effects();
         self.out
+    }
+
+    /// The effects a name's call performs: a builtin's own effect, or every
+    /// effect a user function's body can reach, with the builtin it comes from.
+    fn effects_of_name(&self, n: &str, seen: &mut HashSet<String>) -> Vec<(&'static str, String)> {
+        let body: Option<FnDef> = if let Some(f) = self.fns.get(n) {
+            Some((**f).clone())
+        } else if let Some(e) = self.globals.get(n) {
+            match &e.kind {
+                ExprKind::Lambda(f) => Some((**f).clone()),
+                _ => return Vec::new(),
+            }
+        } else if self.assigned.contains(n) {
+            return Vec::new();
+        } else {
+            let kind = match n {
+                "read_file" | "load_csv" | "load_world" => "fs_read",
+                "write_file" => "fs_write",
+                "random" => "random",
+                "now" => "clock",
+                _ => return Vec::new(),
+            };
+            return vec![(kind, n.to_string())];
+        };
+        let f = body.expect("set above");
+        if !seen.insert(n.to_string()) {
+            return Vec::new();
+        }
+        let mut names = Names::default();
+        names.func(&f);
+        let mut out = Vec::new();
+        for (u, _) in &names.uses {
+            // names the function binds itself (parameters, locals) are not calls
+            if names.defined.contains(u) && u != n {
+                continue;
+            }
+            for e in self.effects_of_name(u, seen) {
+                if !out.contains(&e) {
+                    out.push(e);
+                }
+            }
+        }
+        out
+    }
+
+    fn world_grants(&self, w: &str, what: &str) -> bool {
+        let mut cur = Some(w.to_string());
+        let mut steps = 0;
+        while let Some(c) = cur {
+            let Some(info) = self.worlds.get(&c) else { break };
+            let ok = match what {
+                "seed" => info.seed,
+                "asof" => info.asof,
+                cap => info.allow.contains(cap),
+            };
+            if ok {
+                return true;
+            }
+            cur = info.parent.clone();
+            steps += 1;
+            if steps > 10_000 {
+                break;
+            }
+        }
+        false
+    }
+
+    /// Effects a world's own definitions perform that the world does not
+    /// permit: W0601 predicts E0601, W0602 predicts E0602. A definition that
+    /// is itself a function value is not run by being defined, so it is
+    /// skipped; an intervention `do x = e` runs in the parent world.
+    fn check_effects(&mut self) {
+        for w in self.order.clone() {
+            let Some(info) = self.worlds.get(&w) else { continue };
+            let mut defs: Vec<(String, Rc<Expr>, bool)> =
+                info.defs.iter().map(|(n, (e, i))| (n.clone(), e.clone(), *i)).collect();
+            defs.sort_by_key(|(_, e, _)| e.span.start);
+            let parent = info.parent.clone();
+            for (_, e, intervene) in defs {
+                if matches!(e.kind, ExprKind::Lambda(_)) {
+                    continue;
+                }
+                let at = if intervene {
+                    match &parent {
+                        Some(p) => p.clone(),
+                        None => continue,
+                    }
+                } else {
+                    w.clone()
+                };
+                let mut names = Names::default();
+                names.expr(&e);
+                for (u, span) in names.uses {
+                    if names.defined.contains(&u) || self.find_def(Some(at.clone()), &u).is_some() {
+                        continue;
+                    }
+                    for (kind, via) in self.effects_of_name(&u, &mut HashSet::new()) {
+                        let through = if via == u {
+                            format!("`{u}`")
+                        } else {
+                            format!("`{u}` (through `{via}`)")
+                        };
+                        let ctx = Ctx::in_world(Some(at.clone()));
+                        match kind {
+                            "random" if !self.world_grants(&at, "seed") => self.warn(
+                                "W0601",
+                                span,
+                                format!("{through} uses effect `random` without a seed"),
+                                &ctx,
+                                &format!("add a line `seed 42` under `world {at}:` so results are reproducible; this fails when the line runs"),
+                            ),
+                            "clock" if !self.world_grants(&at, "asof") => self.warn(
+                                "W0602",
+                                span,
+                                format!("{through} reads the clock with no fixed time"),
+                                &ctx,
+                                &format!("add a line `asof \"2026-01-01\"` under `world {at}:`; this fails when the line runs"),
+                            ),
+                            "fs_read" | "fs_write" if !self.world_grants(&at, kind) => self.warn(
+                                "W0601",
+                                span,
+                                format!("{through} uses effect `{kind}`, which is not permitted"),
+                                &ctx,
+                                &format!("worlds are isolated by default; add `allow {kind}` to `{at}` (or an ancestor) if this is intended; this fails when the line runs"),
+                            ),
+                            _ => {}
+                        }
+                    }
+                }
+            }
+        }
     }
 
     /// Follow each function that declares unit variables once with every
@@ -1479,9 +1628,28 @@ mod tests {
     }
 
     #[test]
+    fn world_effects_are_checked_through_functions() {
+        // granted by the world or an ancestor: quiet
+        let ok = "fn noisy(x) = x + random()\nworld a:\n    seed 1\n    asof \"2026-01-01\"\n    allow fs_read\nworld b from a:\n    x = noisy(1)\n    t = now()\n    s = read_file(\"f\")\n";
+        assert!(codes(ok).is_empty(), "{:?}", codes(ok));
+        // a stored function value does not run when defined
+        assert!(codes("world a:\n    f = fn() = random()\n").is_empty());
+        // a parameter that shadows a builtin is not the builtin
+        assert!(codes("fn f(now) = now\nworld a:\n    x = f(1)\n").is_empty());
+        // through two functions, and recursion terminates
+        assert_eq!(
+            codes("fn g(n) = if n > 0 then g(n - 1) else random()\nfn f() = g(3)\nworld a:\n    x = f()\n"),
+            vec!["W0601"]
+        );
+        // an intervention runs in the parent world, which grants the seed
+        assert!(codes("world a:\n    seed 1\n    x = 1\nworld b from a:\n    do x = random()\n").is_empty());
+        assert_eq!(codes("world a:\n    t = now()\n"), vec!["W0602"]);
+    }
+
+    #[test]
     fn unknown_values_never_warn() {
         // values whose units need running the program are accepted silently
-        let src = "x = 1 usd\nx = 2\nshow x + 1\nworld a:\n    r = load_csv(\"f.csv\")\n    s = sum(r.v) + 1 usd\n    t = if r == none then 1 usd else 2\n    u = t + 1\n";
+        let src = "x = 1 usd\nx = 2\nshow x + 1\nworld a:\n    allow fs_read\n    r = load_csv(\"f.csv\")\n    s = sum(r.v) + 1 usd\n    t = if r == none then 1 usd else 2\n    u = t + 1\n";
         assert!(codes(src).is_empty(), "{:?}", codes(src));
     }
 

@@ -94,7 +94,9 @@ its attribution output states that it makes no causal claim.
 
 **Leijen. "Koka: Programming with Row-Polymorphic Effect Types." MSFP 2014.**
 [known] Effect systems that track what a function may do. Weltra enforces
-effects dynamically per world; a static effect system is on the roadmap.
+effects dynamically per world, and `weltra check` infers the effects a world
+definition reaches through named functions (W0601, W0602). There are no
+effect types or row polymorphism yet.
 
 ## 8. Versioned data and code
 
