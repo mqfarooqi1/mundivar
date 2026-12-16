@@ -112,6 +112,24 @@ fn find_comments(src: &str, tokens: &[crate::lexer::Token]) -> Vec<Comment> {
     out
 }
 
+/// Every comment as (line, text without the leading `#` and one space,
+/// whether it stands on a line of its own), in order. Used by `weltra doc`.
+pub fn line_comments(src: &str) -> Result<Vec<(u32, String, bool)>, Diagnostic> {
+    let tokens = crate::lexer::lex(src)?;
+    Ok(find_comments(src, &tokens)
+        .into_iter()
+        .map(|c| {
+            let own = src[..c.start].rsplit('\n').next().is_some_and(|b| b.trim().is_empty());
+            let t = c.text.trim_start_matches('#');
+            (
+                c.line,
+                t.strip_prefix(' ').unwrap_or(t).trim_end_matches('\r').to_string(),
+                own,
+            )
+        })
+        .collect())
+}
+
 fn blank_lines(src: &str) -> HashSet<u32> {
     src.split('\n')
         .enumerate()

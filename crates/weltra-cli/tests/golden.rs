@@ -91,6 +91,7 @@ fn every_command_matches_its_golden_output() {
         let file = format!("examples/{ex}.wlt");
         add(&format!("run_{ex}"), &["run", &file], "");
         add(&format!("check_{ex}"), &["check", &file], "");
+        add(&format!("doc_{ex}"), &["doc", &file], "");
     }
     add("run_stats", &["run", "examples/mvp_profit.wlt", "--stats"], "");
     add(

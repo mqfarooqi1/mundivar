@@ -3,6 +3,7 @@
 pub mod attribution;
 pub mod builtins;
 pub mod check;
+pub mod doc;
 pub mod evidence;
 pub mod hash;
 pub mod interp;

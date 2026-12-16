@@ -1,0 +1,23 @@
+$ weltra doc examples/queries.wlt
+--- stdout ---
+# queries.wlt
+
+Queries read like SQL and run inside worlds like any other definition.
+
+## Worlds
+
+1 in all: `regions`.
+
+### `regions`
+
+| Name | Definition |
+|---|---|
+| `rows` | `load_csv("examples/data/orders_synthetic.csv")` |
+| `net` | `from rows select region, revenue = orders * avg_value, return_rate = returns / orders order by revenue desc` |
+| `best` | `from net where return_rate < 3% select region, revenue limit 2` |
+
+Permits `fs_read`.
+
+`weltra check` finds nothing to report.
+--- stderr ---
+--- exit 0 ---

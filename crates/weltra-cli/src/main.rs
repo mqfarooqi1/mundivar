@@ -14,6 +14,8 @@ USAGE:
                                          also prints each function's inferred units
     weltra fmt [--check] <file.wlt>...   lay files out in the one Weltra style, in place;
                                          --check lists the files that would change
+    weltra doc <file.wlt> [-o <out.md>]  describe the program's worlds, functions and
+                                         questions as Markdown, without running it
     weltra explain <file.wlt>            run, then print the evidence log as JSON
     weltra world list <file.wlt> [--json]
                                          run, then list the worlds it declared
@@ -200,6 +202,39 @@ fn cmd_fmt(args: &[String]) -> ExitCode {
     } else {
         ExitCode::SUCCESS
     }
+}
+
+fn cmd_doc(args: &[String]) -> ExitCode {
+    let (file, out) = match args {
+        [file] => (file, None),
+        [file, flag, out] if flag == "-o" => (file, Some(out)),
+        _ => return usage_error("`doc` needs one file, and optionally `-o <out.md>`"),
+    };
+    let src = match read_source(file) {
+        Ok(s) => s,
+        Err(c) => return c,
+    };
+    let title = std::path::Path::new(file)
+        .file_name()
+        .map_or_else(|| file.clone(), |n| n.to_string_lossy().into_owned());
+    let page = match weltra_runtime::doc::document(&src, &title) {
+        Ok(p) => p,
+        Err(d) => {
+            eprint!("{}", d.render(&src, file));
+            return ExitCode::from(1);
+        }
+    };
+    match out {
+        None => print!("{page}"),
+        Some(path) => {
+            if let Err(e) = std::fs::write(path, &page) {
+                eprintln!("error: cannot write `{path}`: {e}");
+                return ExitCode::from(1);
+            }
+            println!("wrote {path}");
+        }
+    }
+    ExitCode::SUCCESS
 }
 
 fn cmd_explain(args: &[String]) -> ExitCode {
@@ -410,6 +445,7 @@ fn real_main() -> ExitCode {
         Some("run") => cmd_run(rest),
         Some("check") => cmd_check(rest),
         Some("fmt") => cmd_fmt(rest),
+        Some("doc") => cmd_doc(rest),
         Some("explain") => cmd_explain(rest),
         Some("world") => cmd_world(rest),
         Some("replay") => cmd_replay(rest),

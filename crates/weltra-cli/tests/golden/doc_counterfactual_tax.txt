@@ -1,0 +1,48 @@
+$ weltra doc examples/counterfactual_tax.wlt
+--- stdout ---
+# counterfactual_tax.wlt
+
+A counterfactual: what if the tax rate rose, with demand responding to price?
+
+## Worlds
+
+3 in all: `baseline`, `higher_tax` (from `baseline`), `fixed_demand` (from `higher_tax`).
+
+### `baseline`
+
+| Name | Definition |
+|---|---|
+| `base_price` | `50` |
+| `tax_rate` | `10%` |
+| `price` | `base_price * (1 + tax_rate)` |
+| `demand` | `1000 - 8 * price` |
+| `revenue` | `price * demand` |
+
+### `higher_tax`, from `baseline`
+
+`with` derives a new world; `baseline` itself never changes.
+
+| Name | Definition | Was, in `baseline` |
+|---|---|---|
+| `tax_rate` | `20%` | `10%` |
+
+Inherits 4 other definitions from `baseline` unchanged.
+
+### `fixed_demand`, from `higher_tax`
+
+`do` pins a value (an intervention): demand is held at 560 whatever the price.
+
+| Name | Definition | Was, in `higher_tax` |
+|---|---|---|
+| `demand` | held at `560` (`do`) | `1000 - 8 * price` |
+
+Inherits 4 other definitions from `higher_tax` unchanged.
+
+## Questions asked
+
+- How does `revenue` differ across `baseline`, `higher_tax`?
+- How does `revenue` differ across `baseline`, `higher_tax`, `fixed_demand`?
+
+`weltra check` finds nothing to report.
+--- stderr ---
+--- exit 0 ---

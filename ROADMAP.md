@@ -54,8 +54,9 @@ Weltra 1.0 is done when all of these hold:
 - ~~`weltra fmt`, comment-preserving, idempotent, tested on every example and
   every site sample~~ (done; the examples are kept formatted by a test).
 - Language server and editor highlighting.
-- `weltra doc`: a page per program listing its worlds, what each changes, and
-  the questions (`compare`, `explain`, `sensitivity`) it asks.
+- ~~`weltra doc`: a page per program listing its worlds, what each changes, and
+  the questions (`compare`, `explain`, `sensitivity`) it asks~~ (done; golden
+  pages for every example).
 
 ## 0.6 — real models
 - Correlated uncertain inputs (shared sample streams declared explicitly).

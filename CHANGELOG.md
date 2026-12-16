@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- `weltra doc <file> [-o <out.md>]` writes a Markdown page describing a
+  program without running it: each world and what it changes from its
+  parent, merged worlds, functions with inferred units and declared effects,
+  metrics, units and bundles, the questions the program asks, its checks, and
+  what `weltra check` finds. A comment above a world, definition or function
+  (or at the end of its line) becomes its description.
+
 - `weltra fmt [--check] <file>...` lays programs out in the one Weltra style,
   keeping comments and literals as written. It re-parses its output and
   refuses (E0901) rather than change what a program means. A multi-line

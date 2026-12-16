@@ -1,0 +1,32 @@
+$ weltra doc examples/effects_isolation.wlt
+--- stdout ---
+# effects_isolation.wlt
+
+Worlds are isolated: effects need explicit permission inside them.
+
+## Worlds
+
+2 in all: `scenario`, `leaky` (from `scenario`).
+
+### `scenario`
+
+| Name | Definition |
+|---|---|
+| `rate` | `3` |
+| `noise` | `random()` |
+
+Random seed `7`.
+
+### `leaky`, from `scenario`
+
+| Name | Definition | Was, in `scenario` |
+|---|---|---|
+| `report` | `write_file("out.txt", "x")` | new |
+
+Inherits 2 other definitions from `scenario` unchanged.
+
+## What `weltra check` reports
+
+- warning W0601 (line 15): `write_file` uses effect `fs_write`, which is not permitted in world `leaky`
+--- stderr ---
+--- exit 0 ---

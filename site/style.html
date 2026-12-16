@@ -196,6 +196,13 @@ world current:
       <tr><td>Query clauses on their own lines, indented under <code>from</code></td><td><code>from sales</code> / <code>    where …</code></td><td>one long line</td></tr>
     </tbody>
   </table>
+  <h2>Comments that become documentation</h2>
+  <p>Put a comment directly above a world, a definition or a function, or at the end of its line,
+  and <code>weltra doc file.wlt</code> uses it as that item's description. The comment block that
+  opens the file becomes the page's introduction. The page also lists what each world changes
+  from its parent, each function's units as inferred from its body, and the questions the program
+  asks, all without running it.</p>
+
   <h2>Letting the tool do it</h2>
   <p><code>weltra fmt file.wlt</code> rewrites a file in this layout, in place:
   four-space blocks, one statement per line, single spaces around operators and after commas,
