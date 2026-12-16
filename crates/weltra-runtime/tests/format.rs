@@ -81,7 +81,10 @@ fn every_program_formats_stably_and_runs_the_same() {
             )),
             Err(d) => failures.push(format!("{name}: the formatted text fails: {} {}", d.code, d.message)),
         }
-        if printed(src) != printed(&once) {
+        // programs that write files are formatted and re-parsed but not run,
+        // so the test leaves nothing behind
+        let writes = src.contains("publish ") || src.contains("write_file(");
+        if !writes && printed(src) != printed(&once) {
             failures.push(format!("{name}: prints differently after formatting\n{once}"));
         }
     }
