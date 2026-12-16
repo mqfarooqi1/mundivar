@@ -48,9 +48,7 @@ session is working inside it.
 
 ## Backlog, in priority order
 
-1. Literature survey of scenario-modelling and uncertainty DSLs before any
-   novelty claim (NOVELTY_ASSESSMENT.md). Needs web research time.
-2. Static types and effect rows; check unit-polymorphic bodies once for
+1. Static types and effect rows; check unit-polymorphic bodies once for
    all units rather than per call.
 
 ## Blocked / needs the owner

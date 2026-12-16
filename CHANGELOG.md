@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Literature survey (RESEARCH_AND_PRIOR_ART.md §12–17): scenario and
+  decision-modelling tools, variational execution, multiverse analysis,
+  uncertain values, probabilistic databases, provenance. NOVELTY_ASSESSMENT.md
+  moves units-with-uncertainty to prior art.
+
 - Unit variables in signatures, `fn rate(t: 'u, d: s) -> ['u/s]`, solved per
   call at run time and by `weltra check` (E0111, E0217, W0217). A call with
   several wrong arguments now gets one warning, for the first, as at run time.

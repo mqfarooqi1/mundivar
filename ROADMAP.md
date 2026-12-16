@@ -17,5 +17,7 @@ No dates are promised. Items move to IMPLEMENTATION_STATUS.md when done and test
 - Data connectors beyond CSV, each behind a capability.
 - Language server: diagnostics, hover showing a value's evidence.
 - Bytecode interpreter if benchmarks show the tree walker is the bottleneck.
-- Literature survey of scenario-modelling and uncertainty languages to settle
-  the novelty question (NOVELTY_ASSESSMENT.md).
+- Extend the literature survey to the tools it skipped (@RISK, Crystal Ball,
+  Excel scenarios, Modelica, stochastic programming) and run Analytica and
+  Vensim on Weltra's examples rather than reading their documentation
+  (RESEARCH_AND_PRIOR_ART.md §17).

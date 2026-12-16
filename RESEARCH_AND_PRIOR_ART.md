@@ -1,9 +1,12 @@
 # Research and prior art
 
 Each reference is marked **[verified]** (bibliographic details checked against
-a publisher or index page during this project, December 2026) or **[known]**
-(well-established work cited from general knowledge; details not re-checked).
-No reference here was invented; if you find an error, please open an issue.
+a publisher or index page during this project, December 2026), **[indexed]**
+(details taken from publisher, index, author or vendor pages returned by web
+searches on 2026-12-16; the full text was not read, so descriptions rest on
+abstracts and documentation) or **[known]** (well-established work cited from
+general knowledge; details not re-checked). No reference here was invented;
+if you find an error, please open an issue.
 
 ## 1. Closest prior art: first-class worlds
 
@@ -104,14 +107,31 @@ sets of definitions.
 ## 9. Units of measure
 
 **Kennedy. "Types for Units-of-Measure: Theory and Practice." Central European
-Functional Programming School (CEFP 2009), LNCS 6299, Springer, 2010.** [known]
+Functional Programming School (CEFP 2009), Revised Selected Papers, LNCS 6299,
+Springer, 2010, pp. 268–305. DOI 10.1007/978-3-642-17685-2_8.** [indexed]
 The design behind F#'s units of measure: units checked statically, with
-inference. Weltra 0.2 applies the same dimensional rules (equal units for
-`+`, exponents add under `*`) but only **at run time**; static inference is
-on the roadmap.
+inference and unit polymorphism. Weltra applies the same dimensional rules
+(equal units for `+`, exponents add under `*`) at run time, and `weltra
+check` infers units per world without running the program. Its unit
+variables (`fn add(a: 'u, b: 'u) -> 'u`) follow Kennedy's idea that units
+form a free abelian group, but are solved per call rather than by
+type inference over the whole program.
+
+**Chambers, Erwig. "Automatic detection of dimension errors in
+spreadsheets." Journal of Visual Languages and Computing 20(4):269–283,
+2009.** [indexed] Dimension inference over spreadsheet formulas, the closest
+precedent for checking units in a spreadsheet-like, definition-based model.
+
+**McKeever, Bennich-Björkman, Salah. "Unit of measurement libraries, their
+popularity and suitability." Software: Practice and Experience 51(4), 2021.
+DOI 10.1002/spe.2926.** [indexed] A survey of 38 open-source unit libraries
+and 91 practitioners; it argues that units see little use unless the
+language or IDE supports them, which is the case Weltra makes by building
+them in.
 
 The Frink language and the Python library Pint [known] attach units to
-values at run time and also convert between them. Weltra does not convert.
+values at run time and convert between them, as Weltra's `unit` definitions
+and `as` do.
 
 ## 10. Uncertain values
 
@@ -140,12 +160,119 @@ analysis; variance-based (Sobol) indices are the usual global alternative
   dplyr verbs and PRQL's pipelined queries [known]. Weltra's
   `from … where … select` order (source first) is closest to LINQ and PRQL.
 
-## 12. Gaps this project did not research
+## 12. Scenario and decision-modelling tools (survey, 2026-12-16)
 
-No systematic survey of scenario-modelling DSLs in finance and operations
-research (e.g. algebraic modelling languages), or of uncertainty-aware
-spreadsheet languages, was done. Such tools likely offer scenario comparison
-and Monte Carlo propagation; a fair novelty claim needs that survey.
+**Analytica** (Lumina Decision Systems) [indexed: vendor documentation and
+Wikipedia]. Models are influence diagrams of named variables with
+definitions; uncertain inputs are propagated by Monte Carlo, Latin hypercube
+or Sobol sampling; it offers parametric analysis, range sensitivity
+(tornado) and *importance analysis* (how much output uncertainty each input
+explains); each variable has a units attribute. This is the closest existing
+tool to Weltra's mix of definitions, uncertainty and sensitivity. Whether
+Analytica *checks* units for consistency was not established.
+
+**Causal** (causal.app) [indexed: vendor documentation]. A financial
+modelling product where an input written as a range (`0 to 100`) makes the
+whole model run as a Monte Carlo simulation, and scenarios are set up and
+compared side by side.
+
+**Vensim** [indexed: vendor documentation and an MIT course checklist] and
+**Stella/iThink** [indexed: vendor documentation]. System-dynamics tools that
+check equations for unit consistency; Vensim also runs Monte Carlo
+("multivariate sensitivity") simulations over parameter ranges. So **unit
+checking and Monte Carlo propagation in one modelling tool are prior art.**
+
+**AIMMS** [indexed: language reference] checks unit consistency of
+definitions in an algebraic modelling language. **GAMS GUSS** — Bussieck,
+Ferris, Lohmann, "GUSS: Solving Collections of Data Related Models Within
+GAMS", in Kallrath (ed.), *Algebraic Modeling Systems*, Springer, 2012,
+pp. 35–56, DOI 10.1007/978-3-642-23592-4_3 [indexed] — solves a collection
+of scenarios that share one model and differ in data, and stores chosen
+results per scenario.
+
+**Squiggle** (Quantified Uncertainty Research Institute) [indexed: project
+repository and announcements] is an estimation language ("Guesstimate as a
+programming language") for writing and combining distributions, explicitly
+not an inference language — the same niche as Weltra's `+-` and
+distribution builtins.
+
+What none of these was found to offer, from the documentation read:
+scenarios as first-class values that inherit from each other, a comparison
+that reports which changed definitions a result actually read, Shapley
+attribution of a difference to changed definitions, or per-scenario effect
+permissions. The survey read documentation, not the products themselves.
+
+## 13. Variation and multiverse analysis
+
+**Erwig, Walkingshaw. "The Choice Calculus: A Representation for Software
+Variation." ACM TOSEM 21(1), article 6, 2011.** [indexed] A formal language
+for variation (choices between alternatives inside one artifact), proposed as
+a lambda-calculus-like foundation for variation research.
+
+**Meinicke, Wong, Kästner, Thüm, Saake. "On Essential Configuration
+Complexity: Measuring Interactions in Highly-Configurable Systems." ASE
+2016.** [indexed] and **Meinicke, Wong, Kästner, Saake. "Understanding
+Differences among Executions with Variational Traces." arXiv 1807.03837,
+2018.** [indexed] *Variational execution* runs many configurations at once,
+sharing the common work, and explains how executions differ. This is close to
+two Weltra ideas — reuse across variants and explaining a difference between
+runs — at the level of program configurations rather than model definitions.
+
+**Liu, Kale, Althoff, Heer. "Boba: Authoring and Visualizing Multiverse
+Analyses." IEEE TVCG, 2021 (IEEE VIS 2020). DOI
+10.1109/TVCG.2020.3028985.** [indexed] A DSL in which an analysis is written
+once with local alternatives; every combination is run and the results are
+viewed together. Comparable to Weltra's worlds as named alternatives, though
+Boba enumerates combinations of decisions rather than deriving scenarios from
+one another.
+
+## 14. Uncertain values in a general-purpose language
+
+**Bornholt, Mytkowicz, McKinley. "Uncertain<T>: A First-Order Type for
+Uncertain Data." ASPLOS 2014, pp. 51–65. DOI 10.1145/2541940.2541958.**
+[indexed] A type for probability distributions in an ordinary language,
+evaluated lazily by sampling, with hypothesis tests deciding conditionals.
+The closest precedent for Weltra's uncertain values as ordinary values;
+Weltra uses a fixed sample count and does not test hypotheses.
+
+**Goodman, Mansinghka, Roy, Bonawitz, Tenenbaum. "Church: a language for
+generative models." UAI 2008, pp. 220–229.** [indexed] A probabilistic
+programming language with inference (`query`), which Weltra does not attempt.
+
+## 15. Possible worlds and what-if in databases
+
+**Huang, Antova, Koch, Olteanu. "MayBMS: a probabilistic database management
+system." SIGMOD 2009 (demo), pp. 1071–1074.** [indexed] A probabilistic
+database is a weighted set of possible worlds over one schema, stored
+compactly. The word "world" is shared with Weltra; the meaning differs
+(MayBMS's worlds are alternatives with probabilities, queried together).
+
+**Campbell, Arab, Glavic. "Efficient Answering of Historical What-if
+Queries." SIGMOD 2022.** [indexed] (Mahif) answers "what if this past
+transaction had been different?" by replaying a database's history, using
+provenance and slicing to skip what cannot be affected — the same
+question as `compare` asked of a transaction log.
+
+## 16. Provenance in programming languages
+
+**Acar, Ahmed, Cheney, Perera. "A Core Calculus for Provenance." Journal of
+Computer Security 21:919–969, 2013 (earlier version at POST 2012).**
+[indexed] Traces for a higher-order functional language that can be replayed
+and sliced. Weltra's evidence is a much shallower record (which definitions
+and sources were read), without traces or slicing.
+
+**Murta, Braganholo, Chirigati, Koop, Freire. "noWorkflow: Capturing and
+Analyzing Provenance of Scripts." IPAW 2014, LNCS, Springer. DOI
+10.1007/978-3-319-16462-5_6.** [indexed] Collects provenance of Python
+scripts without changing them, and diffs provenance between runs; compare
+`weltra replay` and the evidence log.
+
+## 17. What the survey did not cover
+
+Commercial Monte Carlo spreadsheet add-ins (@RISK, Crystal Ball), Excel's
+Scenario Manager and data tables, Modelica, and stochastic programming
+extensions of algebraic modelling languages were not examined. No product was
+installed or run; all statements about tools come from their documentation.
 
 ## Naming
 
