@@ -203,7 +203,21 @@ enum U {
     Num(Unit),
     /// A list whose elements all have this unit (`Other` when unknown or mixed).
     List(Box<U>),
+    /// a string, for certain
+    Str,
     Other,
+}
+
+impl U {
+    /// The runtime type this abstract value certainly has, if any.
+    fn kind(&self) -> Option<&'static str> {
+        match self {
+            U::Num(_) => Some("number"),
+            U::List(_) => Some("list"),
+            U::Str => Some("string"),
+            U::Other => None,
+        }
+    }
 }
 
 struct WorldInfo {
@@ -251,6 +265,43 @@ fn combine(a: &Unit, b: &Unit, sign: i32) -> Unit {
     let mut all = a.clone();
     all.extend(b.iter().map(|(n, e)| (n.clone(), e * sign)));
     norm(&all, 1)
+}
+
+/// The type error a binary operator certainly raises on these operands:
+/// arithmetic needs numbers (`+` also joins two strings or two lists), and
+/// ordering needs two numbers or two strings.
+fn operand_clash(op: BinOp, a: &U, b: &U) -> Option<(&'static str, String, &'static str)> {
+    let (x, y) = (a.kind()?, b.kind()?);
+    let verb = match op {
+        BinOp::Eq | BinOp::Ne => return None,
+        BinOp::Add if x == y => return None,
+        BinOp::Add => "add",
+        BinOp::Sub => "subtract",
+        BinOp::Mul => "multiply",
+        BinOp::Div | BinOp::FloorDiv | BinOp::Rem => "divide",
+        BinOp::Pow => "raise",
+        _ => {
+            if x == y && x != "list" {
+                return None;
+            }
+            let msg = format!("`{}` cannot order a {x} and a {y}", op.text());
+            return Some((
+                "W0206",
+                msg,
+                "only two numbers or two strings can be ordered; this fails when it runs",
+            ));
+        }
+    };
+    if x == "number" && y == "number" {
+        return None;
+    }
+    let msg = format!("`{}` cannot {verb} a {x} and a {y}", op.text());
+    let hint = if op == BinOp::Add {
+        "`+` adds numbers or joins two strings or two lists; write \"{x}\" to put a value in a string; this fails when it runs"
+    } else {
+        "only numbers support this operator; this fails when it runs"
+    };
+    Some(("W0205", msg, hint))
 }
 
 fn has_var(u: &Unit) -> bool {
@@ -658,7 +709,7 @@ impl Units {
                     let span = at.get(i).copied().unwrap_or(f.span);
                     self.warn("W0217", span, msg, ctx, "this fails with E0217 when it runs");
                 }
-                U::Other => {}
+                U::Str | U::Other => {}
             }
         }
         let bound = match numeric::match_units(&pairs) {
@@ -805,7 +856,7 @@ impl Units {
                     self.infer(e, &ctx);
                 }),
                 StmtKind::If { cond, then, els } => {
-                    self.infer(cond, &ctx);
+                    self.condition(cond, &ctx, "a condition must be true or false");
                     let mut a = locals.clone();
                     self.fn_block(&then.stmts, &mut a, world.clone(), returns);
                     let mut b = locals.clone();
@@ -833,7 +884,7 @@ impl Units {
                     self.fn_block(&body.stmts, &mut inner, world.clone(), returns);
                 }
                 StmtKind::For { var, iter, body } => {
-                    self.infer(iter, &ctx);
+                    self.loop_over(iter, &ctx);
                     locals.insert(var.clone(), U::Other);
                     self.widen(&body.stmts, locals);
                     let mut inner = locals.clone();
@@ -860,6 +911,41 @@ impl Units {
         }
     }
 
+    /// A type warning; skipped while a unit signature is inferred, where a
+    /// parameter's unit variable says nothing about its runtime type.
+    fn type_warn(&mut self, code: &'static str, span: Span, msg: String, ctx: &Ctx, hint: &str) {
+        if self.inferring.is_none() {
+            self.warn(code, span, msg, ctx, hint);
+        }
+    }
+
+    /// Infer a condition: a number, string or list is never true or false.
+    fn condition(&mut self, e: &Expr, ctx: &Ctx, what: &str) {
+        let u = self.infer(e, ctx);
+        if let Some(k) = u.kind() {
+            let msg = format!("{what}, but this is a {k}");
+            let hint = if k == "number" {
+                "compare explicitly, e.g. `x != 0` or `prob(x > 0) > 0.95`; this fails with E0203 (E0212 for an uncertain value) when it runs"
+            } else {
+                "compare explicitly, e.g. `len(xs) > 0`; this fails with E0203 when it runs"
+            };
+            self.type_warn("W0203", e.span, msg, ctx, hint);
+        }
+    }
+
+    /// Infer what a `for` loop walks over: a number cannot be looped over.
+    fn loop_over(&mut self, e: &Expr, ctx: &Ctx) {
+        if let U::Num(_) = self.infer(e, ctx) {
+            self.type_warn(
+                "W0204",
+                e.span,
+                "`for` cannot loop over a number".into(),
+                ctx,
+                "loop over a list, e.g. `for i in range(n)`; this fails with E0204 when it runs",
+            );
+        }
+    }
+
     fn is_world_name(&self, ctx: &Ctx, n: &str) -> bool {
         !ctx.locals.contains_key(n) && self.worlds.contains_key(n)
     }
@@ -867,14 +953,15 @@ impl Units {
     fn infer(&mut self, e: &Expr, ctx: &Ctx) -> U {
         match &e.kind {
             ExprKind::Int(_) | ExprKind::Float(_) => U::Num(Vec::new()),
-            ExprKind::Str(_) | ExprKind::Bool(_) | ExprKind::None | ExprKind::Lambda(_) => U::Other,
+            ExprKind::Str(_) => U::Str,
+            ExprKind::Bool(_) | ExprKind::None | ExprKind::Lambda(_) => U::Other,
             ExprKind::Interp(parts) => {
                 for p in parts {
                     if let StrPart::Expr(x) = p {
                         self.infer(x, ctx);
                     }
                 }
-                U::Other
+                U::Str
             }
             ExprKind::Ident(n) => self.lookup(ctx, n),
             ExprKind::Quantity(x, unit) => match (self.infer(x, ctx), self.normalize(unit)) {
@@ -922,9 +1009,24 @@ impl Units {
                 }
                 ua
             }
-            ExprKind::Unary(UnOp::Neg, a) | ExprKind::Track(a) => self.infer(a, ctx),
+            ExprKind::Unary(UnOp::Neg, a) => {
+                let ua = self.infer(a, ctx);
+                if matches!(ua, U::Str | U::List(_)) {
+                    let msg = format!("`-` cannot negate a {}", ua.kind().unwrap_or("value"));
+                    self.type_warn(
+                        "W0205",
+                        e.span,
+                        msg,
+                        ctx,
+                        "only numbers can be negated; this fails with E0205 when it runs",
+                    );
+                    return U::Other;
+                }
+                ua
+            }
+            ExprKind::Track(a) => self.infer(a, ctx),
             ExprKind::Unary(UnOp::Not, a) => {
-                self.infer(a, ctx);
+                self.condition(a, ctx, "`not` needs true or false");
                 U::Other
             }
             ExprKind::Index(a, b) => {
@@ -942,7 +1044,7 @@ impl Units {
             }
             ExprKind::Binary(op, a, b) => self.binary(*op, a, b, e.span, ctx),
             ExprKind::Cond(c, a, b) => {
-                self.infer(c, ctx);
+                self.condition(c, ctx, "a condition must be true or false");
                 let (ua, ub) = (self.infer(a, ctx), self.infer(b, ctx));
                 if ua == ub {
                     ua
@@ -1177,6 +1279,10 @@ impl Units {
 
     fn binary(&mut self, op: BinOp, a: &Expr, b: &Expr, span: Span, ctx: &Ctx) -> U {
         let (ua, ub) = (self.infer(a, ctx), self.infer(b, ctx));
+        if let Some((code, msg, hint)) = operand_clash(op, &ua, &ub) {
+            self.type_warn(code, span, msg, ctx, hint);
+            return U::Other;
+        }
         match op {
             BinOp::Add | BinOp::Sub | BinOp::Rem | BinOp::FloorDiv | BinOp::Lt | BinOp::Le | BinOp::Gt | BinOp::Ge => {
                 if let (U::Num(x), U::Num(y)) = (&ua, &ub) {
@@ -1348,18 +1454,18 @@ impl Units {
                     self.infer(e, &ctx);
                 }),
                 StmtKind::If { cond, then, els } => {
-                    self.infer(cond, &ctx);
+                    self.condition(cond, &ctx, "a condition must be true or false");
                     self.stmts(&then.stmts);
                     if let Some(e) = els {
                         self.stmts(&e.stmts);
                     }
                 }
                 StmtKind::While { cond, body } => {
-                    self.infer(cond, &ctx);
+                    self.condition(cond, &ctx, "a condition must be true or false");
                     self.stmts(&body.stmts);
                 }
                 StmtKind::For { iter, body, .. } => {
-                    self.infer(iter, &ctx);
+                    self.loop_over(iter, &ctx);
                     self.stmts(&body.stmts);
                 }
                 StmtKind::Compare { target, worlds } => {
@@ -1714,7 +1820,7 @@ pub fn signatures(prog: &Program) -> Vec<String> {
                 U::Num(r) => Some(subst(r, &sol)),
                 _ => None,
             },
-            U::Other => None,
+            U::Str | U::Other => None,
         };
         let used: HashSet<String> = eqs
             .iter()
@@ -1992,6 +2098,19 @@ mod tests {
             codes("world a:\n    x = abs()\nworld b from a:\n    y = 1\n"),
             vec!["W0321"]
         );
+    }
+
+    #[test]
+    fn certain_type_errors_are_found() {
+        assert_eq!(codes("show \"a\" + 1\n"), vec!["W0205"]);
+        assert_eq!(codes("show \"a\" < 1\n"), vec!["W0206"]);
+        assert_eq!(codes("if 1:\n    show 1\n"), vec!["W0203"]);
+        assert_eq!(codes("for i in 3:\n    show i\n"), vec!["W0204"]);
+        // what does run is quiet: joins, equality, loops over strings
+        let fine = "s = \"a\" + \"b\"\nxs = [1] + [2]\nshow s == 1\nshow \"a\" < \"b\"\nfor c in s:\n    show c\nfor x in xs:\n    show x\nif len(xs) > 0:\n    show s\n";
+        assert!(codes(fine).is_empty());
+        // unknown values never warn
+        assert!(codes("fn f(a, b) = a + b\nshow f(1, 2)\nshow f(\"x\", \"y\")\n").is_empty());
     }
 
     #[test]

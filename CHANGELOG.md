@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- `weltra check` finds type errors that are certain to happen: a number,
+  string or list used as a condition (W0203), a number looped over (W0204),
+  arithmetic on strings or lists other than joining two of a kind (W0205),
+  and ordering anything but two numbers or two strings (W0206).
+
 - `weltra check --signatures` prints each function's unit signature,
   inferred from its body (`fn speed(d: 'a, t: 'b) -> ['a/'b]`).
 

@@ -41,6 +41,8 @@ Weltra 1.0 is done when all of these hold:
   `sensitivity`~~ (done); functions stored in lists or records remain.
 
 ## 0.4 — types
+- ~~First slice: certain type errors~~ (done: W0203–W0206 predict E0203–E0206
+  for values known to be numbers, strings or lists).
 - Base types with inference (`int float bool str none list[T] record{…}
   fn(T…) -> U`), records as rows.
 - World types: a world's type is the record of its definitions; an override

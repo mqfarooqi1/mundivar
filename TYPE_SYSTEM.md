@@ -113,6 +113,12 @@ test-suite.
    inferred signatures in hover and `weltra doc`.
 2. **Base types and inference** for `int float bool str none list[T]
    record{…} fn(T…) -> U`, Hindley–Milner style with records as rows.
+   *First slice done:* the checker's abstract values now know "certainly a
+   string" besides "certainly a number" and "certainly a list", and warn
+   when such a value meets an operator, condition or loop that rejects it
+   (W0203–W0206). Each warning is matched against the runtime error it
+   predicts by the static/runtime agreement test. Values of unknown type are
+   still accepted silently; full inference with type variables remains.
 3. **World types.** A world's type is the record of its definitions' types;
    an override must keep the overridden type and unit.
 4. **Effect rows.** Functions carry the effects they may perform, in the
