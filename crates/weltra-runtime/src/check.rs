@@ -246,6 +246,9 @@ struct Units {
     reported: HashSet<(usize, usize)>,
     reported_params: HashSet<(String, String)>,
     depth: usize,
+    /// Set while a function with unit variables is followed with each
+    /// variable standing for an arbitrary unit (W0219).
+    symbolic: Option<String>,
     out: Vec<Diagnostic>,
 }
 
@@ -314,6 +317,7 @@ impl Units {
             reported: HashSet::new(),
             reported_params: HashSet::new(),
             depth: 0,
+            symbolic: None,
             out: Vec::new(),
         };
         let add_world = |u: &mut Units, name: &str, parent: Option<String>, items: &[WorldItem]| {
@@ -425,6 +429,19 @@ impl Units {
     }
 
     fn warn(&mut self, code: &'static str, span: Span, msg: String, ctx: &Ctx, hint: &str) {
+        if let Some(f) = self.symbolic.clone() {
+            // only clashes that involve a unit variable say something about
+            // the signature; anything else is reported at real calls
+            if !msg.contains("`'") || !self.reported.insert((span.start, span.end)) {
+                return;
+            }
+            self.out.push(
+                Diagnostic::warning("W0219", format!("`{f}` holds only for some units: {msg}"), Some(span)).with_hint(
+                    "a unit variable such as `'u` must work for every unit; this line fails for some of them when it runs",
+                ),
+            );
+            return;
+        }
         if !self.reported.insert((span.start, span.end)) {
             return;
         }
@@ -593,7 +610,9 @@ impl Units {
         };
         if let Some(found) = found {
             let written = f.returns.as_ref().unwrap();
-            let here = if written.iter().any(|(n, _)| numeric::is_unit_var(n)) {
+            let here = if written.iter().any(|(n, _)| numeric::is_unit_var(n))
+                && !want.iter().any(|(n, _)| numeric::is_unit_var(n))
+            {
                 format!(" (here {})", unit_name(&want))
             } else {
                 String::new()
@@ -1224,7 +1243,51 @@ impl Units {
             }
         }
         self.stmts(&prog.stmts);
+        self.check_polymorphic_bodies(prog);
         self.out
+    }
+
+    /// Follow each function that declares unit variables once with every
+    /// variable as an opaque unit, as if called with all units at once.
+    fn check_polymorphic_bodies(&mut self, prog: &Program) {
+        let mut defs: Vec<(String, Rc<FnDef>)> = Vec::new();
+        for s in &prog.stmts {
+            match &s.kind {
+                StmtKind::Fn(f) => {
+                    if let Some(n) = &f.name {
+                        defs.push((n.clone(), Rc::new((**f).clone())));
+                    }
+                }
+                StmtKind::Assign { name, value } => {
+                    if let ExprKind::Lambda(f) = &value.kind {
+                        defs.push((name.clone(), Rc::new((**f).clone())));
+                    }
+                }
+                _ => {}
+            }
+        }
+        for (name, f) in defs {
+            let has_var = f
+                .units
+                .iter()
+                .flatten()
+                .chain(f.returns.iter())
+                .any(|u| u.iter().any(|(n, _)| numeric::is_unit_var(n)));
+            if !has_var {
+                continue;
+            }
+            let args: Vec<U> = f
+                .units
+                .iter()
+                .map(|u| match u.as_ref().and_then(|u| self.normalize(u)) {
+                    Some(u) => U::Num(u),
+                    None => U::Other,
+                })
+                .collect();
+            self.symbolic = Some(name);
+            self.call_fn_with(&f, args, &Ctx::default(), HashMap::new(), &[]);
+            self.symbolic = None;
+        }
     }
 }
 
@@ -1398,6 +1461,21 @@ mod tests {
         // with nothing known the result is unknown, never guessed
         assert!(codes(&format!("{pre}x = load_csv(\"f.csv\")\nshow add(x, x) + 1 s\n")).is_empty());
         assert_eq!(codes("fn sq(x: 'u) -> 'u = x * x\nshow sq(2 m)\n"), vec!["W0217"]);
+    }
+
+    #[test]
+    fn unit_variable_bodies_are_checked_for_every_unit() {
+        let good = "fn add(a: 'u, b: 'u) -> 'u = a + b\nfn rate(t: 'u, d: s) -> ['u/s] = t / d\nfn sq(x: 'u) -> 'u^2 = x * x\nfn id(x: 'u):\n    y = x\n    return y\n";
+        assert!(codes(good).is_empty(), "{:?}", codes(good));
+        // each of these holds only when 'u happens to be one particular unit
+        assert_eq!(codes("fn f(a: 'u) -> 'u = a + 1 usd\nshow f(1 usd)\n"), vec!["W0219"]);
+        assert_eq!(codes("fn f(x: 'u) -> 'u = x * x\n"), vec!["W0219"]);
+        assert_eq!(codes("f = fn(x: 'u, y: 'v) -> 'u = x + y\n"), vec!["W0219"]);
+        assert_eq!(codes("fn f(x: 'u):\n    t = 0\n    return t + x\n"), vec!["W0219"]);
+        // a clash that does not involve a variable waits for a real call
+        assert!(codes("fn f(x: 'u) = 1 usd + 1 eur\n").is_empty());
+        // a real call reports its own error once, not again as W0219
+        assert_eq!(codes("fn f(a: 'u) -> 'u = a + 1 usd\nshow f(1 eur)\n"), vec!["W0210"]);
     }
 
     #[test]

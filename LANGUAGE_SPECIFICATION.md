@@ -359,6 +359,7 @@ line with a caret, and a hint where one helps.
 | E0720–E0725 | publishing and loading worlds |
 | W0301 | `weltra check`: a name never defined anywhere |
 | W0210, W0211, W0216, W0217 | `weltra check`: a unit mismatch that fails with E0210, E0211, E0216 or E0217 if that line runs in that world |
+| W0219 | `weltra check`: a function with unit variables whose body works only for some units (a signature problem; it fails at run time only for the units that clash) |
 | W0311 | `weltra check`: a function compared across a world that lacks one of its parameters (E0311 at run time) |
 | W0312 | `weltra check`: a function, metric, bundle or plain value used where a world is expected |
 

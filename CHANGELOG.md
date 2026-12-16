@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `weltra check` follows each function with unit variables once with the
+  variables as arbitrary units, and reports bodies that hold only for some
+  units (W0219).
+
 - Literature survey (RESEARCH_AND_PRIOR_ART.md §12–17): scenario and
   decision-modelling tools, variational execution, multiverse analysis,
   uncertain values, probabilistic databases, provenance. NOVELTY_ASSESSMENT.md

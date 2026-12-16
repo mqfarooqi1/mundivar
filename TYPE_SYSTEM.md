@@ -74,8 +74,14 @@ with one unknown variable `'u^k` fixes it when the remaining exponents
 divide by `k`, and patterns are revisited until nothing more is learnt (the
 same procedure runs when the function is called). A variable fixed by no
 known argument leaves its parameter, and a result that uses it, unknown.
-The body is followed once per call with the solved units; it is not checked
-on its own for every possible unit (see below).
+The body is followed once per call with the solved units. In addition, each
+function that declares unit variables is followed once with every variable
+as an opaque unit, as if called with all units at once: a clash that involves
+a variable (`a + 1 usd` with `a: 'u`, `x * x` declared `-> 'u`) means the
+function holds only for some units, and is W0219. Unlike W0210–W0217, W0219
+does not predict that a particular line fails: the program fails only if it
+calls the function with a unit that clashes. Clashes that involve no
+variable are left to real calls.
 Every world definition is inferred in every world that inherits it, so an
 override in a child world that breaks an inherited formula is reported
 against that child (W0210).
@@ -99,10 +105,10 @@ test-suite.
 
 ## Planned design (not implemented)
 
-1. **Polymorphic bodies.** Check a body with unit variables once, for every
-   unit at the same time, as F# units of measure do (Kennedy, see
-   RESEARCH_AND_PRIOR_ART.md), instead of per call; and infer unit
-   variables for functions that declare none.
+1. **Inferred unit signatures.** Infer unit variables for functions that
+   declare none, as F# units of measure do (Kennedy, see
+   RESEARCH_AND_PRIOR_ART.md); today undeclared parameters are followed per
+   call.
 2. **Base types and inference** for `int float bool str none list[T]
    record{…} fn(T…) -> U`, Hindley–Milner style with records as rows.
 3. **World types.** A world's type is the record of its definitions' types;
