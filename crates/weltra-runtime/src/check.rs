@@ -304,6 +304,16 @@ fn operand_clash(op: BinOp, a: &U, b: &U) -> Option<(&'static str, String, &'sta
     Some(("W0205", msg, hint))
 }
 
+/// The type of a known abstract value, for messages.
+fn type_name(u: &U) -> String {
+    match u {
+        U::Num(n) => unit_name(n),
+        U::List(_) => "a list".into(),
+        U::Str => "a string".into(),
+        U::Other => "unknown".into(),
+    }
+}
+
 fn has_var(u: &Unit) -> bool {
     u.iter().any(|(n, _)| numeric::is_unit_var(n))
 }
@@ -1534,7 +1544,54 @@ impl Units {
         self.stmts(&prog.stmts);
         self.check_polymorphic_bodies(prog);
         self.check_effects(prog);
+        self.check_world_types();
         self.out
+    }
+
+    /// World types: a world's type is the record of its definitions, and an
+    /// override keeps the type and unit of the definition it replaces, so
+    /// that every world answers the same questions in the same terms.
+    fn check_world_types(&mut self) {
+        for w in self.order.clone() {
+            let Some(parent) = self.worlds.get(&w).and_then(|i| i.parent.clone()) else {
+                continue;
+            };
+            let mut own: Vec<(String, Rc<Expr>)> = self.worlds[&w]
+                .defs
+                .iter()
+                .map(|(n, (e, _))| (n.clone(), e.clone()))
+                .collect();
+            own.sort_by(|a, b| a.0.cmp(&b.0));
+            for (name, expr) in own {
+                if self.find_def(Some(parent.clone()), &name).is_none() {
+                    continue;
+                }
+                let was = self.lookup(&Ctx::in_world(Some(parent.clone())), &name);
+                let now = self.lookup(&Ctx::in_world(Some(w.clone())), &name);
+                let (Some(kw), Some(kn)) = (was.kind(), now.kind()) else {
+                    continue;
+                };
+                let changed = match (&was, &now) {
+                    (U::Num(a), U::Num(b)) => a != b,
+                    _ => kw != kn,
+                };
+                if !changed {
+                    continue;
+                }
+                let msg = format!(
+                    "`{name}` is {} in `{parent}` but {} here",
+                    type_name(&was),
+                    type_name(&now)
+                );
+                self.warn(
+                    "W0313",
+                    expr.span,
+                    msg,
+                    &Ctx::in_world(Some(w.clone())),
+                    "an override keeps the type and unit of the definition it replaces, so the worlds stay comparable; keep the unit (e.g. `do price = 12 usd`) or give the new value a new name",
+                );
+            }
+        }
     }
 
     /// The effects a name's call performs: a builtin's own effect, or every
@@ -1944,9 +2001,11 @@ mod tests {
     fn unit_mismatches_are_found_per_world() {
         let src = "world b:\n    price = 100 usd\n    cost = 55 usd\n    m = price - cost\nworld eu from b:\n    cost = 50 eur\n";
         let d = check(&weltra_syntax::parse(src).unwrap());
-        assert_eq!(d.len(), 1);
+        // the clash in `eu`, then the override that caused it
+        assert_eq!(d.len(), 2);
         assert_eq!(d[0].code, "W0210");
         assert!(d[0].message.contains("world `eu`"), "{}", d[0].message);
+        assert_eq!(d[1].code, "W0313");
         // plain number against a quantity, spread with another unit, powers
         assert_eq!(codes("x = 3 usd\nshow x > 3\n"), vec!["W0210"]);
         assert_eq!(codes("d = 10 +- 2 usd\n"), vec!["W0210"]);
@@ -2098,6 +2157,30 @@ mod tests {
             codes("world a:\n    x = abs()\nworld b from a:\n    y = 1\n"),
             vec!["W0321"]
         );
+    }
+
+    #[test]
+    fn overrides_keep_their_type_and_unit() {
+        let base = "unit km = 1000 m\nworld a:\n    price = 10 usd\n    d = 5 km\n    n = 2\n    rev = price * n\n";
+        // a new unit, a dropped unit, a new type: each warns once, at the override
+        assert_eq!(
+            codes(&format!("{base}world b from a:\n    price = 9 eur\n")),
+            vec!["W0313"]
+        );
+        assert_eq!(
+            codes(&format!("{base}world b from a:\n    do price = 12\n")),
+            vec!["W0313"]
+        );
+        // a string `n` also breaks `rev = price * n` in `b`
+        assert_eq!(
+            codes(&format!("{base}world b from a:\n    n = \"two\"\n")),
+            vec!["W0205", "W0313"]
+        );
+        // the same dimension in another unit, new names, unknown values: quiet
+        let fine = format!(
+            "{base}world b from a:\n    d = 3000 m\n    price = 12 usd\n    extra = \"x\"\n    n = len([1, 2])\nworld c from b:\n    do n = 4\n"
+        );
+        assert!(codes(&fine).is_empty());
     }
 
     #[test]

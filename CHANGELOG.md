@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- World types: `weltra check` reports an override that changes the type or
+  unit of the definition it replaces (W0313), such as `cost = 50 eur` over
+  `55 usd`, or `do price = 12` over `10 usd`.
+
 - `weltra check` finds type errors that are certain to happen: a number,
   string or list used as a condition (W0203), a number looped over (W0204),
   arithmetic on strings or lists other than joining two of a kind (W0205),

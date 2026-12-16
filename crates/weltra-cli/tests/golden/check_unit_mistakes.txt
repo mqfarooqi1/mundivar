@@ -1,6 +1,6 @@
 $ weltra check crates/weltra-cli/tests/fixtures/unit_mistakes.wlt
 --- stdout ---
-crates/weltra-cli/tests/fixtures/unit_mistakes.wlt: 0 error(s), 3 warning(s)
+crates/weltra-cli/tests/fixtures/unit_mistakes.wlt: 0 error(s), 4 warning(s)
 --- stderr ---
 warning[W0210]: `-` would subtract `usd` and `eur` in world `abroad`
   --> crates/weltra-cli/tests/fixtures/unit_mistakes.wlt:5:13
@@ -20,4 +20,10 @@ warning[W0216]: `m` cannot be expressed as `usd`
  19 | show home.distance in usd
     |      ^^^^^^^^^^^^^
   = hint: `as` and `show … in` convert between units of the same dimension; this fails with E0216 when it runs
+warning[W0313]: `cost` is `usd` in `home` but `eur` here in world `abroad`
+  --> crates/weltra-cli/tests/fixtures/unit_mistakes.wlt:14:12
+    |
+ 14 |     cost = 50 eur
+    |            ^^
+  = hint: an override keeps the type and unit of the definition it replaces, so the worlds stay comparable; keep the unit (e.g. `do price = 12 usd`) or give the new value a new name
 --- exit 0 ---

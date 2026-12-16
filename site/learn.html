@@ -486,6 +486,23 @@ fn speed(d: 'a, t: 'b) -&gt; ['a/'b]
 fn add(x: 'a, y: 'a) -&gt; 'a
 fn pay(hours: 'a) -&gt; ['a*usd]
 funcs.wlt: 0 error(s), 0 warning(s)</pre>
+  <p>A world derived with <code>from</code> keeps the type and unit of every definition
+  it overrides, so all worlds answer the same question in the same terms. Forgetting
+  the unit in an intervention is the usual slip:</p>
+<pre class="wlt">world home:
+    price = 10 usd
+    qty = 3
+    revenue = price * qty
+world sale from home:
+    do price = 8</pre>
+<pre class="shell">$ weltra check sale.wlt
+warning[W0313]: `price` is `usd` in `home` but a plain number here in world `sale`
+  --&gt; sale.wlt:6:16
+   |
+ 6 |     do price = 8
+   |                ^
+  = hint: an override keeps the type and unit of the definition it replaces, so the worlds stay comparable; keep the unit (e.g. `do price = 12 usd`) or give the new value a new name
+sale.wlt: 0 error(s), 1 warning(s)</pre>
 
   <h2 id="publish">14. Publishing a world</h2>
   <p><code>publish w to "plan.json"</code> writes a world and its ancestors to a file, with a

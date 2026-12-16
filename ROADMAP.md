@@ -45,8 +45,8 @@ Weltra 1.0 is done when all of these hold:
   for values known to be numbers, strings or lists).
 - Base types with inference (`int float bool str none list[T] record{…}
   fn(T…) -> U`), records as rows.
-- World types: a world's type is the record of its definitions; an override
-  must keep the overridden type and unit.
+- ~~World types: a world's type is the record of its definitions; an override
+  must keep the overridden type and unit~~ (done: W0313).
 - Effect annotations on `fn`, checked against the body.
 
 ## 0.5 — the style as a tool

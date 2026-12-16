@@ -560,6 +560,9 @@ fn static_warnings_match_runtime_errors() {
         let found: Vec<&str> = weltra_runtime::check::check(&weltra_syntax::parse(src).unwrap())
             .iter()
             .map(|d| d.code)
+            // W0313 (an override changing its type) is a world-type rule,
+            // not a prediction of a runtime error
+            .filter(|c| *c != "W0313")
             .collect();
         assert_eq!(found, vec![warning], "{src}");
         assert_eq!(err_code(src), error, "{src}");

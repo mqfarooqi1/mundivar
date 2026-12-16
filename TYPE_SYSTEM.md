@@ -121,6 +121,10 @@ test-suite.
    still accepted silently; full inference with type variables remains.
 3. **World types.** A world's type is the record of its definitions' types;
    an override must keep the overridden type and unit.
+   *Done as a warning:* `weltra check` compares each override with the
+   definition it replaces, in the parent world, and reports a change of type
+   or unit (W0313). Another unit of the same dimension keeps the type. It is
+   a warning, not an error, while the rule meets real programs.
 4. **Effect rows.** Functions carry the effects they may perform, in the
    spirit of Koka, so that "this world may not write files" becomes a
    check-time error rather than E0601 at run time. *First step done:*
