@@ -1,0 +1,10 @@
+$ weltra run crates/weltra-cli/tests/fixtures/endless.wlt --max-steps 1000
+--- stdout ---
+--- stderr ---
+error[E0331]: the program took more than 1000 steps (loop iterations and function calls)
+  --> crates/weltra-cli/tests/fixtures/endless.wlt:3:1
+   |
+ 3 | while true:
+   | ^^^^^
+  = hint: a loop that never ends? `weltra run --max-steps <n>` raises the limit, 0 removes it
+--- exit 1 ---

@@ -120,9 +120,16 @@ fn playground_examples(root: &std::path::Path) -> Vec<(String, String)> {
             (name, std::fs::read_to_string(&p).unwrap().replace("\r\n", "\n"))
         })
         .filter(|(_, src)| {
-            !["load_csv", "read_file", "load_world", "write_file", "publish "]
-                .iter()
-                .any(|f| src.contains(f))
+            ![
+                "load_csv",
+                "load_json",
+                "read_file",
+                "load_world",
+                "write_file",
+                "publish ",
+            ]
+            .iter()
+            .any(|f| src.contains(f))
         })
         .collect();
     out.sort();

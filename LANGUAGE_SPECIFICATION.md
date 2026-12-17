@@ -334,7 +334,7 @@ and lists the inputs by the swing of `t`. It shows no interactions.
 | Effect | Builtins | Inside a world | Top level |
 |---|---|---|---|
 | console | `print` | allowed, recorded | allowed |
-| fs_read | `read_file`, `load_csv` | needs `allow fs_read` (E0601) | allowed |
+| fs_read | `read_file`, `load_csv`, `load_json` | needs `allow fs_read` (E0601) | allowed |
 | fs_write | `write_file` | needs `allow fs_write` (E0601) | allowed |
 | random | `random` | needs `seed` (E0601) | deterministic stream, `seed(n)` |
 | clock | `now` | returns `asof`; E0602 without it | real UTC time |
@@ -367,12 +367,16 @@ permission and a function's declaration are checked independently.
 
 `print len sum mean min max abs round sqrt floor ceil range map filter reduce
 sort reverse keys values str int float type push join contains read_file
-write_file load_csv random now seed semantic_id worlds normal uniform
+write_file load_csv load_json random now seed semantic_id worlds normal uniform
 triangular lognormal prob sd quantile samples magnitude unit merge
 load_world`.
 
 `sum`, `mean`, `min` and `max` accept quantities with one unit; `mean` and
 `sd` accept distributions.
+
+`load_json(path)` reads a JSON file: `null` is `none`, a number without a
+fraction or exponent is an `int` and any other number a `float`, arrays are
+lists and objects are records. A file that is not valid JSON is E0708.
 
 ## 13. Diagnostics
 
@@ -458,6 +462,9 @@ on examples, not proven.
 
 ## 15. Limits
 
-Parser nesting depth 32; call and evaluation depth 300; `range` at most
+Parser nesting depth 32; call and evaluation depth 300; 10,000,000 steps,
+where a step is one loop iteration or one function call (E0331; `weltra run
+--max-steps n` changes the limit, 0 removes it; a count, not a time, so a
+program stops at the same place on every machine); `range` at most
 10,000,000 items; exact attribution up to 12 factors, at most 63; 2,000
 samples per distribution.

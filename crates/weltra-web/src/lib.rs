@@ -6,14 +6,14 @@
 //! | op | does | answer |
 //! |---|---|---|
 //! | 0 | `weltra run` | `stdout`, `error`, `evidence` |
-//! | 1 | `weltra check --signatures` | `diagnostics`, `signatures`, `types` |
+//! | 1 | `weltra check --json` | `diagnostics`, `signatures`, `types`, counts |
 //! | 2 | `weltra fmt` | `text` or `error` |
 //! | 3 | `weltra doc` | `text` or `error` |
 //!
 //! The same functions run in the tests on the host, so what the playground
 //! shows is what the command line prints.
 
-use weltra_runtime::{check, doc, types, Json};
+use weltra_runtime::{doc, Json};
 use weltra_syntax::Diagnostic;
 
 pub const RUN: u32 = 0;
@@ -21,24 +21,8 @@ pub const CHECK: u32 = 1;
 pub const FORMAT: u32 = 2;
 pub const DOC: u32 = 3;
 
-/// A diagnostic as JSON, with the text `weltra` prints for it.
 fn diagnostic(d: &Diagnostic, src: &str) -> Json {
-    let mut fields = vec![
-        ("code", Json::str(d.code)),
-        ("message", Json::str(&d.message)),
-        ("warning", Json::Bool(d.warning)),
-        ("rendered", Json::str(d.render(src, "playground.wlt"))),
-    ];
-    if let Some(h) = &d.hint {
-        fields.push(("hint", Json::str(h)));
-    }
-    if let Some(s) = d.span {
-        fields.push(("line", Json::Int(s.line as i64)));
-        fields.push(("col", Json::Int(s.col as i64)));
-        fields.push(("start", Json::Int(s.start as i64)));
-        fields.push(("end", Json::Int(s.end as i64)));
-    }
-    Json::obj(fields)
+    weltra_runtime::diagnostic_json(d, src, "playground.wlt")
 }
 
 /// Answer one request from the page.
@@ -52,35 +36,7 @@ pub fn respond(op: u32, src: &str, seed: i64) -> Json {
                 ("evidence", out.evidence),
             ])
         }
-        CHECK => match weltra_syntax::parse(src) {
-            Err(d) => Json::obj(vec![("diagnostics", Json::Arr(vec![diagnostic(&d, src)]))]),
-            Ok(prog) => {
-                let found = check::check(&prog);
-                let inferred = types::infer_program(&prog);
-                let defs = inferred
-                    .definitions
-                    .iter()
-                    .map(|(w, n, t)| {
-                        Json::obj(vec![
-                            ("world", w.as_ref().map_or(Json::Null, Json::str)),
-                            ("name", Json::str(n)),
-                            ("type", Json::str(types::type_text(t))),
-                        ])
-                    })
-                    .collect();
-                Json::obj(vec![
-                    (
-                        "diagnostics",
-                        Json::Arr(found.iter().map(|d| diagnostic(d, src)).collect()),
-                    ),
-                    (
-                        "signatures",
-                        Json::Arr(inferred.functions.into_iter().map(|(_, s)| Json::str(s)).collect()),
-                    ),
-                    ("types", Json::Arr(defs)),
-                ])
-            }
-        },
+        CHECK => weltra_runtime::check_report(src, "playground.wlt"),
         FORMAT => match weltra_syntax::format::format(src) {
             Ok(text) => Json::obj(vec![("text", Json::str(text))]),
             Err(d) => Json::obj(vec![("error", diagnostic(&d, src))]),

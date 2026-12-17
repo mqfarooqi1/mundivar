@@ -109,6 +109,21 @@ fn every_command_matches_its_golden_output() {
         &["run", "crates/weltra-cli/tests/fixtures/unit_mistakes.wlt"],
         "",
     );
+    add(
+        "check_unit_mistakes_json",
+        &["check", "crates/weltra-cli/tests/fixtures/unit_mistakes.wlt", "--json"],
+        "",
+    );
+    add(
+        "run_max_steps",
+        &[
+            "run",
+            "crates/weltra-cli/tests/fixtures/endless.wlt",
+            "--max-steps",
+            "1000",
+        ],
+        "",
+    );
     add("explain_evidence", &["explain", "examples/evidence.wlt"], "");
     add("world_list", &["world", "list", "examples/merge_worlds.wlt"], "");
     add(

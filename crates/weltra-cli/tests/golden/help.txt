@@ -3,10 +3,11 @@ $ weltra help
 weltra — a world-aware, evidence-native programming language (v0.2, experimental)
 
 USAGE:
-    weltra run <file.wlt> [--evidence <out.json>] [--stats] [--seed <n>]
-    weltra check <file.wlt> [--signatures]
+    weltra run <file.wlt> [--evidence <out.json>] [--stats] [--seed <n>] [--max-steps <n>]
+    weltra check <file.wlt> [--signatures] [--json]
                                          find mistakes without running; --signatures
-                                         also prints each function's inferred types and units
+                                         also prints each function's inferred types and units;
+                                         --json prints findings, signatures and types as JSON
     weltra fmt [--check] <file.wlt>...   lay files out in the one Weltra style, in place;
                                          --check lists the files that would change
     weltra lsp                           language server on standard input and output,

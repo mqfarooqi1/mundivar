@@ -1644,7 +1644,7 @@ impl Units {
             return Vec::new();
         } else {
             let kind = match n {
-                "read_file" | "load_csv" | "load_world" => "fs_read",
+                "read_file" | "load_csv" | "load_json" | "load_world" => "fs_read",
                 "write_file" => "fs_write",
                 "random" => "random",
                 "now" => "clock",

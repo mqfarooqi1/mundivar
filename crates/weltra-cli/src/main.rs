@@ -8,10 +8,11 @@ const USAGE: &str = "\
 weltra — a world-aware, evidence-native programming language (v0.2, experimental)
 
 USAGE:
-    weltra run <file.wlt> [--evidence <out.json>] [--stats] [--seed <n>]
-    weltra check <file.wlt> [--signatures]
+    weltra run <file.wlt> [--evidence <out.json>] [--stats] [--seed <n>] [--max-steps <n>]
+    weltra check <file.wlt> [--signatures] [--json]
                                          find mistakes without running; --signatures
-                                         also prints each function's inferred types and units
+                                         also prints each function's inferred types and units;
+                                         --json prints findings, signatures and types as JSON
     weltra fmt [--check] <file.wlt>...   lay files out in the one Weltra style, in place;
                                          --check lists the files that would change
     weltra lsp                           language server on standard input and output,
@@ -48,6 +49,11 @@ fn read_source(path: &str) -> Result<String, ExitCode> {
 /// Parse and run a file. Program output goes to stdout unless `quiet`.
 /// On success returns the interpreter so callers can inspect worlds and evidence.
 fn execute(path: &str, seed: i64, quiet: bool) -> Result<Interp, ExitCode> {
+    execute_limited(path, seed, quiet, weltra_runtime::interp::DEFAULT_MAX_STEPS)
+}
+
+/// `execute`, with a limit on steps (0: none).
+fn execute_limited(path: &str, seed: i64, quiet: bool, max_steps: u64) -> Result<Interp, ExitCode> {
     let src = read_source(path)?;
     let prog = weltra_syntax::parse(&src).map_err(|d| {
         eprint!("{}", d.render(&src, path));
@@ -60,6 +66,7 @@ fn execute(path: &str, seed: i64, quiet: bool) -> Result<Interp, ExitCode> {
     };
     let mut it = Interp::new(out);
     it.set_seed(seed);
+    it.max_steps = max_steps;
     it.source_fnv64 = Some(weltra_runtime::hash::source_hash(&src));
     match it.run(&prog) {
         Ok(()) => Ok(it),
@@ -76,9 +83,17 @@ fn cmd_run(args: &[String]) -> ExitCode {
     let mut evidence = None;
     let mut stats = false;
     let mut seed = 0i64;
+    let mut max_steps = weltra_runtime::interp::DEFAULT_MAX_STEPS;
     let mut i = 0;
     while i < args.len() {
         match args[i].as_str() {
+            "--max-steps" => {
+                i += 1;
+                match args.get(i).and_then(|s| s.parse().ok()) {
+                    Some(n) => max_steps = n,
+                    None => return usage_error("--max-steps needs a whole number (0 for no limit)"),
+                }
+            }
             "--evidence" => {
                 i += 1;
                 match args.get(i) {
@@ -103,7 +118,7 @@ fn cmd_run(args: &[String]) -> ExitCode {
     let Some(file) = file else {
         return usage_error("`run` needs a file");
     };
-    let it = match execute(&file, seed, false) {
+    let it = match execute_limited(&file, seed, false, max_steps) {
         Ok(it) => it,
         Err(code) => return code,
     };
@@ -125,15 +140,34 @@ fn cmd_run(args: &[String]) -> ExitCode {
 }
 
 fn cmd_check(args: &[String]) -> ExitCode {
-    let (file, show_signatures) = match args {
-        [file] => (file, false),
-        [file, flag] | [flag, file] if flag == "--signatures" => (file, true),
-        _ => return usage_error("`check` needs exactly one file, and optionally --signatures"),
+    let mut file = None;
+    let (mut show_signatures, mut json) = (false, false);
+    for a in args {
+        match a.as_str() {
+            "--signatures" => show_signatures = true,
+            "--json" => json = true,
+            o if o.starts_with("--") => return usage_error(&format!("unknown option `{o}` for `check`")),
+            f if file.is_none() => file = Some(f.to_string()),
+            _ => return usage_error("`check` needs exactly one file, and optionally --signatures or --json"),
+        }
+    }
+    let Some(file) = file else {
+        return usage_error("`check` needs exactly one file, and optionally --signatures or --json");
     };
+    let file = &file;
     let src = match read_source(file) {
         Ok(s) => s,
         Err(c) => return c,
     };
+    if json {
+        let report = weltra_runtime::check_report(&src, file);
+        println!("{}", report.pretty());
+        return if report.get("errors").and_then(|e| e.as_i64()) == Some(0) {
+            ExitCode::SUCCESS
+        } else {
+            ExitCode::from(1)
+        };
+    }
     let prog = match weltra_syntax::parse(&src) {
         Ok(p) => p,
         Err(d) => {

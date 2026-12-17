@@ -725,3 +725,51 @@ fn the_static_arity_table_matches_the_runtime() {
         }
     }
 }
+
+#[test]
+fn load_json_reads_values_and_needs_fs_read_in_a_world() {
+    let dir = std::env::temp_dir().join(format!("weltra-json-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let good = dir.join("plan.json");
+    std::fs::write(
+        &good,
+        r#"{"price": 20, "rate": 0.5, "name": "north", "open": true, "note": null, "units": [1, 2, 3]}"#,
+    )
+    .unwrap();
+    let bad = dir.join("bad.json");
+    std::fs::write(&bad, "{\"price\": }").unwrap();
+    let p = good.to_string_lossy().replace('\\', "/");
+    let src = format!(
+        "world plan:\n    allow fs_read\n    d = load_json(\"{p}\")\n    revenue = d.price * sum(d.units)\n\
+         show plan.revenue\nshow plan.d.rate\nshow plan.d.name\nshow type(plan.d.note)\nshow plan.d.open\n"
+    );
+    assert_eq!(ok(&src), "120\n0.5\nnorth\nnone\ntrue\n");
+    // a world must allow reading files
+    assert_eq!(
+        err_code(&format!("world w:\n    d = load_json(\"{p}\")\nshow w.d\n")),
+        "E0601"
+    );
+    let b = bad.to_string_lossy().replace('\\', "/");
+    assert_eq!(err_code(&format!("x = load_json(\"{b}\")\n")), "E0708");
+    assert_eq!(err_code("x = load_json(\"/no/such/file.json\")\n"), "E0701");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn the_step_limit_stops_endless_loops_and_recursion() {
+    let mut it = weltra_runtime::Interp::new(Box::new(std::io::sink()));
+    assert_eq!(it.max_steps, weltra_runtime::interp::DEFAULT_MAX_STEPS);
+    it.max_steps = 1000;
+    let prog = weltra_syntax::parse("x = 0\nwhile true:\n    x = x + 1\n").unwrap();
+    assert_eq!(it.run(&prog).err().map(|e| e.code), Some("E0331"));
+    // a for loop over a long list, and calls, count too
+    let mut it = weltra_runtime::Interp::new(Box::new(std::io::sink()));
+    it.max_steps = 50;
+    let prog = weltra_syntax::parse("fn f(n) = n\nfor i in range(100):\n    y = f(i)\n").unwrap();
+    assert_eq!(it.run(&prog).err().map(|e| e.code), Some("E0331"));
+    // 0 removes the limit
+    let mut it = weltra_runtime::Interp::new(Box::new(std::io::sink()));
+    it.max_steps = 0;
+    let prog = weltra_syntax::parse("x = 0\nwhile x < 100:\n    x = x + 1\n").unwrap();
+    assert!(it.run(&prog).is_ok());
+}

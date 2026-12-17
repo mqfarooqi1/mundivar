@@ -54,6 +54,7 @@ pub const BUILTINS: &[&str] = &[
     "read_file",
     "write_file",
     "load_csv",
+    "load_json",
     "random",
     "now",
     "seed",
@@ -90,8 +91,8 @@ pub fn arity_of(name: &str) -> Option<(usize, usize)> {
         | "uniform" | "lognormal" => (2, 2),
         "reduce" | "triangular" => (3, 3),
         "len" | "sum" | "mean" | "abs" | "sqrt" | "floor" | "ceil" | "sort" | "reverse" | "keys" | "values" | "str"
-        | "int" | "float" | "type" | "read_file" | "load_csv" | "seed" | "semantic_id" | "prob" | "sd" | "samples"
-        | "magnitude" | "unit" => (1, 1),
+        | "int" | "float" | "type" | "read_file" | "load_csv" | "load_json" | "seed" | "semantic_id" | "prob"
+        | "sd" | "samples" | "magnitude" | "unit" => (1, 1),
         _ => return None,
     })
 }
@@ -691,6 +692,19 @@ pub fn call(it: &mut Interp, name: &'static str, args: Vec<Value>, span: Span) -
             record_source(it, &path, &text, Some(rows.len()));
             Ok(Value::list(rows))
         }
+        "load_json" => {
+            arity(name, &args, 1, 1, span)?;
+            let path = str_arg(name, &args[0], span)?.to_string();
+            let text = read_text(it, &path, span)?;
+            let data = crate::json::parse(&text)
+                .map_err(|m| err("E0708", format!("`{path}` is not valid JSON: {m}"), span))?;
+            let rows = match &data {
+                crate::json::Json::Arr(xs) => Some(xs.len()),
+                _ => None,
+            };
+            record_source(it, &path, &text, rows);
+            Ok(json_value(&data))
+        }
         "random" => {
             arity(name, &args, 0, 0, span)?;
             effect(it, "random", span)?;
@@ -907,6 +921,23 @@ pub fn call(it: &mut Interp, name: &'static str, args: Vec<Value>, span: Span) -
             format!("builtin `{name}` is not implemented"),
             Some(span),
         ))),
+    }
+}
+
+/// JSON as a Weltra value: `null` is `none`, numbers without a fraction
+/// or exponent are `int`, arrays are lists and objects are records.
+fn json_value(j: &crate::json::Json) -> Value {
+    use crate::json::Json;
+    match j {
+        Json::Null => Value::None,
+        Json::Bool(b) => Value::Bool(*b),
+        Json::Int(n) => Value::Int(*n),
+        Json::Num(x) => Value::Float(*x),
+        Json::Str(s) => Value::str(s),
+        Json::Arr(xs) => Value::list(xs.iter().map(json_value).collect()),
+        Json::Obj(fields) => Value::Record(std::rc::Rc::new(
+            fields.iter().map(|(k, v)| (k.clone(), json_value(v))).collect(),
+        )),
     }
 }
 

@@ -29,6 +29,11 @@ use weltra_syntax::{expr_to_string, Diagnostic, Span};
 /// Limit on nested function calls and definition evaluations.
 pub const MAX_DEPTH: usize = 300;
 
+/// Default limit on steps: loop iterations plus function calls. A count,
+/// not a time, so the same program stops at the same place on every
+/// machine. `weltra run --max-steps` changes it; 0 means no limit.
+pub const DEFAULT_MAX_STEPS: u64 = 10_000_000;
+
 pub enum Unwind {
     Err(Diagnostic),
     Return(Value),
@@ -127,6 +132,9 @@ pub struct Interp {
     pub stats: Stats,
     pub evidence_log: Vec<Json>,
     depth: usize,
+    /// Loop iterations and function calls so far, and the limit on them.
+    steps: u64,
+    pub max_steps: u64,
     epoch: u64,
     next_closure_id: u64,
     next_evidence_id: u64,
@@ -163,6 +171,8 @@ impl Interp {
             stats: Stats::default(),
             evidence_log: Vec::new(),
             depth: 0,
+            steps: 0,
+            max_steps: DEFAULT_MAX_STEPS,
             epoch: 0,
             next_closure_id: 1,
             next_evidence_id: 1,
@@ -173,6 +183,24 @@ impl Interp {
             report_blocks: 0,
             source_fnv64: None,
         }
+    }
+
+    /// Count one step; fail once the program has taken more than
+    /// `max_steps`.
+    fn step(&mut self, span: Span) -> R<()> {
+        self.steps += 1;
+        if self.max_steps != 0 && self.steps > self.max_steps {
+            return fail_hint(
+                "E0331",
+                format!(
+                    "the program took more than {} steps (loop iterations and function calls)",
+                    self.max_steps
+                ),
+                "a loop that never ends? `weltra run --max-steps <n>` raises the limit, 0 removes it",
+                span,
+            );
+        }
+        Ok(())
     }
 
     pub fn set_seed(&mut self, seed: i64) {
@@ -299,6 +327,7 @@ impl Interp {
                 if !self.cond(cond, env)? {
                     break;
                 }
+                self.step(s.span)?;
                 match self.exec_block(body, env) {
                     Err(Unwind::Break) => break,
                     Err(Unwind::Continue) => continue,
@@ -314,6 +343,7 @@ impl Interp {
                     other => return fail("E0204", format!("cannot loop over a {}", other.type_name()), iter.span),
                 };
                 for item in items {
+                    self.step(s.span)?;
                     env.vars.borrow_mut().insert(var.clone(), item);
                     self.epoch += 1;
                     match self.exec_block(body, env) {
@@ -743,6 +773,7 @@ impl Interp {
                 span,
             );
         }
+        self.step(span)?;
         let bound = self.match_declared_units(&c.def, &fname, &args, span)?;
         let scope = Scope::child(&c.env);
         for (p, a) in c.def.params.iter().zip(args) {

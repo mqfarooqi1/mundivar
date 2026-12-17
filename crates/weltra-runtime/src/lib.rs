@@ -93,3 +93,61 @@ pub fn run_source_here(src: &str, seed: i64) -> RunOutput {
         stats: it.stats.clone(),
     }
 }
+
+/// A diagnostic as JSON, with the text `weltra` prints for it.
+pub fn diagnostic_json(d: &Diagnostic, src: &str, file: &str) -> Json {
+    let mut fields = vec![
+        ("code", Json::str(d.code)),
+        ("message", Json::str(&d.message)),
+        ("warning", Json::Bool(d.warning)),
+        ("rendered", Json::str(d.render(src, file))),
+    ];
+    if let Some(h) = &d.hint {
+        fields.push(("hint", Json::str(h)));
+    }
+    if let Some(s) = d.span {
+        fields.push(("line", Json::Int(s.line as i64)));
+        fields.push(("col", Json::Int(s.col as i64)));
+        fields.push(("start", Json::Int(s.start as i64)));
+        fields.push(("end", Json::Int(s.end as i64)));
+    }
+    Json::obj(fields)
+}
+
+/// What `weltra check --json` prints: the findings, each function's
+/// inferred signature, and the inferred type of every definition. A program
+/// that does not parse has one finding, the parse error, and nothing else.
+pub fn check_report(src: &str, file: &str) -> Json {
+    let (found, signatures, defs) = match weltra_syntax::parse(src) {
+        Err(d) => (vec![d], Vec::new(), Vec::new()),
+        Ok(prog) => {
+            let inferred = types::infer_program(&prog);
+            let defs = inferred
+                .definitions
+                .iter()
+                .map(|(w, n, t)| {
+                    Json::obj(vec![
+                        ("world", w.as_ref().map_or(Json::Null, Json::str)),
+                        ("name", Json::str(n)),
+                        ("type", Json::str(types::type_text(t))),
+                    ])
+                })
+                .collect();
+            let sigs = inferred.functions.into_iter().map(|(_, s)| Json::str(s)).collect();
+            (check::check(&prog), sigs, defs)
+        }
+    };
+    let errors = found.iter().filter(|d| !d.warning).count();
+    Json::obj(vec![
+        ("weltra_check_version", Json::Int(1)),
+        ("file", Json::str(file)),
+        ("errors", Json::Int(errors as i64)),
+        ("warnings", Json::Int((found.len() - errors) as i64)),
+        (
+            "diagnostics",
+            Json::Arr(found.iter().map(|d| diagnostic_json(d, src, file)).collect()),
+        ),
+        ("signatures", Json::Arr(signatures)),
+        ("types", Json::Arr(defs)),
+    ])
+}

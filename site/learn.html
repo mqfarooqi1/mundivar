@@ -375,8 +375,10 @@ show by_region
 <pre class="out">[{region: "north", revenue: 480}, {region: "south", revenue: 375}]
 [{region: "north", total: 70}, {region: "south", total: 25}, {region: "east", total: 10}]
 </pre>
-  <p>Data from files comes in with <code>load_csv("file.csv")</code>, a list of records. A
-  query can be a world definition, and is then re-run in each world.</p>
+  <p>Data from files comes in with <code>load_csv("file.csv")</code>, a list of records, or
+  <code>load_json("file.json")</code>, whose objects become records and arrays lists. A world
+  that reads a file says so with <code>allow fs_read</code>. A query can be a world
+  definition, and is then re-run in each world.</p>
 
   <h2 id="contracts">10. Contracts</h2>
   <p><code>assume</code> states an assumption, <code>verify</code> checks a result, and
@@ -523,6 +525,8 @@ funcs.wlt: 0 error(s), 0 warning(s)</pre>
   joins strings and lists. Where a program is dynamic, a value that could hold different
   types is shown as <code>any</code> (or a parameter with no type at all) rather than
   reported as a mistake.</p>
+  <p><code>weltra check --json</code> prints the same findings, signatures and the type of
+  every definition as one JSON object, for editors, scripts and AI agents.</p>
   <p>A world derived with <code>from</code> keeps the type and unit of every definition
   it overrides, so all worlds answer the same question in the same terms. Forgetting
   the unit in an intervention is the usual slip:</p>

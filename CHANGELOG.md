@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- A step limit: a run stops with E0331 after 10,000,000 loop iterations and
+  function calls. `weltra run --max-steps n` changes it, 0 removes it. A
+  count, not a time, so the stop is the same on every machine.
+- `weltra check --json`: findings with code, message, hint, line, column and
+  byte range, the inferred signatures and every definition's type, as one
+  JSON object. The playground uses the same report.
+- `load_json(path)`, behind `fs_read`: objects become records, arrays lists;
+  invalid JSON is E0708.
+
 - Website redesign: a brand mark and favicon, a sticky header with search
   over every page and section (Ctrl K or /), a menu for phones, and a chapter
   list that follows the reader.

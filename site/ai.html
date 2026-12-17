@@ -38,9 +38,9 @@
       <code>compare</code>, <code>explain</code> or <code>sensitivity</code>.</span></li>
     <li><span><strong>Format.</strong> <code>weltra fmt</code> lays every file out in the one
       Weltra style, so two agents' versions differ only where the program does.</span></li>
-    <li><span><strong>Check without running.</strong> <code>weltra check --signatures</code>
-      reports unit, type, arity and effect mistakes in every world, and prints the types and
-      units it inferred for each function. An agent compares them with what it meant:
+    <li><span><strong>Check without running.</strong> <code>weltra check --json</code>
+      reports unit, type, arity and effect mistakes in every world as JSON, with line and
+      column, a hint, and the types and units it inferred for each function and definition. An agent compares them with what it meant:
       <code>fn margin(price: 'a, cost: 'a) -&gt; 'a</code> says both arguments must share a
       unit, and the result has it too.</span></li>
     <li><span><strong>Run with evidence.</strong> <code>weltra run plan.wlt --evidence run.json</code>
@@ -53,7 +53,7 @@
       re-runs with the recorded seed and reports whether every record comes out the same.</span></li>
   </ol>
 <pre class="shell">weltra fmt plan.wlt
-weltra check --signatures plan.wlt
+weltra check --json plan.wlt
 weltra run plan.wlt --evidence run.json
 weltra doc plan.wlt -o plan.md
 weltra replay plan.wlt run.json</pre>
@@ -105,6 +105,9 @@ Note: this attributes a computed change to changed definitions in the program.
       or write files unless that world allows it, and draws random numbers or reads the clock
       only when the world fixes a seed or a date, so a generated scenario neither touches the
       machine by accident nor gives a different answer next time.</li>
+    <li><strong>Runs that always end</strong> A program stops after 10,000,000 loop
+      iterations and function calls, with E0331, unless the run raises the limit. The count
+      is the same on every machine, so the stop is reproducible too.</li>
     <li><strong>Runs that can be replayed</strong> The evidence log records the seed and a hash
       of the source, and <code>weltra replay</code> confirms a result exactly.</li>
     <li><strong>An editor protocol</strong> <code>weltra lsp</code> gives coding agents and
@@ -124,11 +127,8 @@ Note: this attributes a computed change to changed definitions in the program.
   <p class="note">Weltra 0.2 is a research prototype. Of what an agent would want, these are
   missing today, and none is promised for a date.</p>
   <ul>
-    <li><code>weltra check</code> prints text; there is no JSON output for its findings yet.
-      The playground's checker returns JSON, from the same code.</li>
     <li>There is no Model Context Protocol server, so an agent calls the command line.</li>
-    <li>The interpreter has no step limit: a loop that never ends runs until stopped. The
-      playground stops a run after 5 seconds.</li>
+    <li>Findings carry a hint in words but no machine-applicable fix yet.</li>
     <li>No package is published; Weltra is built from source.</li>
   </ul>
 </main>

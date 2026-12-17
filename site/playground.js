@@ -81,7 +81,7 @@
   // ---- engine calls ------------------------------------------------------
   function seed() { return parseInt($("seed").value, 10) || 0; }
   function failed(a) {
-    if (a.stopped) return "Stopped after " + E.LIMIT_MS / 1000 + " s. A loop that never ends? Weltra has no step limit yet.";
+    if (a.stopped) return "Stopped after " + E.LIMIT_MS / 1000 + " s, before Weltra's own limit of 10,000,000 steps. A loop that never ends?";
     if (a.crash) return "The interpreter stopped unexpectedly: " + a.crash + ". Please report the program that caused it.";
     return null;
   }
