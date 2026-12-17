@@ -4,26 +4,32 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>The Weltra writing style</title>
+<link rel="icon" href="mark.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<a class="skip" href="#main">Skip to the content</a>
 <header class="top">
-  <a class="name" href="index.html">Welt<span>ra</span></a>
-  <nav aria-label="Guide">
+  <a class="brand" href="index.html"><img src="mark.svg" alt="" width="30" height="30"><span>Weltra</span></a>
+  <nav id="site-nav" aria-label="Site">
     <a href="index.html">Overview</a>
     <a href="learn.html">Learn</a>
+    <a href="playground.html" class="play">Playground</a>
     <a href="style.html" aria-current="page">Writing style</a>
     <a href="reference.html">Reference</a>
+    <a href="ai.html">For AI agents</a>
     <a href="roadmap.html">Roadmap</a>
   </nav>
+  <button class="find" type="button" data-find aria-label="Search the site">Search <kbd>Ctrl K</kbd></button>
+  <button class="menu" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="Menu"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
 </header>
-<main class="wide">
+<main id="main" class="wide">
   <h1>The Weltra writing style</h1>
   <p class="lede">A Weltra program reads top to bottom like a short argument: what we
   measure in, what we know, what we might do, and what we want to find out. These are the
   habits that keep it that way.</p>
 
-  <h2>The shape of a file</h2>
+  <h2 id="the-shape-of-a-file">The shape of a file</h2>
   <p>Write a program in four parts, in this order. Each part only uses what came before
   it, so a reader never has to look ahead.</p>
   <table>
@@ -71,9 +77,9 @@ Changed input:
     hours: 38 -&gt; 32
 </pre>
 
-  <h2>The habits</h2>
+  <h2 id="the-habits">The habits</h2>
 
-  <h3>State the baseline once; derive every alternative</h3>
+  <h3 id="state-the-baseline-once-derive-every-alternative">State the baseline once; derive every alternative</h3>
   <p>An alternative is a difference, so write it as one. Copying a world hides what changed
   and lets the copies drift apart.</p>
   <div class="pair">
@@ -97,12 +103,12 @@ world promo:
     happen to look alike.</p></div>
   </div>
 
-  <h3>Name worlds after the decision, not the version</h3>
+  <h3 id="name-worlds-after-the-decision-not-the-version">Name worlds after the decision, not the version</h3>
   <p>A world name should say what someone would choose: <code>hire_two</code>,
   <code>open_saturdays</code>, <code>eu_pricing</code>. Names like <code>v2</code> or
   <code>scenario_b</code> make every comparison need a key.</p>
 
-  <h3>Put the unit on the number</h3>
+  <h3 id="put-the-unit-on-the-number">Put the unit on the number</h3>
   <p>The unit belongs to the value, where the language can check it, not to the variable
   name, where only a reader can.</p>
   <div class="pair">
@@ -116,7 +122,7 @@ show rent_usd / area_m2</pre><p class="verdict">Not this: a plain number that on
     name says is a currency.</p></div>
   </div>
 
-  <h3>Write what you know about uncertainty</h3>
+  <h3 id="write-what-you-know-about-uncertainty">Write what you know about uncertainty</h3>
   <p>If a number is an estimate, say how good an estimate it is. One wrong-but-precise
   number hides the risk that the decision is about.</p>
   <div class="pair">
@@ -128,7 +134,7 @@ lead_time = 7     # could be 14</pre><p class="verdict">Not this: the doubt live
     comment, where no calculation sees it.</p></div>
   </div>
 
-  <h3>Decide on uncertain values out loud</h3>
+  <h3 id="decide-on-uncertain-values-out-loud">Decide on uncertain values out loud</h3>
   <p>An uncertain value is not true or false. Say which risk you accept.</p>
   <div class="pair">
     <div><pre class="wlt">profit = (20_000 +- 3_000) * 4 - 60_000
@@ -141,7 +147,7 @@ if mean(profit) > 0:
     positive". Choose this on purpose, not by habit.</p></div>
   </div>
 
-  <h3>Definitions in worlds, procedures in functions</h3>
+  <h3 id="definitions-in-worlds-procedures-in-functions">Definitions in worlds, procedures in functions</h3>
   <p>A world item is a formula. When a calculation needs steps, loops or branches, give it a
   name as a function and call it from the world. The world then still reads as a list of
   facts.</p>
@@ -160,29 +166,29 @@ world current:
     into one formula.</p></div>
   </div>
 
-  <h3>Ask questions as statements, at the end</h3>
+  <h3 id="ask-questions-as-statements-at-the-end">Ask questions as statements, at the end</h3>
   <p><code>compare</code>, <code>explain … from … to …</code> and <code>sensitivity</code>
   are the point of the program. Keep them together after the worlds, so the last lines of a
   file say what it is for.</p>
 
-  <h3>Declare units where a function is shared</h3>
+  <h3 id="declare-units-where-a-function-is-shared">Declare units where a function is shared</h3>
   <p>A function used by several worlds is a boundary. Declaring its units,
   <code>fn travel(v: [km/h], t: h) -> km</code>, turns a wrong call into an error at that
   call, and lets <code>weltra check</code> find it before running. Use a unit variable,
   <code>fn total(a: 'u, b: 'u) -> 'u</code>, when the function works for any unit as long as
   they match.</p>
 
-  <h3>Grant effects in the narrowest world</h3>
+  <h3 id="grant-effects-in-the-narrowest-world">Grant effects in the narrowest world</h3>
   <p>Put <code>allow fs_read</code> on the world that loads data, not on the root of every
   scenario. A world that does not need the clock should not have <code>asof</code>; one that
   uses <code>random()</code> declares its <code>seed</code>.</p>
 
-  <h3>Track what you will be asked about</h3>
+  <h3 id="track-what-you-will-be-asked-about">Track what you will be asked about</h3>
   <p>If someone will ask "where did this number come from?", write
   <code>track</code> in front of it now. The evidence is recorded as the program runs; it
   cannot be reconstructed afterwards.</p>
 
-  <h2>Layout</h2>
+  <h2 id="layout">Layout</h2>
   <table>
     <thead><tr><th>Rule</th><th>Write</th><th>Not</th></tr></thead>
     <tbody>
@@ -196,14 +202,14 @@ world current:
       <tr><td>Query clauses on their own lines, indented under <code>from</code></td><td><code>from sales</code> / <code>    where …</code></td><td>one long line</td></tr>
     </tbody>
   </table>
-  <h2>Comments that become documentation</h2>
+  <h2 id="comments-that-become-documentation">Comments that become documentation</h2>
   <p>Put a comment directly above a world, a definition or a function, or at the end of its line,
   and <code>weltra doc file.wlt</code> uses it as that item's description. The comment block that
   opens the file becomes the page's introduction. The page also lists what each world changes
   from its parent, each function's units as inferred from its body, and the questions the program
   asks, all without running it.</p>
 
-  <h2>Letting the tool do it</h2>
+  <h2 id="letting-the-tool-do-it">Letting the tool do it</h2>
   <p><code>weltra fmt file.wlt</code> rewrites a file in this layout, in place:
   four-space blocks, one statement per line, single spaces around operators and after commas,
   a blank line around every top-level block, at most one blank line in a row, and a query
@@ -220,8 +226,17 @@ formatted examples/draft.wlt</pre>
   and every sample on this site is formatted, formatted again (nothing changes the second time)
   and run before and after, with identical output.</p>
 </main>
-<footer>The sample with an output on this page is run by the test-suite; every other sample
-is checked to parse.</footer>
+<footer>
+  <p>Weltra 0.2 is experimental. Dual-licensed under MIT or Apache-2.0. Every runnable
+  sample on this site is checked against the interpreter by the test-suite.</p>
+  <nav aria-label="More">
+    <a href="playground.html">Playground</a>
+    <a href="ai.html">For AI agents</a>
+    <a href="llms.txt">llms.txt</a>
+    <a href="https://github.com/mqfarooqi1/weltra">Source</a>
+  </nav>
+</footer>
+<script src="generated.js"></script>
 <script src="site.js"></script>
 </body>
 </html>

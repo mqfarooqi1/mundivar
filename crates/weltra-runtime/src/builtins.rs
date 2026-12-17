@@ -735,10 +735,7 @@ pub fn call(it: &mut Interp, name: &'static str, args: Vec<Value>, span: Span) -
                 };
             }
             effect(it, "clock", span)?;
-            let secs = std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .map(|d| d.as_secs() as i64)
-                .unwrap_or(0);
+            let secs = clock_seconds();
             let (y, m, d) = civil_from_days(secs.div_euclid(86_400));
             let rem = secs.rem_euclid(86_400);
             Ok(Value::str(&format!(
@@ -911,6 +908,28 @@ pub fn call(it: &mut Interp, name: &'static str, args: Vec<Value>, span: Span) -
             Some(span),
         ))),
     }
+}
+
+/// Seconds since the Unix epoch, from the system clock.
+#[cfg(not(target_arch = "wasm32"))]
+fn clock_seconds() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0)
+}
+
+/// Seconds since the Unix epoch, from the page embedding the WebAssembly
+/// module, which has the only clock there is.
+#[cfg(target_arch = "wasm32")]
+fn clock_seconds() -> i64 {
+    #[link(wasm_import_module = "weltra_host")]
+    extern "C" {
+        fn weltra_host_now_seconds() -> f64;
+    }
+    // SAFETY: the import takes no arguments and returns a number; the
+    // embedding page must provide it (site/playground.js does).
+    unsafe { weltra_host_now_seconds() as i64 }
 }
 
 #[cfg(test)]

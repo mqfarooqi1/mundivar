@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/weltra-syntax", "crates/weltra-runtime", "crates/weltra-cli"]
+members = ["crates/weltra-syntax", "crates/weltra-runtime", "crates/weltra-cli", "crates/weltra-web"]
 
 [workspace.package]
 version = "0.2.0"

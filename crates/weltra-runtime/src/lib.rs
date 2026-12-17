@@ -57,27 +57,39 @@ pub struct RunOutput {
 
 /// Parse and run `src` on a dedicated thread, capturing output.
 /// Used by the test-suite and by embedders.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn run_source(src: &str, seed: i64) -> RunOutput {
     let src = src.to_string();
     std::thread::Builder::new()
         .stack_size(STACK_BYTES)
-        .spawn(move || {
-            let buf = SharedBuf::default();
-            let mut it = Interp::new(Box::new(buf.clone()));
-            it.set_seed(seed);
-            it.source_fnv64 = Some(hash::source_hash(&src));
-            let error = match weltra_syntax::parse(&src) {
-                Ok(prog) => it.run(&prog).err(),
-                Err(d) => Some(d),
-            };
-            RunOutput {
-                stdout: buf.text(),
-                error,
-                evidence: it.evidence_json(),
-                stats: it.stats.clone(),
-            }
-        })
+        .spawn(move || run_source_here(&src, seed))
         .expect("spawn interpreter thread")
         .join()
         .expect("interpreter thread panicked")
+}
+
+/// In WebAssembly there are no threads: the program runs on the caller's
+/// stack, whose size the embedding module sets at link time.
+#[cfg(target_arch = "wasm32")]
+pub fn run_source(src: &str, seed: i64) -> RunOutput {
+    run_source_here(src, seed)
+}
+
+/// Parse and run `src` on the current thread, capturing output. The caller
+/// needs a stack of about `STACK_BYTES` for deeply nested programs.
+pub fn run_source_here(src: &str, seed: i64) -> RunOutput {
+    let buf = SharedBuf::default();
+    let mut it = Interp::new(Box::new(buf.clone()));
+    it.set_seed(seed);
+    it.source_fnv64 = Some(hash::source_hash(src));
+    let error = match weltra_syntax::parse(src) {
+        Ok(prog) => it.run(&prog).err(),
+        Err(d) => Some(d),
+    };
+    RunOutput {
+        stdout: buf.text(),
+        error,
+        evidence: it.evidence_json(),
+        stats: it.stats.clone(),
+    }
 }

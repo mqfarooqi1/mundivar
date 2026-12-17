@@ -1,0 +1,68 @@
+# Weltra
+
+> Weltra is an experimental programming language (version 0.2, a Rust interpreter with no dependencies) for what-if questions. A program states a baseline as a named *world*, derives alternative worlds that hold only what differs, and asks a question in one line. Answers name the inputs that changed them. Units and uncertainty are part of arithmetic, and runs leave a replayable evidence log.
+
+Not production software. Build from source: `cargo build --release`; the binary is `weltra`.
+
+## Pages
+
+- [Overview](index.html): what Weltra is and where it stands
+- [Learn](learn.html): fourteen chapters, from installing to publishing a world, each sample run by the test-suite
+- [Playground](playground.html): the interpreter in the browser (WebAssembly)
+- [Writing style](style.html): how a Weltra file is laid out
+- [Reference](reference.html): syntax, commands, builtins, every error code
+- [For AI agents](ai.html): the write, check, run, explain loop
+- [Roadmap](roadmap.html): what is done and what 1.0 means
+
+## The language in brief
+
+```
+# a world: named, immutable definitions that recompute like a spreadsheet
+world baseline:
+    price = 100 usd                   # units ride on numbers
+    demand = 20_000 +- 3_000          # an uncertain value (a distribution)
+    unit_cost = 55 usd
+    profit = (price - unit_cost) * demand
+
+# a derived world states only what differs; everything else is inherited
+world discount from baseline:
+    price = 90 usd
+
+fn margin(price, cost) = price - cost # functions; units and types are inferred
+
+compare profit across baseline, discount     # prints each world, the change, the changed inputs
+explain profit from baseline to discount     # Shapley attribution of the change
+sensitivity profit in baseline by 10%        # one-at-a-time swings
+show prob(discount.profit < 0 usd)           # probability from a distribution
+```
+
+- Indentation (4 spaces) opens a block, after a line ending in `:`.
+- `world b from a:` derives; `do x = v` intervenes (evaluated once in the parent, then pinned).
+- Effects are per world: `allow fs_read, fs_write` grants file access; `seed 42` makes `random()` reproducible there; `asof "2026-01-01"` fixes what `now()` returns.
+- `W.name` reads a definition from world W; `e at W` evaluates `e` in W; `W with x = 1` derives a world inline.
+- `track v` attaches evidence; `explain v` prints it.
+- Values: none, bool, int, float, string, list, record `{a: 1}`, function, world, quantity, distribution.
+- Queries: `from xs where c select a, b order by a desc limit 5`.
+- `unit km = 1000 m` declares a unit; `x as km` converts.
+
+## Commands
+
+- `weltra run file.wlt [--evidence out.json] [--seed n]`: run
+- `weltra check file.wlt [--signatures]`: find unit, type, arity and effect mistakes without running; print inferred signatures
+- `weltra fmt [--check] file.wlt`: format in the one style
+- `weltra doc file.wlt [-o out.md]`: describe worlds, functions and questions as Markdown
+- `weltra replay file.wlt out.json`: re-run and confirm the evidence is reproduced
+- `weltra lsp`: language server (diagnostics, hover, definition, outline, formatting)
+
+## Writing Weltra well
+
+- State the baseline once; derive every alternative from it.
+- Put the unit on the number: `30 usd`, not `30` with a comment.
+- Write uncertainty you know as `x +- e`; decide on it with `prob(...)`.
+- Keep definitions in worlds and procedures in functions.
+- Ask the questions at the end of the file, as statements.
+- Grant effects in the narrowest world that needs them.
+
+## Limits
+
+No step limit (an endless loop runs until stopped), no JSON output from `weltra check`, no package registry, no Model Context Protocol server.

@@ -4,20 +4,26 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Weltra reference</title>
+<link rel="icon" href="mark.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<a class="skip" href="#main">Skip to the content</a>
 <header class="top">
-  <a class="name" href="index.html">Welt<span>ra</span></a>
-  <nav aria-label="Guide">
+  <a class="brand" href="index.html"><img src="mark.svg" alt="" width="30" height="30"><span>Weltra</span></a>
+  <nav id="site-nav" aria-label="Site">
     <a href="index.html">Overview</a>
     <a href="learn.html">Learn</a>
+    <a href="playground.html" class="play">Playground</a>
     <a href="style.html">Writing style</a>
     <a href="reference.html" aria-current="page">Reference</a>
+    <a href="ai.html">For AI agents</a>
     <a href="roadmap.html">Roadmap</a>
   </nav>
+  <button class="find" type="button" data-find aria-label="Search the site">Search <kbd>Ctrl K</kbd></button>
+  <button class="menu" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="Menu"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
 </header>
-<main class="wide">
+<main id="main" class="wide">
   <h1>Reference</h1>
   <p class="lede">Everything on one page, for version 0.2. The full rules are in the
   <a href="https://github.com/mqfarooqi1/weltra/blob/master/LANGUAGE_SPECIFICATION.md">language specification</a>;
@@ -170,7 +176,17 @@ require:
   attribution up to 12 changed definitions (sampled above that, at most 63); 2,000 samples
   per distribution; source files up to 16 MiB.</p>
 </main>
-<footer>Weltra 0.2 reference.</footer>
+<footer>
+  <p>Weltra 0.2 is experimental. Dual-licensed under MIT or Apache-2.0. Every runnable
+  sample on this site is checked against the interpreter by the test-suite.</p>
+  <nav aria-label="More">
+    <a href="playground.html">Playground</a>
+    <a href="ai.html">For AI agents</a>
+    <a href="llms.txt">llms.txt</a>
+    <a href="https://github.com/mqfarooqi1/weltra">Source</a>
+  </nav>
+</footer>
+<script src="generated.js"></script>
 <script src="site.js"></script>
 </body>
 </html>

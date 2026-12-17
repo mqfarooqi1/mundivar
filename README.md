@@ -136,10 +136,27 @@ All data in the examples is synthetic.
 
 ## Guide website
 
-`site/` is a static website: an overview, a fourteen-chapter tutorial, the
-Weltra writing style, a reference and the roadmap. Open `site/index.html`
-in a browser. Every sample on it that shows an output is run by
-`crates/weltra-runtime/tests/site.rs`, and every other sample must parse.
+`site/` is a static website: an overview whose example reruns as you change
+it, a fourteen-chapter tutorial, a playground, the Weltra writing style, a
+reference, a page for AI agents (with `site/llms.txt`) and the roadmap. Search
+any page with Ctrl K. Serve it with
+
+```
+python -m http.server 8417 --directory site
+```
+
+and open <http://127.0.0.1:8417>. The text pages also read opened straight
+from disk; the playground is tested only when served.
+
+The playground runs the real interpreter: `crates/weltra-web` compiled to
+WebAssembly, in a worker that stops a run after 5 seconds. Rebuild it with
+`scripts/build-playground.sh` after changing the runtime (it needs
+`rustup target add wasm32-unknown-unknown`).
+
+`crates/weltra-runtime/tests/site.rs` runs every sample that shows an output
+and parses every other one, checks every link between pages, and checks that
+`site/generated.js` (the search index and the playground's examples) is
+current.
 
 ## Documents
 

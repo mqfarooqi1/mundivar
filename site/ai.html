@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Weltra for AI agents: write, check and explain what-if programs</title>
+<meta name="description" content="How an AI agent writes Weltra, checks it without running, runs it with an evidence log, and hands a person an answer they can verify.">
+<link rel="icon" href="mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+  <a class="brand" href="index.html"><img src="mark.svg" alt="" width="30" height="30"><span>Weltra</span></a>
+  <nav id="site-nav" aria-label="Site">
+    <a href="index.html">Overview</a>
+    <a href="learn.html">Learn</a>
+    <a href="playground.html" class="play">Playground</a>
+    <a href="style.html">Writing style</a>
+    <a href="reference.html">Reference</a>
+    <a href="ai.html" aria-current="page">For AI agents</a>
+    <a href="roadmap.html">Roadmap</a>
+  </nav>
+  <button class="find" type="button" data-find aria-label="Search the site">Search <kbd>Ctrl K</kbd></button>
+  <button class="menu" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="Menu"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+</header>
+<main id="main">
+  <h1>Weltra for AI agents</h1>
+  <p class="lede">When a model writes the program, a person still decides whether to trust
+  the answer. Weltra is built so that decision rests on what the program shows, not on
+  reading every line: assumptions live in named worlds, each answer names the inputs that
+  moved it, and the run leaves a log anyone can replay.</p>
+
+  <h2 id="the-loop">The loop an agent follows</h2>
+  <ol class="loop">
+    <li><span><strong>Write the question as worlds.</strong> State the baseline once, then one
+      derived world per alternative, holding only what differs. End with the question:
+      <code>compare</code>, <code>explain</code> or <code>sensitivity</code>.</span></li>
+    <li><span><strong>Format.</strong> <code>weltra fmt</code> lays every file out in the one
+      Weltra style, so two agents' versions differ only where the program does.</span></li>
+    <li><span><strong>Check without running.</strong> <code>weltra check --signatures</code>
+      reports unit, type, arity and effect mistakes in every world, and prints the types and
+      units it inferred for each function. An agent compares them with what it meant:
+      <code>fn margin(price: 'a, cost: 'a) -&gt; 'a</code> says both arguments must share a
+      unit, and the result has it too.</span></li>
+    <li><span><strong>Run with evidence.</strong> <code>weltra run plan.wlt --evidence run.json</code>
+      prints the answer and writes every tracked value, with the definitions and worlds it
+      read, to a file.</span></li>
+    <li><span><strong>Hand over a page.</strong> <code>weltra doc plan.wlt -o plan.md</code>
+      describes the worlds, what each changes, the functions and the questions, without
+      running anything.</span></li>
+    <li><span><strong>Let anyone reproduce it.</strong> <code>weltra replay plan.wlt run.json</code>
+      re-runs with the recorded seed and reports whether every record comes out the same.</span></li>
+  </ol>
+<pre class="shell">weltra fmt plan.wlt
+weltra check --signatures plan.wlt
+weltra run plan.wlt --evidence run.json
+weltra doc plan.wlt -o plan.md
+weltra replay plan.wlt run.json</pre>
+
+  <h2 id="show-the-work">An answer that shows its work</h2>
+  <p>An agent asked why revenue rose writes two worlds and one question. The answer splits
+  the change between the definitions that differ, and says what kind of claim it is:</p>
+<pre class="wlt" data-run>world last_quarter:
+    price = 40
+    customers = 2_000
+    churn = 8%
+    revenue = price * customers * (1 - churn)
+
+# the agent's reading of this quarter's figures
+world this_quarter from last_quarter:
+    price = 42
+    customers = 2_150
+    churn = 9%
+
+explain revenue from last_quarter to this_quarter
+</pre>
+<pre class="out">Change in revenue from last_quarter to this_quarter: 73600 -&gt; 82173 (+8573)
+Method: exact Shapley attribution over 3 factors (8 world evaluations)
+    customers: +5627 (alone: +5520)
+    price: +3797 (alone: +3680)
+    churn: -851 (alone: -800)
+Interaction (total minus one-at-a-time effects): +173
+Note: this attributes a computed change to changed definitions in the program.
+      It is not an estimate of real-world causal effects.
+</pre>
+  <p>A reviewer checks three numbers in <code>this_quarter</code>, not a script. If one is
+  wrong, it is wrong in one place, and the next run says how much it mattered.</p>
+
+  <h2 id="what-it-gives">What Weltra gives an agent</h2>
+  <ul class="ideas two">
+    <li><strong>Assumptions with names</strong> A world is a named, immutable set of
+      definitions. A derived world states only its differences, so a change of assumption is a
+      one-line diff.</li>
+    <li><strong>Answers that name their causes</strong> <code>compare</code> lists the changed
+      inputs the result read; <code>explain</code> attributes a change with Shapley values that
+      add up to the total.</li>
+    <li><strong>Mistakes found before running</strong> <code>weltra check</code> checks every
+      world for unit, type, arity and effect errors. The test-suite holds it to the
+      interpreter on each case it covers.</li>
+    <li><strong>Types and units it can compare with its intent</strong> Functions get inferred
+      signatures such as <code>fn largest(xs: list[T]) -&gt; T</code> and
+      <code>fn speed(d: 'a, t: 'b) -&gt; ['a/'b]</code>.</li>
+    <li><strong>Hypotheticals that cannot reach out</strong> Code in a world cannot read
+      or write files unless that world allows it, and draws random numbers or reads the clock
+      only when the world fixes a seed or a date, so a generated scenario neither touches the
+      machine by accident nor gives a different answer next time.</li>
+    <li><strong>Runs that can be replayed</strong> The evidence log records the seed and a hash
+      of the source, and <code>weltra replay</code> confirms a result exactly.</li>
+    <li><strong>An editor protocol</strong> <code>weltra lsp</code> gives coding agents and
+      editors diagnostics, hover with inferred types, go to definition, an outline and
+      formatting.</li>
+    <li><strong>The language in one file</strong> <a href="llms.txt">llms.txt</a> summarises the
+      syntax, the commands and the rules a model needs, with links to every page here.</li>
+  </ul>
+
+  <h2 id="try-it">Try it without installing anything</h2>
+  <p>The <a href="playground.html">playground</a> runs the same interpreter in the browser.
+  It checks as you type, shows inferred types, and puts the evidence log in a tab. A link
+  from it carries the whole program, so an agent can hand a person a runnable answer as a
+  URL.</p>
+
+  <h2 id="not-yet">What is not built yet</h2>
+  <p class="note">Weltra 0.2 is a research prototype. Of what an agent would want, these are
+  missing today, and none is promised for a date.</p>
+  <ul>
+    <li><code>weltra check</code> prints text; there is no JSON output for its findings yet.
+      The playground's checker returns JSON, from the same code.</li>
+    <li>There is no Model Context Protocol server, so an agent calls the command line.</li>
+    <li>The interpreter has no step limit: a loop that never ends runs until stopped. The
+      playground stops a run after 5 seconds.</li>
+    <li>No package is published; Weltra is built from source.</li>
+  </ul>
+</main>
+<footer>
+  <p>Weltra 0.2 is experimental. Dual-licensed under MIT or Apache-2.0. Every runnable
+  sample on this site is checked against the interpreter by the test-suite.</p>
+  <nav aria-label="More">
+    <a href="playground.html">Playground</a>
+    <a href="ai.html">For AI agents</a>
+    <a href="llms.txt">llms.txt</a>
+    <a href="https://github.com/mqfarooqi1/weltra">Source</a>
+  </nav>
+</footer>
+<script src="generated.js"></script>
+<script src="site.js"></script>
+</body>
+</html>

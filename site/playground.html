@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Weltra playground: run, check and document a program in the browser</title>
+<meta name="description" content="Write Weltra in the browser. The real interpreter, compiled to WebAssembly, runs the program, checks it, infers its types and units, and shows the evidence behind every answer.">
+<link rel="icon" href="mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-page="playground">
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+  <a class="brand" href="index.html"><img src="mark.svg" alt="" width="30" height="30"><span>Weltra</span></a>
+  <nav id="site-nav" aria-label="Site">
+    <a href="index.html">Overview</a>
+    <a href="learn.html">Learn</a>
+    <a href="playground.html" class="play" aria-current="page">Playground</a>
+    <a href="style.html">Writing style</a>
+    <a href="reference.html">Reference</a>
+    <a href="ai.html">For AI agents</a>
+    <a href="roadmap.html">Roadmap</a>
+  </nav>
+  <button class="find" type="button" data-find aria-label="Search the site">Search <kbd>Ctrl K</kbd></button>
+  <button class="menu" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="Menu"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+</header>
+<main id="main" class="play-main">
+  <h1>Playground</h1>
+  <p class="lede">The same interpreter as the <code>weltra</code> command, compiled to
+  WebAssembly and running on this page. Nothing is sent anywhere. Checks and types update as
+  you type; press <kbd>Ctrl Enter</kbd> to run. Programs that read or write files cannot run
+  here, because a page has none.</p>
+
+  <div class="bench">
+    <section aria-label="Program">
+      <div class="bar">
+        <label for="example">Example</label>
+        <select id="example"></select>
+        <label for="seed">Seed</label>
+        <input id="seed" type="number" value="0" step="1">
+        <span class="spacer"></span>
+        <button class="btn" id="format" type="button">Format</button>
+        <button class="btn" id="share" type="button">Copy link</button>
+        <button class="btn go" id="run" type="button">Run</button>
+      </div>
+      <div class="editor">
+        <div class="gutter" id="gutter" aria-hidden="true">1</div>
+        <pre id="hl" aria-hidden="true"></pre>
+        <textarea id="src" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Weltra program"></textarea>
+      </div>
+    </section>
+    <section class="panel" aria-label="Results">
+      <div class="bar"><span class="state" id="state" role="status">Loading the interpreter…</span></div>
+      <div class="tabs" role="tablist" aria-label="Results">
+        <button role="tab" id="t-out" aria-controls="v-out" aria-selected="true">Output</button>
+        <button role="tab" id="t-problems" aria-controls="v-problems" aria-selected="false">Problems<span class="count" id="n-problems"></span></button>
+        <button role="tab" id="t-types" aria-controls="v-types" aria-selected="false">Types</button>
+        <button role="tab" id="t-evidence" aria-controls="v-evidence" aria-selected="false">Evidence</button>
+        <button role="tab" id="t-doc" aria-controls="v-doc" aria-selected="false">Document</button>
+      </div>
+      <pre class="view" id="v-out" role="tabpanel" aria-labelledby="t-out"><span class="empty">Run the program to see what it prints.</span></pre>
+      <div class="view" id="v-problems" role="tabpanel" aria-labelledby="t-problems" hidden></div>
+      <div class="view" id="v-types" role="tabpanel" aria-labelledby="t-types" hidden></div>
+      <pre class="view" id="v-evidence" role="tabpanel" aria-labelledby="t-evidence" hidden><span class="empty">Run the program; its evidence log appears here, as <code>weltra explain</code> prints it.</span></pre>
+      <pre class="view" id="v-doc" role="tabpanel" aria-labelledby="t-doc" hidden></pre>
+    </section>
+  </div>
+  <noscript><p class="note">The playground needs JavaScript and WebAssembly. Everything
+  else on this site reads without them.</p></noscript>
+</main>
+<footer>
+  <p>Weltra 0.2 is experimental. Dual-licensed under MIT or Apache-2.0. Every runnable
+  sample on this site is checked against the interpreter by the test-suite.</p>
+  <nav aria-label="More">
+    <a href="playground.html">Playground</a>
+    <a href="ai.html">For AI agents</a>
+    <a href="llms.txt">llms.txt</a>
+    <a href="https://github.com/mqfarooqi1/weltra">Source</a>
+  </nav>
+</footer>
+<script src="generated.js"></script>
+<script src="site.js"></script>
+<script src="engine.js"></script>
+<script src="playground.js"></script>
+</body>
+</html>

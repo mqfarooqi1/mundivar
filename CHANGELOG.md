@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- Website redesign: a brand mark and favicon, a sticky header with search
+  over every page and section (Ctrl K or /), a menu for phones, and a chapter
+  list that follows the reader.
+- Playground: the interpreter compiled to WebAssembly (`crates/weltra-web`,
+  built by `scripts/build-playground.sh`) runs in the browser, checks and
+  infers types as you type, shows the evidence log and the `weltra doc`
+  page, formats, and shares a program as a link. A run that takes over
+  5 seconds is stopped. Every runnable sample on the site opens in it.
+- The overview's example reruns in the page as you change its input.
+- A page for AI agents and `site/llms.txt`, a one-file summary for models.
+- The runtime builds for `wasm32-unknown-unknown`: `run_source_here` runs
+  without a thread, and `now()` takes the clock from the page.
+
 - Static types: functions and definitions get types inferred with type
   variables and row records (`fn largest(xs: list[T]) -> T`,
   `fn twice(f: fn(T) -> T, x: T) -> T`). Inference is gradual: where a value

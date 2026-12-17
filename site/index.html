@@ -5,24 +5,31 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Weltra: a language for what-if questions</title>
 <meta name="description" content="Weltra is an experimental programming language where alternatives are worlds, units and uncertainty are part of arithmetic, and every comparison says what changed and why.">
+<link rel="icon" href="mark.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<a class="skip" href="#main">Skip to the content</a>
 <header class="top">
-  <a class="name" href="index.html">Welt<span>ra</span></a>
-  <nav aria-label="Guide">
+  <a class="brand" href="index.html"><img src="mark.svg" alt="" width="30" height="30"><span>Weltra</span></a>
+  <nav id="site-nav" aria-label="Site">
     <a href="index.html" aria-current="page">Overview</a>
     <a href="learn.html">Learn</a>
+    <a href="playground.html" class="play">Playground</a>
     <a href="style.html">Writing style</a>
     <a href="reference.html">Reference</a>
+    <a href="ai.html">For AI agents</a>
     <a href="roadmap.html">Roadmap</a>
   </nav>
+  <button class="find" type="button" data-find aria-label="Search the site">Search <kbd>Ctrl K</kbd></button>
+  <button class="menu" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="Menu"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
 </header>
-<main class="wide">
+<main id="main" class="wide hero">
   <h1>Write the plan once. Change one thing. See what moved, and why.</h1>
   <p class="lede">Weltra is a small programming language for what-if questions. You write a
   baseline as a <em>world</em>, derive alternatives that state only what differs, and ask
-  the question in one line. The answer names the inputs that changed.</p>
+  the question in one line. The answer names the inputs that changed, and carries the
+  evidence for it.</p>
 
   <div class="fork">
     <div class="side">
@@ -33,7 +40,7 @@
     cost = 1200
 
 world <span class="der">expansion</span> from baseline:
-    <mark>quantity = 30</mark>
+    <mark>quantity = <span id="hero-q">30</span></mark>
 
 fn profit(price, quantity, cost) = price * quantity - cost
 
@@ -41,7 +48,7 @@ compare profit across baseline, expansion</pre>
     </div>
     <div class="side">
       <p class="label">What <code>weltra run</code> prints</p>
-<pre class="result">World: baseline
+<pre class="result" id="hero-out" aria-live="polite">World: baseline
 Profit: 800
 
 World: expansion
@@ -53,6 +60,12 @@ Changed input:
     <mark>quantity: 20 -> 30</mark></pre>
     </div>
   </div>
+  <div class="dial">
+    <label for="hero-dial">Change <code>quantity</code> in <code>expansion</code></label>
+    <input id="hero-dial" type="range" min="0" max="60" value="30" step="1">
+    <output for="hero-dial" id="hero-v">30</output>
+    <span class="status" id="hero-status">The interpreter in this page reruns the program as you move it.</span>
+  </div>
   <p class="legend"><span><span class="b">baseline</span>: a world as written</span>
     <span><span class="d">expansion</span>: a world derived from it</span>
     <span><span class="x">marked</span>: what the derived world changes</span></p>
@@ -61,7 +74,7 @@ Changed input:
   <code>baseline</code> never changes. The report lists only inputs the result actually
   read, so a change to something <code>profit</code> never uses would not appear.</p>
 
-  <h2>What writing Weltra feels like</h2>
+  <h2 id="what-writing-weltra-feels-like">What writing Weltra feels like</h2>
   <ul class="ideas">
     <li><strong>Alternatives are values.</strong> A world is a named, immutable set of
       definitions. <code>world cheaper from baseline:</code> states exactly what differs,
@@ -82,7 +95,7 @@ Changed input:
       randomness or the clock unless the world grants it.</li>
   </ul>
 
-  <h2>A second taste: units and uncertainty</h2>
+  <h2 id="a-second-taste-units-and-uncertainty">A second taste: units and uncertainty</h2>
   <p>This sample, like every sample marked with an output on this site, is run by the
   test-suite, so the output you see is what the current version prints.</p>
 <pre class="wlt" data-run>world baseline:
@@ -113,7 +126,18 @@ Changed inputs:
 P(discount loses money) = 0.048
 </pre>
 
-  <h2>Where it stands</h2>
+  <h2 id="built-for-ai">Built for code that machines write and people check</h2>
+  <p>More programs are now drafted by AI models, and someone still has to decide whether to
+  trust the answer. Weltra keeps that decision small. Assumptions sit in named worlds instead
+  of scattered constants, so a reviewer reads only what changed. Every comparison prints the
+  inputs that moved. <code>weltra check</code> finds unit, type and effect mistakes without
+  running, and the test-suite holds it to the interpreter: each warning it is tested on
+  matches the error that program then hits. A run can be replayed from its evidence log and
+  must give the same answer.</p>
+  <p><a href="ai.html">How an AI agent writes, checks and explains Weltra</a>, and the
+  <a href="llms.txt">llms.txt</a> summary a model can read in one pass.</p>
+
+  <h2 id="where-it-stands">Where it stands</h2>
   <p class="note">Weltra is version 0.2, a research prototype: a tree-walking interpreter in
   Rust with no third-party dependencies. It is not for production use.</p>
   <p>None of the ideas above is new on its own. Scenario tools, unit checkers, Monte Carlo
@@ -123,20 +147,72 @@ P(discount loses money) = 0.048
   inherit from each other and every answer explains itself. We have not found that
   combination elsewhere, which is a narrower claim than "first".</p>
 
-  <h2>Start here</h2>
+  <h2 id="start-here">Start here</h2>
   <ul class="ideas">
     <li><strong><a href="learn.html">Learn Weltra</a></strong> Fourteen short chapters, from installing
       to publishing a world, each with code you can run.</li>
+    <li><strong><a href="playground.html">Playground</a></strong> Write and run Weltra in this
+      browser, with live checks, inferred types and the evidence log.</li>
     <li><strong><a href="style.html">The Weltra writing style</a></strong> How a Weltra program is
       laid out, and the habits that make it read well.</li>
     <li><strong><a href="reference.html">Reference</a></strong> Syntax, commands, builtins and every
       error code on one page.</li>
+    <li><strong><a href="ai.html">For AI agents</a></strong> The loop an agent follows, and what
+      Weltra gives it to show its work.</li>
     <li><strong><a href="roadmap.html">Roadmap</a></strong> What is done, what comes next, and what
       1.0 will mean.</li>
   </ul>
 </main>
-<footer>Weltra is dual-licensed under MIT or Apache-2.0. Every runnable sample on this site
-is checked against the interpreter by <code>crates/weltra-runtime/tests/site.rs</code>.</footer>
+<footer>
+  <p>Weltra 0.2 is experimental. Dual-licensed under MIT or Apache-2.0. Every runnable
+  sample on this site is checked against the interpreter by the test-suite.</p>
+  <nav aria-label="More">
+    <a href="playground.html">Playground</a>
+    <a href="ai.html">For AI agents</a>
+    <a href="llms.txt">llms.txt</a>
+    <a href="https://github.com/mqfarooqi1/weltra">Source</a>
+  </nav>
+</footer>
+<script src="generated.js"></script>
 <script src="site.js"></script>
+<script src="engine.js"></script>
+<script>
+// The hero's control: rerun the program above with a new quantity in
+// `expansion`, in the WebAssembly interpreter, and show what it prints.
+(function () {
+  var dial = document.getElementById("hero-dial");
+  var shown = document.getElementById("hero-q"), v = document.getElementById("hero-v");
+  var out = document.getElementById("hero-out"), status = document.getElementById("hero-status");
+  var esc = function (s) { return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); };
+  var pending = null, busy = false;
+  function program(q) {
+    return "world baseline:\n    price = 100\n    quantity = 20\n    cost = 1200\n\n" +
+      "world expansion from baseline:\n    quantity = " + q + "\n\n" +
+      "fn profit(price, quantity, cost) = price * quantity - cost\n\n" +
+      "compare profit across baseline, expansion\n";
+  }
+  function go(q) {
+    if (busy) { pending = q; return; }
+    busy = true;
+    window.WeltraEngine.call(0, program(q), 0).then(function (a) {
+      busy = false;
+      if (a.stdout != null) {
+        out.innerHTML = a.stdout.replace(/\n$/, "").split("\n").map(function (l) {
+          return /^(Change|\s+quantity)/.test(l) ? '<mark class="flash">' + esc(l) + "</mark>" : esc(l);
+        }).join("\n");
+        status.textContent = "Rerun by the interpreter in this page in " + Math.max(1, Math.round(a.ms)) + " ms.";
+      }
+      if (pending !== null) { var p = pending; pending = null; go(p); }
+    }, function () {
+      busy = false;
+      status.textContent = "The interpreter could not load here; the output shows quantity = 30.";
+    });
+  }
+  dial.addEventListener("input", function () {
+    shown.textContent = v.textContent = dial.value;
+    go(dial.value);
+  });
+})();
+</script>
 </body>
 </html>

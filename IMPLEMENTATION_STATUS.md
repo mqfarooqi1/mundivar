@@ -38,12 +38,13 @@ sessions: read it first.
 | Static types: gradual Hindley–Milner inference with type variables and row records, in signatures, hover and `weltra doc` | done (no warnings from it yet) | type unit tests; every example, fixture and site-sample definition checked against `type()` at run time (192 definitions, 27 list elements) |
 | Static arity check of calls to named functions and builtins (W0321) | done | check unit test; static/runtime agreement cases; table-versus-runtime test for every builtin |
 | Unit signatures inferred for functions (`weltra check --signatures`) | done | check unit tests (signatures, equation solver) |
-| Guide website `site/` (overview, tutorial, writing style, reference, roadmap) | done | `tests/site.rs` runs every sample with an output and parses every other |
+| Guide website `site/` (overview, tutorial, playground, writing style, reference, AI agents page, roadmap, `llms.txt`, search) | done | `tests/site.rs` runs every sample with an output and parses every other, checks links between pages and that `generated.js` is current |
+| Playground: `crates/weltra-web`, the runtime as WebAssembly (run, check with types, format, doc) | done | unit tests on the host; checked by hand in a browser (run, live checks, 5 s stop, format, document) |
 | CLI: run, check, explain, replay, world list (text and `--json`)/compare, repl | done | 6 CLI integration tests; golden test recording stdout, stderr and exit code of every command on every example (`WELTRA_BLESS=1` to accept changes) |
 | Examples (9) | run in tests | `tests/examples.rs` |
 | Benchmarks | measured | BENCHMARKS.md |
 
-Totals at last run: 132 tests passing, 0 failing; `cargo clippy --all-targets`
+Totals at last run: 138 tests passing, 0 failing; `cargo clippy --all-targets`
 reports no warnings; `cargo fmt` clean; no `unsafe` code.
 
 ## Build
