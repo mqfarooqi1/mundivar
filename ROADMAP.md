@@ -67,7 +67,8 @@ Weltra 1.0 is done when all of these hold:
   pages for every example).
 
 ## 0.6 — real models
-- Correlated uncertain inputs (shared sample streams declared explicitly).
+- ~~Correlated uncertain inputs~~ (done: `correlate(x, y, rho)` and `corr`,
+  rank correlation by the Iman–Conover method).
 - Global sensitivity (variance-based) beside the one-at-a-time table.
 - ~~JSON data~~ (done: `load_json`, behind `fs_read`); further connectors, each behind a capability.
 - Persistent content-addressed cache keyed by semantic ids.

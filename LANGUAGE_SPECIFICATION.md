@@ -235,6 +235,13 @@ numbers broadcast; a comparison yields a probability (a boolean distribution).
 - Using an uncertain value as a condition is E0212; decide on a probability
   (`prob(profit > 0) > 0.95`) or a summary (`mean(profit) > 0`).
 - Summaries: `mean sd quantile(x, q) prob samples`.
+- Inputs that move together: `correlate(x, y, rho)` returns `y` with its
+  samples reordered so that their rank (Spearman) correlation with `x` is
+  close to `rho`, between -1 and 1 (E0214 outside). Every value of `y` is
+  kept, so its distribution, mean and spread are unchanged; only how it pairs
+  with `x` changes (the Iman–Conover method, through a Gaussian copula).
+  `corr(x, y)` measures the rank correlation of two uncertain numbers. Both
+  need uncertain numbers, not booleans (E0207). The result keeps `y`'s unit.
 - Display: `298100 ± 130000 [90%: 79400 … 523000]` — mean ± standard
   deviation and the 5th–95th percentile range, rounded for display only.
 - `compare` reports a change between uncertain results as mean ± sd and
@@ -368,7 +375,7 @@ permission and a function's declaration are checked independently.
 `print len sum mean min max abs round sqrt floor ceil range map filter reduce
 sort reverse keys values str int float type push join contains read_file
 write_file load_csv load_json random now seed semantic_id worlds normal uniform
-triangular lognormal prob sd quantile samples magnitude unit merge
+triangular lognormal correlate corr prob sd quantile samples magnitude unit merge
 load_world`.
 
 `sum`, `mean`, `min` and `max` accept quantities with one unit; `mean` and

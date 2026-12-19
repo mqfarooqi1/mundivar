@@ -807,7 +807,9 @@ impl<'a> Infer<'a> {
         match name {
             "print" | "write_file" | "seed" => Ty::None,
             "len" | "abs" | "sqrt" | "floor" | "ceil" | "round" | "magnitude" | "sd" | "prob" | "quantile"
-            | "normal" | "uniform" | "triangular" | "lognormal" | "random" | "int" | "float" => Ty::Num,
+            | "normal" | "uniform" | "triangular" | "lognormal" | "random" | "int" | "float" | "correlate" | "corr" => {
+                Ty::Num
+            }
             "sum" | "mean" => {
                 if args.len() == 1 {
                     self.fit(&args[0], &Ty::List(Box::new(Ty::Num)));

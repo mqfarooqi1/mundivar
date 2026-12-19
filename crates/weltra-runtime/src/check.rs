@@ -1141,7 +1141,12 @@ impl Units {
                         Some(l @ U::List(_)) => l,
                         _ => U::Other,
                     },
-                    "len" => U::Num(Vec::new()),
+                    "len" | "corr" => U::Num(Vec::new()),
+                    // the reordered samples keep the unit of the second argument
+                    "correlate" => match us.into_iter().nth(1) {
+                        Some(u @ U::Num(_)) => u,
+                        _ => U::Other,
+                    },
                     _ => U::Other,
                 }
             }

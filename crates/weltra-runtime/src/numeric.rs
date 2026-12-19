@@ -377,6 +377,111 @@ pub fn describe_change(a: &Value, b: &Value) -> Option<String> {
 }
 
 /// Samples for a named distribution. Parameters are plain numbers here.
+/// The standard normal quantile function (Acklam's rational approximation,
+/// relative error below 1.2e-9), for `p` in (0, 1).
+pub fn normal_quantile(p: f64) -> f64 {
+    const A: [f64; 6] = [
+        -3.969683028665376e1,
+        2.209460984245205e2,
+        -2.759285104469687e2,
+        1.38357751867269e2,
+        -3.066479806614716e1,
+        2.506628277459239,
+    ];
+    const B: [f64; 5] = [
+        -5.447609879822406e1,
+        1.615858368580409e2,
+        -1.556989798598866e2,
+        6.680131188771972e1,
+        -1.328068155288572e1,
+    ];
+    const C: [f64; 6] = [
+        -7.784894002430293e-3,
+        -3.223964580411365e-1,
+        -2.400758277161838,
+        -2.549732539343734,
+        4.374664141464968,
+        2.938163982698783,
+    ];
+    const D: [f64; 4] = [
+        7.784695709041462e-3,
+        3.224671290700398e-1,
+        2.445134137142996,
+        3.754408661907416,
+    ];
+    let tail = |q: f64| {
+        (((((C[0] * q + C[1]) * q + C[2]) * q + C[3]) * q + C[4]) * q + C[5])
+            / ((((D[0] * q + D[1]) * q + D[2]) * q + D[3]) * q + 1.0)
+    };
+    if p < 0.02425 {
+        tail((-2.0 * p.ln()).sqrt())
+    } else if p > 1.0 - 0.02425 {
+        -tail((-2.0 * (1.0 - p).ln()).sqrt())
+    } else {
+        let q = p - 0.5;
+        let r = q * q;
+        (((((A[0] * r + A[1]) * r + A[2]) * r + A[3]) * r + A[4]) * r + A[5]) * q
+            / (((((B[0] * r + B[1]) * r + B[2]) * r + B[3]) * r + B[4]) * r + 1.0)
+    }
+}
+
+/// The rank of each sample (0 for the smallest); ties keep their order.
+fn ranks(xs: &[f64]) -> Vec<usize> {
+    let mut idx: Vec<usize> = (0..xs.len()).collect();
+    idx.sort_by(|&a, &b| xs[a].total_cmp(&xs[b]));
+    let mut r = vec![0; xs.len()];
+    for (rank, i) in idx.into_iter().enumerate() {
+        r[i] = rank;
+    }
+    r
+}
+
+/// Spearman's rank correlation of two equally long sample lists.
+pub fn rank_correlation(xs: &[f64], ys: &[f64]) -> f64 {
+    let (rx, ry) = (ranks(xs), ranks(ys));
+    let fx: Vec<f64> = rx.iter().map(|&r| r as f64).collect();
+    let fy: Vec<f64> = ry.iter().map(|&r| r as f64).collect();
+    let (mx, my) = (mean(&fx), mean(&fy));
+    let mut sxy = 0.0;
+    let mut sxx = 0.0;
+    let mut syy = 0.0;
+    for i in 0..fx.len() {
+        let (dx, dy) = (fx[i] - mx, fy[i] - my);
+        sxy += dx * dy;
+        sxx += dx * dx;
+        syy += dy * dy;
+    }
+    if sxx == 0.0 || syy == 0.0 {
+        0.0
+    } else {
+        sxy / (sxx * syy).sqrt()
+    }
+}
+
+/// `ys` reordered so that its rank correlation with `xs` is close to `rho`,
+/// keeping every value of `ys` (so its distribution is unchanged). This is
+/// the Iman–Conover method for two variables: `xs`'s ranks become normal
+/// scores, a second normal score is drawn with Pearson correlation
+/// `2 sin(pi rho / 6)` to them (which gives Spearman correlation `rho` for a
+/// Gaussian copula), and `ys`'s sorted values are laid out in the order of
+/// that score.
+pub fn correlate(xs: &[f64], ys: &[f64], rho: f64, seed: u64) -> Vec<f64> {
+    let n = xs.len();
+    let r = 2.0 * (std::f64::consts::PI * rho / 6.0).sin();
+    let mut rng = Rng::new(seed);
+    let rx = ranks(xs);
+    let z: Vec<f64> = rx
+        .iter()
+        .map(|&k| {
+            let s = normal_quantile((k as f64 + 0.5) / n as f64);
+            r * s + (1.0 - r * r).max(0.0).sqrt() * rng.normal()
+        })
+        .collect();
+    let mut sorted = ys.to_vec();
+    sorted.sort_by(f64::total_cmp);
+    ranks(&z).into_iter().map(|k| sorted[k]).collect()
+}
+
 pub fn sample(kind: &str, p: &[f64], seed: u64, span: Span) -> R<Vec<f64>> {
     let mut r = Rng::new(seed);
     let bad = |msg: String| -> R<Vec<f64>> { fail("E0214", msg, span) };

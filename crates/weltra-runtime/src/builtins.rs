@@ -61,6 +61,8 @@ pub const BUILTINS: &[&str] = &[
     "semantic_id",
     "worlds",
     "normal",
+    "correlate",
+    "corr",
     "uniform",
     "triangular",
     "lognormal",
@@ -88,8 +90,8 @@ pub fn arity_of(name: &str) -> Option<(usize, usize)> {
         "random" | "now" | "worlds" => (0, 0),
         "round" | "range" | "load_world" => (1, 2),
         "map" | "filter" | "push" | "join" | "contains" | "write_file" | "quantile" | "merge" | "normal"
-        | "uniform" | "lognormal" => (2, 2),
-        "reduce" | "triangular" => (3, 3),
+        | "uniform" | "lognormal" | "corr" => (2, 2),
+        "reduce" | "triangular" | "correlate" => (3, 3),
         "len" | "sum" | "mean" | "abs" | "sqrt" | "floor" | "ceil" | "sort" | "reverse" | "keys" | "values" | "str"
         | "int" | "float" | "type" | "read_file" | "load_csv" | "load_json" | "seed" | "semantic_id" | "prob"
         | "sd" | "samples" | "magnitude" | "unit" => (1, 1),
@@ -262,6 +264,20 @@ fn sum_values(xs: &[Value], span: Span) -> R<Value> {
 }
 
 /// Apply `f` to a distribution (possibly inside a quantity), keeping the unit.
+/// The samples of an uncertain number (its unit, if any, is ignored).
+fn uncertain_samples(name: &str, v: &Value, span: Span) -> R<Vec<f64>> {
+    let (m, _) = numeric::split(v);
+    match m.plain() {
+        Value::Dist(d) if !d.boolean => Ok(d.xs.clone()),
+        other => fail_hint(
+            "E0207",
+            format!("`{name}` needs uncertain numbers, found a {}", other.type_name()),
+            "make one with `normal`, `uniform`, `triangular` or `lognormal`",
+            span,
+        ),
+    }
+}
+
 fn dist_summary(v: &Value, f: impl Fn(&crate::value::Dist) -> f64) -> Option<Value> {
     let (m, u) = numeric::split(v);
     match m.plain() {
@@ -827,6 +843,30 @@ pub fn call(it: &mut Interp, name: &'static str, args: Vec<Value>, span: Span) -
             let seed = numeric::seed_for(it.base_seed, span, name);
             let xs = numeric::sample(name, &ps, seed, span)?;
             Ok(numeric::with_unit(numeric::dist(xs, false), unit.unwrap_or_default()))
+        }
+        "correlate" => {
+            arity(name, &args, 3, 3, span)?;
+            let rho = num_arg(name, &args[2], span)?;
+            if !(-1.0..=1.0).contains(&rho) {
+                return fail_hint(
+                    "E0214",
+                    format!("a rank correlation must be between -1 and 1, got {rho}"),
+                    "e.g. `correlate(demand, price, -0.6)`",
+                    span,
+                );
+            }
+            let xs = uncertain_samples(name, &args[0], span)?;
+            let (m, u) = numeric::split(&args[1]);
+            let ys = uncertain_samples(name, &m, span)?;
+            let seed = numeric::seed_for(it.base_seed, span, name);
+            let out = numeric::correlate(&xs, &ys, rho, seed);
+            Ok(numeric::with_unit(numeric::dist(out, false), u))
+        }
+        "corr" => {
+            arity(name, &args, 2, 2, span)?;
+            let xs = uncertain_samples(name, &args[0], span)?;
+            let ys = uncertain_samples(name, &args[1], span)?;
+            Ok(Value::Float(numeric::rank_correlation(&xs, &ys)))
         }
         "prob" => {
             arity(name, &args, 1, 1, span)?;

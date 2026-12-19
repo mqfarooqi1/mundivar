@@ -260,6 +260,23 @@ else:
 </pre>
 <pre class="out">stay small
 </pre>
+  <p>Inputs drawn separately are independent. When two of them move together, say so with
+  <code>correlate(x, y, rho)</code>: it pairs the samples of <code>y</code> with those of
+  <code>x</code> so their rank correlation is close to <code>rho</code>, without changing
+  any value of <code>y</code>. Ignoring a link like this is a common way for a model to
+  misjudge risk.</p>
+<pre class="wlt" data-run>demand = 10_000 +- 2_000
+price = uniform(8, 12)
+# a busy season brings discounts: high demand, lower price
+linked = correlate(demand, price, -0.8)
+show round(prob(demand * price < 80_000), 3)
+show round(prob(demand * linked < 80_000), 3)
+show round(corr(demand, linked), 2)
+</pre>
+<pre class="out">0.203
+0.084
+-0.81
+</pre>
   <p>Samples are seeded from the program seed and the position in the source, so runs are
   reproducible. An uncertain input that a child world inherits has the same samples in both
   worlds, so their difference carries no noise from it.</p>

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `correlate(x, y, rho)` makes two uncertain inputs move together: it
+  reorders `y`'s samples so their rank correlation with `x` is close to
+  `rho`, keeping every value of `y`. `corr(x, y)` measures rank correlation.
+
 - A step limit: a run stops with E0331 after 10,000,000 loop iterations and
   function calls. `weltra run --max-steps n` changes it, 0 removes it. A
   count, not a time, so the stop is the same on every machine.

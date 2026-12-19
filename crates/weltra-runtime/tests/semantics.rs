@@ -456,6 +456,11 @@ fn static_warnings_match_runtime_errors() {
         ("d = 10 +- 2 usd\n", "W0210", "E0210"),
         ("a = (3 m) ^ (2 s)\n", "W0211", "E0211"),
         ("v = normal(1 m, 2 s)\n", "W0210", "E0210"),
+        (
+            "d = normal(100, 10)\np = correlate(d, uniform(8 usd, 12 usd), 0.5)\nshow p + 1\n",
+            "W0210",
+            "E0210",
+        ),
         ("fn f(x) = x + 1\nshow f(2 usd)\n", "W0210", "E0210"),
         (
             "world a:\n    p = 1\nfn f(p, q) = p + q\ncompare f across a\n",
@@ -772,4 +777,35 @@ fn the_step_limit_stops_endless_loops_and_recursion() {
     it.max_steps = 0;
     let prog = weltra_syntax::parse("x = 0\nwhile x < 100:\n    x = x + 1\n").unwrap();
     assert!(it.run(&prog).is_ok());
+}
+
+#[test]
+fn correlate_keeps_the_distribution_and_sets_the_rank_correlation() {
+    for rho in [-0.9, -0.5, 0.0, 0.3, 0.8, 1.0] {
+        let src = format!(
+            "d = normal(100, 10)\ny = uniform(8, 12)\nz = correlate(d, y, {rho})\n\
+             print(corr(d, z))\nprint(sort(samples(y)) == sort(samples(z)))\n"
+        );
+        let out = ok(&src);
+        let mut lines = out.lines();
+        let r: f64 = lines.next().unwrap().parse().unwrap();
+        assert!((r - rho).abs() < 0.05, "rho {rho}: got {r}");
+        assert_eq!(lines.next(), Some("true"), "rho {rho}: the values changed");
+    }
+    // the unit of the second argument is kept, and two runs agree
+    let src = "d = normal(100, 10)\np = correlate(d, uniform(8 usd, 12 usd), -0.6)\nprint(unit(p))\nprint(mean(p))\n";
+    let a = ok(src);
+    assert!(a.starts_with("usd\n"), "{a}");
+    assert_eq!(a, ok(src));
+    // independent draws are close to uncorrelated
+    let r: f64 = ok("print(corr(normal(0, 1), uniform(0, 1)))\n").trim().parse().unwrap();
+    assert!(r.abs() < 0.1, "{r}");
+}
+
+#[test]
+fn correlate_and_corr_refuse_bad_arguments() {
+    assert_eq!(err_code("show correlate(normal(0, 1), normal(0, 1), 1.5)\n"), "E0214");
+    assert_eq!(err_code("show correlate(3, normal(0, 1), 0.5)\n"), "E0207");
+    assert_eq!(err_code("show corr(normal(0, 1), [1, 2])\n"), "E0207");
+    assert_eq!(err_code("show corr(normal(0, 1) > 0, normal(0, 1))\n"), "E0207");
 }

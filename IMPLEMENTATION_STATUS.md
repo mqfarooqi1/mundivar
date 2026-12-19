@@ -40,12 +40,13 @@ sessions: read it first.
 | Unit signatures inferred for functions (`weltra check --signatures`) | done | check unit tests (signatures, equation solver) |
 | Guide website `site/` (overview, tutorial, playground, writing style, reference, AI agents page, roadmap, `llms.txt`, search) | done | `tests/site.rs` runs every sample with an output and parses every other, checks links between pages and that `generated.js` is current |
 | Playground: `crates/weltra-web`, the runtime as WebAssembly (run, check with types, format, doc) | done | unit tests on the host; checked by hand in a browser (run, live checks, 5 s stop, format, document) |
+| Correlated inputs (`correlate`, `corr`) | done | semantics tests: values kept, rank correlation within 0.05 of the target for six targets, units, errors; a check/run agreement case |
 | Step limit (E0331, `--max-steps`), `weltra check --json`, `load_json` | done | semantics tests for the limit and `load_json`; golden CLI outputs for `--json` and `--max-steps` |
 | CLI: run, check, explain, replay, world list (text and `--json`)/compare, repl | done | 6 CLI integration tests; golden test recording stdout, stderr and exit code of every command on every example (`WELTRA_BLESS=1` to accept changes) |
 | Examples (9) | run in tests | `tests/examples.rs` |
 | Benchmarks | measured | BENCHMARKS.md |
 
-Totals at last run: 140 tests passing, 0 failing; `cargo clippy --all-targets`
+Totals at last run: 142 tests passing, 0 failing; `cargo clippy --all-targets`
 reports no warnings; `cargo fmt` clean; no `unsafe` code.
 
 ## Build
