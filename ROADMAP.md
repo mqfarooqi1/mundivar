@@ -13,25 +13,36 @@ Weltra 1.0 is done when all of these hold:
    1.x release (a removed or changed feature waits for 2.0).
 2. **Checked before it runs.** `weltra check` catches unit, effect, arity and
    type mistakes in every world, and every warning still predicts a real
-   run-time error (tested, not proven).
+   run-time error (tested, not proven). *Status: done, with two warnings that
+   are rules rather than predictions: W0219 (a signature that holds for only
+   some units) and W0313 (an override that changes a definition's type).
+   Every other warning has a case in `static_warnings_match_runtime_errors`.*
 3. **A style you can enforce.** `weltra fmt` rewrites any program into the
    Weltra layout, keeping comments, so the house style is a tool, not a
    preference.
 4. **Tools people expect.** A language server (errors as you type, hover that
    shows a value's evidence and which world it came from), and syntax
-   highlighting for at least one editor.
+   highlighting for at least one editor. *Status: partly done. The server and
+   highlighting exist; hover shows each world's definition, inferred types and
+   comments, but not computed values or evidence, because the server never
+   runs the program. Showing values is open.*
 5. **Real models.** Correlated uncertain inputs, variance-based sensitivity,
    CSV and JSON data behind capabilities, and a cache that skips unchanged
-   worlds across runs.
+   worlds across runs. *Status: done except the cache across runs, which is
+   deferred because the largest example runs in about 120 ms (see 0.6
+   below).*
 6. **A guide anyone can follow.** The website in `site/` covers every
    feature, and every code sample on it is run by the test-suite, so the
    guide cannot drift from the language.
 7. **Release builds.** Binaries for Windows, macOS and Linux, and a public
    repository. Going public needs the owner's go-ahead, and the name needs
-   legal clearance first (it was only checked by search).
+   legal clearance first (it was only checked by search). *Status: open; on
+   hold for a trademark search. `cargo install --git` works today.*
 8. **Honest claims, reviewed.** NOVELTY_ASSESSMENT.md is re-done after the
    tools in RESEARCH_AND_PRIOR_ART.md §17 have been run, not just read about,
-   and an outside reviewer has read it.
+   and an outside reviewer has read it. *Status: open. An internal pass on
+   2026-12-20 checked the claims in the README, the site and these documents
+   against the tests and corrected the ones that overstated.*
 
 ## 0.3 — checked before it runs
 - ~~Static arity check~~ (done: W0321 predicts E0321).

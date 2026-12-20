@@ -572,13 +572,17 @@ fn static_warnings_match_runtime_errors() {
             "W0601",
             "E0601",
         ),
+        ("show y + 1\n", "W0301", "E0301"),
+        ("world a:\n    p = 1\nk = 3\ncompare p across a, k\n", "W0312", "E0317"),
+        ("k = 3\npublish k to \"f.json\"\n", "W0312", "E0317"),
     ];
     for (src, warning, error) in cases {
         let found: Vec<&str> = weltra_runtime::check::check(&weltra_syntax::parse(src).unwrap())
             .iter()
             .map(|d| d.code)
             // W0313 (an override changing its type) is a world-type rule,
-            // not a prediction of a runtime error
+            // not a prediction of a runtime error; W0219, the other warning
+            // left out here, flags a signature that fails only for some units
             .filter(|c| *c != "W0313")
             .collect();
         assert_eq!(found, vec![warning], "{src}");

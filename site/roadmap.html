@@ -33,24 +33,28 @@
   comparison that names changed inputs; Shapley attribution and sensitivity; units with
   conversion, declared function units and unit variables; uncertainty with common random
   numbers; SQL-style queries; contracts; evidence and replay; publishing and loading worlds;
-  effect isolation; and a checker that finds unit and effect mistakes in every world before
-  the program runs.</p>
+  effect isolation; and a checker that looks for unit and effect mistakes in every world
+  before the program runs.</p>
 
   <h2 id="what-1-0-means">What 1.0 means</h2>
   <ul class="ideas">
     <li><strong>A frozen language.</strong> The specification is versioned 1.0 and every part of
       it is tested; programs that run under 1.0 run under every 1.x.</li>
     <li><strong>Checked before it runs.</strong> Unit, effect, arity and type mistakes are found in
-      every world, and every warning still predicts a real error.</li>
+      every world, and every warning still predicts a real error, except two that flag a
+      signature or a world's type (W0219, W0313). Done.</li>
     <li><strong>A style you can enforce.</strong> <code>weltra fmt</code> rewrites any program into
       the layout on the <a href="style.html">writing style</a> page, keeping comments.</li>
     <li><strong>Tools people expect.</strong> A language server, with hover that shows where a value
-      came from, and editor highlighting.</li>
+      came from, and editor highlighting. Partly done: hover shows each world's definition and
+      inferred types, but not computed values, because the server never runs the program.</li>
     <li><strong>Real models.</strong> Correlated uncertain inputs, variance-based sensitivity, JSON
-      data, and a cache that skips unchanged worlds.</li>
+      data, and a cache that skips unchanged worlds. Done, except the cache across runs, which
+      is deferred: the largest example runs in about 120 ms.</li>
     <li><strong>A guide that cannot drift.</strong> This site covers every feature, and every
       sample on it is run by the tests.</li>
-    <li><strong>Release builds</strong> for Windows, macOS and Linux.</li>
+    <li><strong>Release builds</strong> for Windows, macOS and Linux. Open, and on hold until the
+      name has had a trademark search.</li>
     <li><strong>Reviewed claims.</strong> The comparison with existing tools is redone by running
       them, and read by an outside reviewer.</li>
   </ul>
@@ -62,8 +66,8 @@
       <tr><td>0.3</td><td>checked before it runs</td><td>wrong number of arguments found by the checker (done); units inferred for functions that declare none (done); effects through world-held functions, metrics and <code>at</code> (done)</td></tr>
       <tr><td>0.4</td><td>types</td><td>certain type errors found statically (done); types with inference (done: gradual, with type variables and row records, shown in signatures, hover and <code>weltra doc</code>); a world's type as the record of its definitions (done); effect annotations on functions (done)</td></tr>
       <tr><td>0.5</td><td>the style as a tool</td><td><code>weltra fmt</code> (done); language server (done); <code>weltra doc</code> (done)</td></tr>
-      <tr><td>0.6</td><td>real models</td><td>correlated inputs (done); global sensitivity (done); JSON data (done); persistent cache; faster interpreter if needed</td></tr>
-      <tr><td>1.0</td><td>stable</td><td>frozen specification; release builds; public release; reviewed claims</td></tr>
+      <tr><td>0.6</td><td>real models</td><td>correlated inputs (done); global sensitivity (done); JSON data (done); persistent cache (deferred); faster interpreter (not needed yet)</td></tr>
+      <tr><td>1.0</td><td>stable</td><td>frozen specification (done: 1.0.0-rc.1); release builds; public release; reviewed claims</td></tr>
     </tbody>
   </table></div>
   <p class="note">No dates are promised. The live list is

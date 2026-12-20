@@ -79,8 +79,9 @@ The comparison lists only inputs the result actually read.
   number is an error; `*` and `/` combine units; `unit km = 1000 m` relates
   units, `d as km` converts and `show d in km` displays;
   `fn speed(d: km, t: h) -> [km/h]` declares the units a function takes and
-  returns, and `fn add(a: 'u, b: 'u) -> 'u` relates them without fixing them. `weltra check` finds unit mismatches in
-  every world before the program runs.
+  returns, and `fn add(a: 'u, b: 'u) -> 'u` relates them without fixing them. `weltra check` looks for unit mismatches
+  in every world before the program runs (values read from files are checked
+  only when the program runs).
 - **Uncertainty**: `20_000 +- 3_000`, `uniform(1, 2)`, … propagate through
   arithmetic as samples, reproducibly; comparisons give probabilities;
   inherited inputs share samples across worlds (common random numbers).
