@@ -874,3 +874,38 @@ fn a_programs_own_definitions_win_over_builtins() {
     let out = ok("fn sum(xs) = 99\nshow sum([1, 2])\ncorr = 5\nshow corr + 1\nworld a:\n    mean = 3\n    x = mean * 2\nshow a.x\n");
     assert_eq!(out, "99\n6\n6\n");
 }
+
+#[test]
+fn a_long_chain_of_worlds_is_checked_in_reasonable_time() {
+    // Each world reads `x` from the first one. Looking an inherited name up
+    // by walking the chain every time made checking cubic in the chain's
+    // length (400 worlds took 6 s); with the owners cached it is quadratic.
+    let mut src = String::from("world w0:\n    x = 1\n");
+    for i in 1..300 {
+        src.push_str(&format!("world w{i} from w{}:\n    y{i} = x + 1\n", i - 1));
+    }
+    src.push_str("show w299.y299\n");
+    let prog = weltra_syntax::parse(&src).unwrap();
+    let t = std::time::Instant::now();
+    assert!(weltra_runtime::check::check(&prog).is_empty());
+    let types = weltra_runtime::types::infer_program(&prog);
+    assert!(types.definitions.len() > 300 * 150);
+    // a debug build is slow; the old cubic version needed far longer
+    assert!(t.elapsed().as_secs() < 60, "{:?}", t.elapsed());
+    assert_eq!(ok(&src), "2\n");
+
+    // the checker alone handles a much longer chain: each world is checked
+    // for its own definitions and what reads them, not every inherited one
+    let mut long = String::from("world w0:\n    x = 1 usd\n");
+    for i in 1..2000 {
+        long.push_str(&format!("world w{i} from w{}:\n    y{i} = x + 1 usd\n", i - 1));
+    }
+    long.push_str("world bad from w1999:\n    x = 2 eur\n");
+    let t = std::time::Instant::now();
+    let found = weltra_runtime::check::check(&weltra_syntax::parse(&long).unwrap());
+    assert!(t.elapsed().as_secs() < 30, "{:?}", t.elapsed());
+    // the override in `bad` still reaches the definitions that read `x`
+    let codes: Vec<&str> = found.iter().map(|d| d.code).collect();
+    assert!(codes.contains(&"W0210"), "{codes:?}");
+    assert!(codes.contains(&"W0313"), "{codes:?}");
+}

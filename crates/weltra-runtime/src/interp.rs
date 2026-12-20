@@ -113,6 +113,9 @@ pub struct Stats {
 pub struct Interp {
     pub globals: Env,
     pub(crate) worlds: Vec<World>,
+    /// name -> the newest world with that name (internal attribution
+    /// worlds excluded); worlds are never removed
+    world_names: HashMap<String, usize>,
     pub(crate) metrics: HashMap<String, Rc<Expr>>,
     /// `unit km = 1000 m`: name -> (size in base units, base unit)
     pub(crate) unit_defs: HashMap<String, (f64, weltra_syntax::ast::Unit)>,
@@ -159,6 +162,7 @@ impl Interp {
         Interp {
             globals: Scope::root(),
             worlds: Vec::new(),
+            world_names: HashMap::new(),
             metrics: HashMap::new(),
             unit_defs: HashMap::new(),
             groups: BTreeMap::new(),
@@ -302,7 +306,14 @@ impl Interp {
                         n.starts_with("fork#") || n.starts_with("loaded#")
                     };
                     if unnamed {
-                        *h.name.borrow_mut() = name.clone();
+                        let old = std::mem::replace(&mut *h.name.borrow_mut(), name.clone());
+                        if self.world_names.get(&old) == Some(&h.id) {
+                            self.world_names.remove(&old);
+                        }
+                        if self.worlds[h.id].origin != "hybrid" {
+                            let newest = self.world_names.entry(name.clone()).or_insert(h.id);
+                            *newest = (*newest).max(h.id);
+                        }
                     }
                 }
                 env.vars.borrow_mut().insert(name.clone(), v);
@@ -936,6 +947,9 @@ impl Interp {
 
     pub(crate) fn new_world(&mut self, name: String, parent: Option<usize>, origin: &'static str, line: u32) -> usize {
         let id = self.worlds.len();
+        if origin != "hybrid" {
+            self.world_names.insert(name.clone(), id);
+        }
         self.worlds.push(World {
             handle: Rc::new(WorldHandle {
                 id,
@@ -954,9 +968,15 @@ impl Interp {
     }
 
     pub(crate) fn world_by_name(&self, name: &str) -> Option<usize> {
-        self.worlds
-            .iter()
-            .rposition(|w| w.origin != "hybrid" && *w.handle.name.borrow() == name)
+        let found = self.world_names.get(name).copied();
+        debug_assert_eq!(
+            found,
+            self.worlds
+                .iter()
+                .rposition(|w| w.origin != "hybrid" && *w.handle.name.borrow() == name),
+            "world name index out of step for `{name}`"
+        );
+        found
     }
 
     fn declare_world(&mut self, name: &str, parent: Option<&str>, items: &[WorldItem], span: Span, env: &Env) -> R<()> {
@@ -1391,9 +1411,20 @@ impl Interp {
     /// (for one program) every deterministic evaluation gives equal results.
     pub fn semantic_id(&self, w: usize) -> u64 {
         let mut h = Fnv::new();
-        for n in self.chain_names(w) {
-            h.str(&n);
-            self.binding_hash(Some(w), &n, &mut h);
+        // one walk up the chain finds the world that defines each name (the
+        // nearest one); looking each name up from `w` again made an id cost
+        // the chain's length squared
+        let mut owners: BTreeMap<&str, usize> = BTreeMap::new();
+        let mut cur = Some(w);
+        while let Some(id) = cur {
+            for n in self.worlds[id].bindings.keys() {
+                owners.entry(n.as_str()).or_insert(id);
+            }
+            cur = self.worlds[id].parent;
+        }
+        for (n, d) in owners {
+            h.str(n);
+            self.binding_hash_at(d, n, &mut h);
         }
         let mut assumptions = BTreeSet::new();
         let mut allow = BTreeSet::new();
@@ -1430,21 +1461,26 @@ impl Interp {
     fn binding_hash(&self, start: Option<usize>, name: &str, h: &mut Fnv) {
         match self.find_def(start, name) {
             None => h.u64(0),
-            Some(d) => match &self.worlds[d].bindings[name] {
-                Binding::Def(e) => {
-                    h.u64(1);
-                    h.str(&expr_to_string(e));
-                    let mut ids = Vec::new();
-                    free_idents(e, &mut ids);
-                    if ids.iter().any(|i| i == name) {
-                        self.binding_hash(self.worlds[d].parent, name, h);
-                    }
+            Some(d) => self.binding_hash_at(d, name, h),
+        }
+    }
+
+    /// The hash of `name` as world `d` (which binds it) defines it.
+    fn binding_hash_at(&self, d: usize, name: &str, h: &mut Fnv) {
+        match &self.worlds[d].bindings[name] {
+            Binding::Def(e) => {
+                h.u64(1);
+                h.str(&expr_to_string(e));
+                let mut ids = Vec::new();
+                free_idents(e, &mut ids);
+                if ids.iter().any(|i| i == name) {
+                    self.binding_hash(self.worlds[d].parent, name, h);
                 }
-                Binding::Fixed(v, _) => {
-                    h.u64(2);
-                    v.hash_into(h);
-                }
-            },
+            }
+            Binding::Fixed(v, _) => {
+                h.u64(2);
+                v.hash_into(h);
+            }
         }
     }
 

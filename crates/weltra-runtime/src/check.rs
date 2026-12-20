@@ -382,6 +382,14 @@ fn unit_name(u: &Unit) -> String {
 
 struct Units {
     worlds: HashMap<String, WorldInfo>,
+    /// `find_def` answers, (start world, name) -> defining world. The worlds
+    /// do not change after `new`, so an answer never goes stale; caching
+    /// every world on the walked path keeps a long chain of derived worlds
+    /// from costing a walk per name per world (cubic in the chain length).
+    owners: std::cell::RefCell<HashMap<(String, String), Option<String>>>,
+    /// how many worlds define each name, so that `find_def` can answer at
+    /// once for a name that no world, or only one, defines
+    definers: HashMap<String, usize>,
     order: Vec<String>,
     fns: HashMap<String, Rc<FnDef>>,
     globals: HashMap<String, Expr>,
@@ -459,6 +467,8 @@ impl Units {
         let mut fn_counts: HashMap<String, usize> = HashMap::new();
         let mut u = Units {
             worlds: HashMap::new(),
+            owners: Default::default(),
+            definers: HashMap::new(),
             order: Vec::new(),
             fns: HashMap::new(),
             globals: HashMap::new(),
@@ -543,6 +553,11 @@ impl Units {
             }
         }
         u.assigned.retain(|k| !k.starts_with("unit "));
+        for info in u.worlds.values() {
+            for name in info.defs.keys() {
+                *u.definers.entry(name.clone()).or_insert(0) += 1;
+            }
+        }
         u
     }
 
@@ -581,20 +596,32 @@ impl Units {
 
     /// The world, starting at `start` and walking up, that defines `name`.
     fn find_def(&self, start: Option<String>, name: &str) -> Option<String> {
+        if !self.definers.contains_key(name) {
+            return None;
+        }
         let mut cur = start;
-        let mut steps = 0;
-        while let Some(w) = cur {
-            let info = self.worlds.get(&w)?;
+        let mut path: Vec<String> = Vec::new();
+        let found = loop {
+            let Some(w) = cur else { break None };
+            if let Some(known) = self.owners.borrow().get(&(w.clone(), name.to_string())) {
+                break known.clone();
+            }
+            let Some(info) = self.worlds.get(&w) else { break None };
             if info.defs.contains_key(name) {
-                return Some(w);
+                break Some(w);
             }
             cur = info.parent.clone();
-            steps += 1;
-            if steps > 10_000 {
+            path.push(w);
+            if path.len() > 10_000 {
+                // a cycle: answer without remembering it
                 return None;
             }
+        };
+        let mut owners = self.owners.borrow_mut();
+        for w in path {
+            owners.insert((w, name.to_string()), found.clone());
         }
-        None
+        found
     }
 
     fn warn(&mut self, code: &'static str, span: Span, msg: String, ctx: &Ctx, hint: &str) {
@@ -1524,15 +1551,70 @@ impl Units {
         let mut counts = HashMap::new();
         count_assignments(&prog.stmts, &mut counts);
         self.learn_units(prog, &counts);
+        // Each world is checked for its own definitions and for the
+        // inherited ones that read them, directly or through other
+        // definitions and metrics. Any other inherited definition reads only
+        // what the parent world reads, so it has the units it has there and
+        // any warning was already given (warnings are kept once per place).
+        // Checking every inherited definition in every world made a long
+        // chain of worlds quadratic. A definition that calls a function is
+        // checked in every world, since a function's body is not followed
+        // here.
+        let mut readers: HashMap<String, Vec<String>> = HashMap::new();
+        let mut calls_fn: HashSet<String> = HashSet::new();
+        {
+            let fns: HashSet<&String> = self.fns.keys().collect();
+            let mut note = |reader: &str, e: &Expr| {
+                let mut ids = Vec::new();
+                weltra_syntax::ast::free_idents(e, &mut ids);
+                for i in ids {
+                    if fns.contains(&i) {
+                        calls_fn.insert(reader.to_string());
+                    }
+                    readers.entry(i).or_default().push(reader.to_string());
+                }
+            };
+            for info in self.worlds.values() {
+                for (name, (e, _)) in &info.defs {
+                    note(name, e);
+                }
+            }
+            for (name, e) in &self.metrics {
+                note(name, e);
+            }
+        }
         for w in self.order.clone() {
+            let parent_known = self
+                .worlds
+                .get(&w)
+                .and_then(|i| i.parent.as_ref())
+                .is_some_and(|p| self.worlds.contains_key(p));
             let mut names: Vec<String> = Vec::new();
-            let mut cur = Some(w.clone());
-            while let Some(c) = cur {
-                let Some(info) = self.worlds.get(&c) else { break };
-                names.extend(info.defs.keys().cloned());
-                cur = info.parent.clone();
-                if names.len() > 1_000_000 {
-                    break;
+            if parent_known {
+                let own: Vec<String> = self.worlds[&w].defs.keys().cloned().collect();
+                let mut seen: HashSet<String> = own.iter().cloned().collect();
+                let mut todo = own;
+                while let Some(n) = todo.pop() {
+                    for r in readers.get(&n).into_iter().flatten() {
+                        if seen.insert(r.clone()) {
+                            todo.push(r.clone());
+                        }
+                    }
+                }
+                seen.extend(calls_fn.iter().cloned());
+                names.extend(
+                    seen.into_iter()
+                        .filter(|n| !self.metrics.contains_key(n) && self.find_def(Some(w.clone()), n).is_some()),
+                );
+            } else {
+                let mut cur = Some(w.clone());
+                while let Some(c) = cur {
+                    let Some(info) = self.worlds.get(&c) else { break };
+                    names.extend(info.defs.keys().cloned());
+                    cur = info.parent.clone();
+                    if names.len() > 1_000_000 {
+                        break;
+                    }
                 }
             }
             names.sort();
@@ -1604,7 +1686,10 @@ impl Units {
                 .collect();
             own.sort_by(|a, b| a.0.cmp(&b.0));
             for (name, expr) in own {
-                if self.find_def(Some(parent.clone()), &name).is_none() {
+                // defined in this world only: nothing in the parent to compare
+                if self.definers.get(&name).copied().unwrap_or(0) < 2
+                    || self.find_def(Some(parent.clone()), &name).is_none()
+                {
                     continue;
                 }
                 let was = self.lookup(&Ctx::in_world(Some(parent.clone())), &name);

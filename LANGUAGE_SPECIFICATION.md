@@ -501,7 +501,10 @@ on examples, not proven.
 
 ## 15. Limits
 
-Parser nesting depth 32; call and evaluation depth 300; 10,000,000 steps,
+Parser nesting depth 32; at most 4,096 operators, calls, fields and indexes
+chained along one path through a statement (E0104, like nesting: a chain
+such as `1 + 1 + ... + 1` makes a tree as deep as it is long); call and
+evaluation depth 300; 10,000,000 steps,
 where a step is one loop iteration or one function call (E0331; `weltra run
 --max-steps n` changes the limit, 0 removes it; a count, not a time, so a
 program stops at the same place on every machine); `range` at most

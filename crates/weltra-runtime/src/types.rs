@@ -114,6 +114,11 @@ pub struct Infer<'a> {
     memo: Memo,
     fns: HashMap<String, &'a FnDef>,
     worlds: HashMap<String, WorldSrc<'a>>,
+    /// `find_item` answers, (world, name) -> the world whose items define it.
+    /// The worlds never change after `new`; caching the whole walked path
+    /// keeps a long chain of derived worlds from costing a walk per name per
+    /// world.
+    owners: std::cell::RefCell<HashMap<(String, String), Option<String>>>,
     metrics: HashMap<String, &'a Expr>,
     /// top-level variables: plain variables during the top-level pass,
     /// closed schemes after it
@@ -230,6 +235,7 @@ impl<'a> Infer<'a> {
             memo: Memo::default(),
             fns,
             worlds,
+            owners: Default::default(),
             metrics,
             globals,
             global_schemes: HashMap::new(),
@@ -458,26 +464,51 @@ impl<'a> Infer<'a> {
     // ---- names --------------------------------------------------------
 
     fn find_item(&self, world: &str, name: &str) -> Option<(String, Item<'a>)> {
+        let owner = self.owner(world, name)?;
+        let Some(WorldSrc::Items { items, .. }) = self.worlds.get(&owner) else {
+            return Option::None;
+        };
+        items.iter().rev().find_map(|it| match it {
+            WorldItem::Bind { name: n, expr, .. } if n == name => Some((owner.clone(), Item::Bind(expr))),
+            WorldItem::Intervene { name: n, expr, .. } if n == name => Some((owner.clone(), Item::Do(expr))),
+            _ => Option::None,
+        })
+    }
+
+    /// The world, from `world` up its parents, whose items define `name`;
+    /// none past a merged world or after 1000 steps.
+    fn owner(&self, world: &str, name: &str) -> Option<String> {
+        let defines = |items: &[WorldItem], name: &str| {
+            items.iter().any(
+                |it| matches!(it, WorldItem::Bind { name: n, .. } | WorldItem::Intervene { name: n, .. } if n == name),
+            )
+        };
         let mut cur = Some(world.to_string());
-        for _ in 0..1000 {
-            let w = cur?;
-            match self.worlds.get(&w)? {
-                WorldSrc::Merge => return Option::None,
-                WorldSrc::Items { parent, items } => {
-                    for it in items.iter().rev() {
-                        match it {
-                            WorldItem::Bind { name: n, expr, .. } if n == name => return Some((w, Item::Bind(expr))),
-                            WorldItem::Intervene { name: n, expr, .. } if n == name => {
-                                return Some((w, Item::Do(expr)))
-                            }
-                            _ => {}
-                        }
+        let mut path: Vec<String> = Vec::new();
+        let found = loop {
+            let Some(w) = cur else { break Option::None };
+            if let Some(known) = self.owners.borrow().get(&(w.clone(), name.to_string())) {
+                break known.clone();
+            }
+            if path.len() >= 1000 {
+                break Option::None;
+            }
+            match self.worlds.get(&w) {
+                Some(WorldSrc::Items { parent, items }) => {
+                    if defines(items, name) {
+                        break Some(w);
                     }
                     cur = parent.clone();
+                    path.push(w);
                 }
+                _ => break Option::None,
             }
+        };
+        let mut owners = self.owners.borrow_mut();
+        for w in path {
+            owners.insert((w, name.to_string()), found.clone());
         }
-        Option::None
+        found
     }
 
     fn parent_of(&self, w: &str) -> Option<String> {
@@ -1158,6 +1189,7 @@ pub fn infer_program(prog: &Program) -> Types {
     let world_names: Vec<String> = world_names.into_iter().cloned().collect();
     for w in &world_names {
         let mut names: Vec<String> = Vec::new();
+        let mut listed: HashSet<String> = HashSet::new();
         let mut cur = Some(w.clone());
         for _ in 0..1000 {
             let Some(c) = cur else { break };
@@ -1166,7 +1198,7 @@ pub fn infer_program(prog: &Program) -> Types {
             };
             for it in items.iter() {
                 if let WorldItem::Bind { name, .. } | WorldItem::Intervene { name, .. } = it {
-                    if !names.contains(name) {
+                    if listed.insert(name.clone()) {
                         names.push(name.clone());
                     }
                 }

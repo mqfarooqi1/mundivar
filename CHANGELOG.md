@@ -2,6 +2,29 @@
 
 ## Unreleased
 
+- Crash and slowness hunt: `crates/weltra-runtime/examples/fuzz.rs` damages
+  every example and website sample in small random ways and runs the
+  parser, formatter, `weltra check` with its fixes, `weltra doc` and the
+  interpreter on the result. 60,000 cases found no panic. Its deep cases
+  found three problems, now fixed:
+  - A chain of about a million operators (`1 + 1 + ... + 1`) overflowed the
+    stack in every command. At most 4,096 operators, calls, fields and
+    indexes may now be chained along one path through a statement (E0104,
+    the nesting error).
+  - `weltra check` was cubic in the length of a chain of derived worlds
+    (400 worlds took 6 s): each inherited name was looked up by walking
+    the chain, and every inherited definition was re-checked in every
+    world. It now caches where names are defined and checks each world for
+    its own definitions and those that read them: 1,600 worlds take 31 ms,
+    20,000 take 0.5 s. Type inference got the same lookup cache.
+  - Running a program with 200,000 worlds took hours: finding a world by
+    name scanned every world, and a world's semantic id looked each name
+    up again. Worlds are now indexed by name and the id is computed in one
+    walk (the ids are unchanged): 200,000 worlds run in 3.5 s.
+  `weltra check --json`, `--signatures` and `weltra doc` still grow with
+  worlds times names, because they list every world's inherited
+  definitions.
+
 - Release builds: `.github/workflows/release.yml` builds `weltra` for
   Windows, macOS (Apple silicon and Intel) and Linux (x86-64 and ARM) into a
   draft release on a version tag; RELEASING.md gives the steps. CI

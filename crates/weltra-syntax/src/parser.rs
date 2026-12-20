@@ -13,6 +13,14 @@ use std::rc::Rc;
 /// against pathological or malicious input.
 pub const MAX_NESTING: usize = 32;
 
+/// The most operators, calls, fields and indexes chained along one path
+/// through a statement. A chain such as `1 + 1 + ... + 1` parses in a loop,
+/// but it makes a tree as deep as the chain is long, and every later pass
+/// walks that tree recursively; without a limit a long enough chain
+/// overflows the stack (a million terms did, even on the interpreter's
+/// 256 MiB thread). A nested statement continues its parent's count.
+pub const MAX_CHAIN: usize = 4096;
+
 /// Words that end a number's unit position: `if x > 3 then ...`, `... across a`.
 const NOT_UNITS: &[&str] = &["then", "across", "to", "as", "desc", "asc", "on", "per"];
 
@@ -22,6 +30,7 @@ pub fn parse(src: &str) -> Result<Program, Diagnostic> {
         toks,
         pos: 0,
         depth: 0,
+        links: 0,
         unit_vars: false,
     };
     p.program()
@@ -34,6 +43,7 @@ pub fn parse_expression(src: &str) -> Result<Expr, Diagnostic> {
         toks,
         pos: 0,
         depth: 0,
+        links: 0,
         unit_vars: false,
     };
     let e = p.expr()?;
@@ -50,6 +60,8 @@ struct Parser {
     toks: Vec<Token>,
     pos: usize,
     depth: usize,
+    /// operators chained so far on the current path (see `MAX_CHAIN`)
+    links: usize,
     /// Unit variables (`'u`) are allowed: only inside a function signature.
     unit_vars: bool,
 }
@@ -213,6 +225,19 @@ impl Parser {
     fn leave(&mut self) {
         self.depth -= 1;
     }
+    fn link(&mut self) -> PResult<()> {
+        self.links += 1;
+        if self.links > MAX_CHAIN {
+            Err(Diagnostic::error(
+                "E0104",
+                format!("expression chains more than {MAX_CHAIN} operators"),
+                Some(self.peek().span),
+            )
+            .with_hint("split it into named steps, or sum a list with `sum([...])`"))
+        } else {
+            Ok(())
+        }
+    }
     fn skip_newlines(&mut self) {
         while matches!(self.peek().tok, Tok::Newline | Tok::Sym(Sym::Semi)) {
             self.advance();
@@ -274,6 +299,13 @@ impl Parser {
     }
 
     fn statement(&mut self) -> PResult<Stmt> {
+        let saved = self.links;
+        let s = self.statement_inner();
+        self.links = saved;
+        s
+    }
+
+    fn statement_inner(&mut self) -> PResult<Stmt> {
         let start = self.peek().span;
         let tok = self.peek().tok.clone();
         let (kind, compound) = match tok {
@@ -600,6 +632,13 @@ impl Parser {
     }
 
     fn world_item(&mut self) -> PResult<WorldItem> {
+        let saved = self.links;
+        let item = self.world_item_inner();
+        self.links = saved;
+        item
+    }
+
+    fn world_item_inner(&mut self) -> PResult<WorldItem> {
         let span = self.peek().span;
         let next_is_assign = self.peek_at(1).tok == Tok::Sym(Sym::Assign);
         Ok(if self.eat_kw(Kw::Do) {
@@ -859,6 +898,7 @@ impl Parser {
     fn at_expr(&mut self) -> PResult<Expr> {
         let mut e = self.with_expr()?;
         while self.eat_kw(Kw::At) {
+            self.link()?;
             let w = self.with_expr()?;
             let span = e.span.to(w.span);
             e = mk(
@@ -917,6 +957,7 @@ impl Parser {
     fn pipe(&mut self) -> PResult<Expr> {
         let mut lhs = self.or()?;
         while self.eat_sym(Sym::Pipe) {
+            self.link()?;
             let rhs = self.unary()?;
             let span = lhs.span.to(rhs.span);
             lhs = match rhs.kind {
@@ -933,6 +974,7 @@ impl Parser {
     fn or(&mut self) -> PResult<Expr> {
         let mut lhs = self.and()?;
         while self.eat_kw(Kw::Or) {
+            self.link()?;
             let rhs = self.and()?;
             let span = lhs.span.to(rhs.span);
             lhs = mk(ExprKind::Or(Box::new(lhs), Box::new(rhs)), span);
@@ -943,6 +985,7 @@ impl Parser {
     fn and(&mut self) -> PResult<Expr> {
         let mut lhs = self.not()?;
         while self.eat_kw(Kw::And) {
+            self.link()?;
             let rhs = self.not()?;
             let span = lhs.span.to(rhs.span);
             lhs = mk(ExprKind::And(Box::new(lhs), Box::new(rhs)), span);
@@ -995,6 +1038,7 @@ impl Parser {
     fn as_expr(&mut self) -> PResult<Expr> {
         let mut e = self.plus_minus()?;
         while self.is_word("as") {
+            self.link()?;
             self.advance();
             let at = self.peek().span;
             let unit = self.named_unit("`as`")?;
@@ -1057,6 +1101,7 @@ impl Parser {
                 _ => break,
             };
             self.advance();
+            self.link()?;
             let rhs = self.mul()?;
             let span = lhs.span.to(rhs.span);
             lhs = mk(ExprKind::Binary(op, Box::new(lhs), Box::new(rhs)), span);
@@ -1075,6 +1120,7 @@ impl Parser {
                 _ => break,
             };
             self.advance();
+            self.link()?;
             let rhs = self.unary()?;
             let span = lhs.span.to(rhs.span);
             lhs = mk(ExprKind::Binary(op, Box::new(lhs), Box::new(rhs)), span);
@@ -1112,6 +1158,7 @@ impl Parser {
         loop {
             match self.peek().tok {
                 Tok::Sym(Sym::LParen) => {
+                    self.link()?;
                     let open = self.advance().span;
                     let mut args = Vec::new();
                     while !self.is_sym(Sym::RParen) {
@@ -1128,6 +1175,7 @@ impl Parser {
                     e = mk(ExprKind::Call(Box::new(e), args), span);
                 }
                 Tok::Sym(Sym::LBracket) => {
+                    self.link()?;
                     self.advance();
                     let idx = self.expr()?;
                     let end = self.expect_sym(Sym::RBracket, "`]`")?;
@@ -1135,6 +1183,7 @@ impl Parser {
                     e = mk(ExprKind::Index(Box::new(e), Box::new(idx)), span);
                 }
                 Tok::Sym(Sym::Dot) => {
+                    self.link()?;
                     self.advance();
                     let (name, end) = self.ident("a field name")?;
                     let span = e.span.to(end);
@@ -1246,9 +1295,11 @@ impl Parser {
                                 toks,
                                 pos: 0,
                                 depth: self.depth,
+                                links: self.links,
                                 unit_vars: false,
                             };
                             let e = sub.expr()?;
+                            self.links = sub.links;
                             if !matches!(sub.peek().tok, Tok::Eof) {
                                 return Err(sub.unexpected("`}` to close the interpolation"));
                             }
@@ -1613,6 +1664,46 @@ mod tests {
     fn deep_nesting_is_an_error_not_a_crash() {
         let src = format!("x = {}1{}\n", "(".repeat(5000), ")".repeat(5000));
         assert_eq!(parse(&src).unwrap_err().code, "E0104");
+    }
+
+    #[test]
+    fn long_operator_chains_are_an_error_not_a_crash() {
+        let chain = |n: usize, op: &str| format!("x = 1{}\n", format!(" {op} 1").repeat(n));
+        for op in ["+", "*", "or", "and"] {
+            assert!(parse(&chain(MAX_CHAIN, op)).is_ok(), "{op}");
+            assert_eq!(parse(&chain(MAX_CHAIN + 1, op)).unwrap_err().code, "E0104", "{op}");
+        }
+        let pipe = |n: usize| format!("x = 1{}\n", " |> f".repeat(n));
+        assert!(parse(&pipe(MAX_CHAIN)).is_ok());
+        assert_eq!(parse(&pipe(MAX_CHAIN + 1)).unwrap_err().code, "E0104");
+        // calls, fields and indexes chain too
+        assert_eq!(
+            parse(&format!("x = f{}\n", "()".repeat(MAX_CHAIN + 1)))
+                .unwrap_err()
+                .code,
+            "E0104"
+        );
+        assert_eq!(
+            parse(&format!("x = a{}\n", ".b".repeat(MAX_CHAIN + 1)))
+                .unwrap_err()
+                .code,
+            "E0104"
+        );
+        assert_eq!(
+            parse(&format!("x = a{}\n", "[0]".repeat(MAX_CHAIN + 1)))
+                .unwrap_err()
+                .code,
+            "E0104"
+        );
+        // the count is per statement: siblings each get the whole allowance
+        let half = format!("1{}", " + 1".repeat(MAX_CHAIN / 2 + 1));
+        let lines: String = (0..4).map(|i| format!("x{i} = {half}\n")).collect();
+        assert!(parse(&lines).is_ok());
+        let world: String = (0..4).map(|i| format!("    y{i} = {half}\n")).collect();
+        assert!(parse(&format!("world w:\n{world}")).is_ok());
+        // ... and a statement inside a block continues its parent's count
+        let body = format!("fn f(a):\n    return a{}\n", " + 1".repeat(MAX_CHAIN + 1));
+        assert_eq!(parse(&body).unwrap_err().code, "E0104");
     }
 
     #[test]
