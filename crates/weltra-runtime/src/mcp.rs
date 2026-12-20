@@ -3,7 +3,9 @@
 //! programs through tool calls instead of a shell.
 //!
 //! Messages are JSON-RPC 2.0, one per line. The server answers
-//! `initialize`, `ping`, `tools/list` and `tools/call`, and ignores
+//! `initialize`, `ping`, `tools/list` and `tools/call` (tools
+//! `weltra_guide`, `weltra_check`, `weltra_fix`, `weltra_run`,
+//! `weltra_format`, `weltra_doc`), and ignores
 //! notifications. Programs are passed as text (`source`). File access is
 //! off unless the server was started with it: `--allow-read` lets tools
 //! take a `path` and lets programs read files; `--allow-write` lets programs
@@ -199,6 +201,15 @@ fn tools(opts: Options) -> Vec<Json> {
             !opts.allow_write,
         ),
         tool(
+            "weltra_fix",
+            "Fix a program",
+            "Apply the fixes weltra_check offers (a misspelt name, a missing `allow`, `seed` or `uses` \
+             entry, a dropped unit) and check again. Returns the fixed source, how many findings were \
+             fixed, and the new check report. Nothing is written to disk.",
+            program(Vec::new()),
+            true,
+        ),
+        tool(
             "weltra_format",
             "Format a program",
             "Lay a program out in the Weltra style, keeping comments.",
@@ -333,6 +344,29 @@ fn call(params: &Json, opts: Options) -> Result<Json, String> {
                 ("evidence", out.evidence),
             ]);
             Ok(text_result(text, structured, out.error.is_some()))
+        }
+        "weltra_fix" => {
+            let (src, file) = program(args, opts)?;
+            Ok(match crate::fix_source(&src) {
+                Ok((text, n)) => {
+                    let report = check_report(&text, &file);
+                    let summary = format!("fixed {n} finding(s)\n\n{text}");
+                    text_result(
+                        summary,
+                        Json::obj(vec![
+                            ("text", Json::str(text)),
+                            ("fixed", Json::Int(n as i64)),
+                            ("check", report),
+                        ]),
+                        false,
+                    )
+                }
+                Err(d) => text_result(
+                    d.render(&src, &file),
+                    Json::obj(vec![("error", diagnostic_json(&d, &src, &file))]),
+                    true,
+                ),
+            })
         }
         "weltra_format" => {
             let (src, file) = program(args, opts)?;

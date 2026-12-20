@@ -10,8 +10,8 @@ Two pieces, usable separately:
   reports parse errors and `weltra check` warnings as you type, shows on
   hover how a name is defined in each world (or a function's inferred units
   and effects, with the comment above it), jumps to definitions, lists
-  worlds, definitions and functions as an outline, and formats with
-  `weltra fmt`. It never runs the program, so hover shows definitions, not
+  worlds, definitions and functions as an outline, formats with
+  `weltra fmt`, and offers the fixes `weltra check` finds as quick fixes. It never runs the program, so hover shows definitions, not
   computed values.
 
 Build `weltra` first (`cargo build --release`) and put the binary on your

@@ -111,6 +111,14 @@
             "</span>" + esc(d.message) + (d.line ? ' <span class="at">line ' + d.line + "</span>" : "") +
             (d.hint ? '<span class="hint">' + esc(d.hint) + "</span>" : "") + "</button>";
           li.querySelector("button").addEventListener("click", function () { goto(d.line); });
+          if (d.fix) {
+            var fx = document.createElement("button");
+            fx.type = "button";
+            fx.className = "fix";
+            fx.textContent = "Fix: " + d.fix.label;
+            fx.addEventListener("click", function () { applyFix(d.fix); });
+            li.appendChild(fx);
+          }
           ul.appendChild(li);
         });
         list.appendChild(ul);
@@ -128,6 +136,27 @@
       paint();
       if (state.dataset.ready !== "1") ready();
     });
+  }
+
+  // Edits count bytes of UTF-8; the editor counts UTF-16 units.
+  function unitIndex(text, bytes) {
+    var b = 0, i = 0;
+    while (i < text.length && b < bytes) {
+      var c = text.codePointAt(i);
+      b += c < 0x80 ? 1 : c < 0x800 ? 2 : c < 0x10000 ? 3 : 4;
+      i += c >= 0x10000 ? 2 : 1;
+    }
+    return i;
+  }
+
+  function applyFix(fix) {
+    var text = src.value;
+    fix.edits.slice().sort(function (a, b) { return b.start - a.start; }).forEach(function (e) {
+      text = text.slice(0, unitIndex(text, e.start)) + e.text + text.slice(unitIndex(text, e.end));
+    });
+    src.value = text;
+    src.dispatchEvent(new Event("input"));
+    src.focus();
   }
 
   function goto(line) {

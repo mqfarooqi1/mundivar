@@ -7,6 +7,6 @@ pub mod lexer;
 pub mod parser;
 pub mod printer;
 
-pub use diag::{Diagnostic, Span};
+pub use diag::{Diagnostic, Edit, Fix, Span};
 pub use parser::{parse, parse_expression};
 pub use printer::expr_to_string;

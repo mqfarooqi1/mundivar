@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Fixes in `weltra check` findings: a misspelt name, a missing `allow` or
+  `seed` in a world, an effect missing from a `uses` list, and an override
+  that drops its unit come with exact edits. `weltra check --fix` applies
+  them; `--json`, the language server (quick fixes), the MCP server (new
+  tool `weltra_fix`) and the playground (a Fix button) offer them too.
+
 - `weltra mcp [--allow-read] [--allow-write]`: a Model Context Protocol
   server on standard input and output, with tools `weltra_guide`,
   `weltra_check`, `weltra_run`, `weltra_format` and `weltra_doc`. File access

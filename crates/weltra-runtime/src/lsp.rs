@@ -116,6 +116,10 @@ fn capabilities() -> Json {
                 ("definitionProvider", Json::Bool(true)),
                 ("documentSymbolProvider", Json::Bool(true)),
                 ("documentFormattingProvider", Json::Bool(true)),
+                (
+                    "codeActionProvider",
+                    Json::obj(vec![("codeActionKinds", Json::Arr(vec![Json::str("quickfix")]))]),
+                ),
             ]),
         ),
         (
@@ -189,7 +193,13 @@ impl Server {
                         pos.map(|(l, c)| definition(src, &uri, l, c))
                             .unwrap_or(Json::Arr(vec![]))
                     }
-                    ("textDocument/formatting" | "textDocument/documentSymbol", None) => Json::Arr(vec![]),
+                    ("textDocument/codeAction", Some(src)) => {
+                        let uri = uri.clone().unwrap_or_default();
+                        code_actions(src, &uri, &params)
+                    }
+                    ("textDocument/formatting" | "textDocument/documentSymbol" | "textDocument/codeAction", None) => {
+                        Json::Arr(vec![])
+                    }
                     ("textDocument/hover" | "textDocument/definition", None) => Json::Null,
                     _ => return vec![error(id, -32601, &format!("method `{m}` is not supported"))],
                 };
@@ -347,6 +357,45 @@ fn diagnostics(src: &str) -> Vec<Json> {
             ])
         })
         .collect()
+}
+
+/// Quick fixes for the findings on the lines of the requested range.
+fn code_actions(src: &str, uri: &str, params: &Json) -> Json {
+    let Ok(prog) = weltra_syntax::parse(src) else {
+        return Json::Arr(vec![]);
+    };
+    let line = |k: &str| params.at(&["range", k, "line"]).and_then(Json::as_i64).unwrap_or(0);
+    let (first, last) = (line("start"), line("end"));
+    let line_of = |off: usize| src[..boundary(src, off)].matches('\n').count() as i64;
+    let mut actions = Vec::new();
+    for d in crate::fix::check_with_fixes(src, &prog) {
+        let (Some(span), Some(fix)) = (d.span, &d.fix) else {
+            continue;
+        };
+        if line_of(span.end) < first || line_of(span.start) > last {
+            continue;
+        }
+        let edits = fix
+            .edits
+            .iter()
+            .map(|e| {
+                Json::obj(vec![
+                    ("range", range(src, boundary(src, e.start), boundary(src, e.end))),
+                    ("newText", Json::str(&e.text)),
+                ])
+            })
+            .collect();
+        actions.push(Json::obj(vec![
+            ("title", Json::str(fix.label.clone())),
+            ("kind", Json::str("quickfix")),
+            ("isPreferred", Json::Bool(true)),
+            (
+                "edit",
+                Json::obj(vec![("changes", Json::obj(vec![(uri, Json::Arr(edits))]))]),
+            ),
+        ]));
+    }
+    Json::Arr(actions)
 }
 
 fn formatting(src: &str) -> Json {

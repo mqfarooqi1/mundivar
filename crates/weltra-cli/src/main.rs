@@ -2,17 +2,18 @@
 
 use std::io::{BufRead, Write};
 use std::process::ExitCode;
-use weltra_runtime::{check, Interp, STACK_BYTES};
+use weltra_runtime::{Interp, STACK_BYTES};
 
 const USAGE: &str = "\
 weltra — a world-aware, evidence-native programming language (v0.2, experimental)
 
 USAGE:
     weltra run <file.wlt> [--evidence <out.json>] [--stats] [--seed <n>] [--max-steps <n>]
-    weltra check <file.wlt> [--signatures] [--json]
+    weltra check <file.wlt> [--signatures] [--json] [--fix]
                                          find mistakes without running; --signatures
                                          also prints each function's inferred types and units;
                                          --json prints findings, signatures and types as JSON
+                                         --fix applies the fixes it offers, in place
     weltra fmt [--check] <file.wlt>...   lay files out in the one Weltra style, in place;
                                          --check lists the files that would change
     weltra lsp                           language server on standard input and output,
@@ -145,24 +146,42 @@ fn cmd_run(args: &[String]) -> ExitCode {
 
 fn cmd_check(args: &[String]) -> ExitCode {
     let mut file = None;
-    let (mut show_signatures, mut json) = (false, false);
+    let (mut show_signatures, mut json, mut apply) = (false, false, false);
     for a in args {
         match a.as_str() {
             "--signatures" => show_signatures = true,
             "--json" => json = true,
+            "--fix" => apply = true,
             o if o.starts_with("--") => return usage_error(&format!("unknown option `{o}` for `check`")),
             f if file.is_none() => file = Some(f.to_string()),
-            _ => return usage_error("`check` needs exactly one file, and optionally --signatures or --json"),
+            _ => return usage_error("`check` needs exactly one file, and optionally --signatures, --json or --fix"),
         }
     }
     let Some(file) = file else {
-        return usage_error("`check` needs exactly one file, and optionally --signatures or --json");
+        return usage_error("`check` needs exactly one file, and optionally --signatures, --json or --fix");
     };
     let file = &file;
-    let src = match read_source(file) {
+    let mut src = match read_source(file) {
         Ok(s) => s,
         Err(c) => return c,
     };
+    if apply {
+        match weltra_runtime::fix_source(&src) {
+            Ok((text, n)) if n > 0 => {
+                if let Err(e) = std::fs::write(file, &text) {
+                    eprintln!("error: cannot write `{file}`: {e}");
+                    return ExitCode::from(1);
+                }
+                eprintln!("fixed {n} finding(s) in {file}");
+                src = text;
+            }
+            Ok(_) => eprintln!("nothing to fix in {file}"),
+            Err(d) => {
+                eprint!("{}", d.render(&src, file));
+                return ExitCode::from(1);
+            }
+        }
+    }
     if json {
         let report = weltra_runtime::check_report(&src, file);
         println!("{}", report.pretty());
@@ -179,7 +198,7 @@ fn cmd_check(args: &[String]) -> ExitCode {
             return ExitCode::from(1);
         }
     };
-    let findings = check::check(&prog);
+    let findings = weltra_runtime::fix::check_with_fixes(&src, &prog);
     let errors = findings.iter().filter(|d| !d.warning).count();
     for d in &findings {
         eprint!("{}", d.render(&src, file));

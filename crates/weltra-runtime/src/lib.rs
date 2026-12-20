@@ -5,6 +5,7 @@ pub mod builtins;
 pub mod check;
 pub mod doc;
 pub mod evidence;
+pub mod fix;
 pub mod hash;
 pub mod interp;
 pub mod json;
@@ -156,7 +157,54 @@ pub fn diagnostic_json(d: &Diagnostic, src: &str, file: &str) -> Json {
         fields.push(("start", Json::Int(s.start as i64)));
         fields.push(("end", Json::Int(s.end as i64)));
     }
+    if let Some(f) = &d.fix {
+        let edits = f
+            .edits
+            .iter()
+            .map(|e| {
+                let (line, col) = line_col(src, e.start);
+                Json::obj(vec![
+                    ("start", Json::Int(e.start as i64)),
+                    ("end", Json::Int(e.end as i64)),
+                    ("line", Json::Int(line as i64)),
+                    ("col", Json::Int(col as i64)),
+                    ("text", Json::str(&e.text)),
+                ])
+            })
+            .collect();
+        fields.push((
+            "fix",
+            Json::obj(vec![("label", Json::str(&f.label)), ("edits", Json::Arr(edits))]),
+        ));
+    }
     Json::obj(fields)
+}
+
+/// Line and column (from 1, in characters) of a byte offset.
+fn line_col(src: &str, at: usize) -> (usize, usize) {
+    let before = &src[..at.min(src.len())];
+    let line = before.matches('\n').count() + 1;
+    let col = before.rsplit('\n').next().map_or(0, |l| l.chars().count()) + 1;
+    (line, col)
+}
+
+/// `weltra check --fix`: apply the fixes of the current findings, then
+/// check the result again (fixing one finding can reveal or resolve
+/// another). Returns the new source and how many findings were fixed.
+pub fn fix_source(src: &str) -> Result<(String, usize), Diagnostic> {
+    let mut text = src.to_string();
+    let mut total = 0;
+    for _ in 0..4 {
+        let prog = weltra_syntax::parse(&text)?;
+        let found = fix::check_with_fixes(&text, &prog);
+        let (next, n) = fix::apply(&text, &found);
+        if n == 0 || next == text {
+            break;
+        }
+        total += n;
+        text = next;
+    }
+    Ok((text, total))
 }
 
 /// What `weltra check --json` prints: the findings, each function's
@@ -179,7 +227,7 @@ pub fn check_report(src: &str, file: &str) -> Json {
                 })
                 .collect();
             let sigs = inferred.functions.into_iter().map(|(_, s)| Json::str(s)).collect();
-            (check::check(&prog), sigs, defs)
+            (fix::check_with_fixes(src, &prog), sigs, defs)
         }
     };
     let errors = found.iter().filter(|d| !d.warning).count();

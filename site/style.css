@@ -269,6 +269,9 @@ div.view { background: var(--sheet); border: 1px solid var(--rule); border-top: 
 .problems .e .code { color: var(--danger); }
 .problems .hint { color: var(--muted); font-size: 0.92rem; display: block; }
 .problems .at { color: var(--muted); font-family: var(--mono); font-size: 0.8rem; }
+.problems button.fix { all: unset; cursor: pointer; display: inline-block; margin-top: 0.35rem; padding: 0.15rem 0.55rem; border: 1px solid var(--rule); border-radius: 4px; font-size: 0.88rem; }
+.problems button.fix:hover { border-color: currentColor; }
+.problems button.fix:focus-visible { outline: 2px solid var(--changed); outline-offset: 2px; }
 .sigs { font-family: var(--mono); font-size: 0.85rem; }
 .sigs td, .sigs th { padding-right: 1.2rem; }
 .empty { color: var(--muted); font-style: italic; }

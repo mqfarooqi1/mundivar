@@ -309,3 +309,53 @@ fn the_editor_grammar_knows_every_keyword() {
         assert!(words.iter().any(|w| w == k), "`{k}` is not highlighted");
     }
 }
+
+#[test]
+fn code_actions_offer_the_fixes_on_the_requested_lines() {
+    let uri = "file:///t.wlt";
+    let text = "revenue = 3\nshow revenu\n";
+    let (_, replies) = session(&[
+        request(1, "initialize", "{}"),
+        notify(
+            "textDocument/didOpen",
+            &format!(
+                r#"{{"textDocument":{{"uri":"{uri}","languageId":"weltra","version":1,"text":{}}}}}"#,
+                quoted(text)
+            ),
+        ),
+        request(
+            2,
+            "textDocument/codeAction",
+            &format!(
+                r#"{{"textDocument":{{"uri":"{uri}"}},"range":{{"start":{{"line":1,"character":0}},"end":{{"line":1,"character":11}}}},"context":{{"diagnostics":[]}}}}"#
+            ),
+        ),
+        request(
+            3,
+            "textDocument/codeAction",
+            &format!(
+                r#"{{"textDocument":{{"uri":"{uri}"}},"range":{{"start":{{"line":0,"character":0}},"end":{{"line":0,"character":3}}}},"context":{{"diagnostics":[]}}}}"#
+            ),
+        ),
+    ]);
+    assert!(reply(&replies, 1).compact().contains("codeActionProvider"));
+    let Some(Json::Arr(actions)) = reply(&replies, 2).get("result") else {
+        panic!()
+    };
+    assert_eq!(actions.len(), 1);
+    let a = &actions[0];
+    assert_eq!(
+        a.get("title").and_then(Json::as_str),
+        Some("rename `revenu` to `revenue`")
+    );
+    let Some(Json::Arr(edits)) = a.at(&["edit", "changes", uri]) else {
+        panic!()
+    };
+    assert_eq!(edits[0].get("newText").and_then(Json::as_str), Some("revenue"));
+    assert_eq!(edits[0].at(&["range", "start", "line"]).and_then(Json::as_i64), Some(1));
+    assert_eq!(
+        edits[0].at(&["range", "start", "character"]).and_then(Json::as_i64),
+        Some(5)
+    );
+    assert_eq!(reply(&replies, 3).get("result"), Some(&Json::Arr(vec![])));
+}

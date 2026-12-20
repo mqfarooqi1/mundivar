@@ -40,6 +40,7 @@ sessions: read it first.
 | Unit signatures inferred for functions (`weltra check --signatures`) | done | check unit tests (signatures, equation solver) |
 | Guide website `site/` (overview, tutorial, playground, writing style, reference, AI agents page, roadmap, `llms.txt`, search) | done | `tests/site.rs` runs every sample with an output and parses every other, checks links between pages and that `generated.js` is current |
 | Playground: `crates/weltra-web`, the runtime as WebAssembly (run, check with types, format, doc) | done | unit tests on the host; checked by hand in a browser (run, live checks, 5 s stop, format, document) |
+| Fixes in findings (`check --fix`, JSON, LSP quick fixes, `weltra_fix`, playground) | done | each fix clears its finding and the program still runs; ties and other units get no fix; JSON positions; LSP code actions by line |
 | `weltra mcp` (MCP server; host-denied effects, E0605) | done | protocol tests (initialize, notifications, tools/list, every tool, errors, file denial, step limit) and a process test of the binary |
 | Variance-based sensitivity (`by variance`, E0506) | done | semantics tests against known indices (sum: 20%/80%; product: 0%), source selection, `correlate` inputs, E0506 |
 | Correlated inputs (`correlate`, `corr`) | done | semantics tests: values kept, rank correlation within 0.05 of the target for six targets, units, errors; a check/run agreement case |
@@ -48,7 +49,7 @@ sessions: read it first.
 | Examples (9) | run in tests | `tests/examples.rs` |
 | Benchmarks | measured | BENCHMARKS.md |
 
-Totals at last run: 152 tests passing, 0 failing; `cargo clippy --all-targets`
+Totals at last run: 160 tests passing, 0 failing; `cargo clippy --all-targets`
 reports no warnings; `cargo fmt` clean; no `unsafe` code.
 
 ## Build

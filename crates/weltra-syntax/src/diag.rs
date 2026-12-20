@@ -33,6 +33,25 @@ pub struct Diagnostic {
     pub span: Option<Span>,
     pub hint: Option<String>,
     pub warning: bool,
+    /// A change to the source that resolves the finding, when one is sure
+    /// enough to offer (`weltra check --fix`, editor quick fixes).
+    pub fix: Option<Box<Fix>>,
+}
+
+/// Replace the bytes `start..end` of the source with `text` (an insertion
+/// when `start == end`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Edit {
+    pub start: usize,
+    pub end: usize,
+    pub text: String,
+}
+
+/// A labelled set of edits that resolves one finding.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Fix {
+    pub label: String,
+    pub edits: Vec<Edit>,
 }
 
 impl Diagnostic {
@@ -43,6 +62,7 @@ impl Diagnostic {
             span,
             hint: None,
             warning: false,
+            fix: None,
         }
     }
 
@@ -53,6 +73,7 @@ impl Diagnostic {
             span,
             hint: None,
             warning: true,
+            fix: None,
         }
     }
 
@@ -84,6 +105,9 @@ impl Diagnostic {
         }
         if let Some(hint) = &self.hint {
             out.push_str(&format!("  = hint: {hint}\n"));
+        }
+        if let Some(fix) = &self.fix {
+            out.push_str(&format!("  = fix: {} (`weltra check --fix` applies it)\n", fix.label));
         }
         out
     }

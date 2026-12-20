@@ -108,11 +108,11 @@ target/release/weltra run examples/units_and_uncertainty.wlt
 | Command | Purpose |
 |---|---|
 | `weltra run <file> [--evidence out.json] [--stats] [--seed n]` | run a program |
-| `weltra mcp [--allow-read] [--allow-write]` | Model Context Protocol server for AI agents on standard input and output: tools to read the language guide, check, run, format and document a program; file access is off unless allowed (E0605) |
+| `weltra mcp [--allow-read] [--allow-write]` | Model Context Protocol server for AI agents on standard input and output: tools to read the language guide, check, fix, run, format and document a program; file access is off unless allowed (E0605) |
 | `weltra lsp` | language server for editors on standard input and output: errors and warnings as you type, hover, go to definition, outline, formatting; setup for VS Code, Neovim and Helix in [`editors/`](editors/README.md) |
 | `weltra doc <file> [-o <out.md>]` | a Markdown page describing the program without running it: its worlds and what each changes, functions with inferred units and effects, the questions it asks, and what `check` finds; comments above a definition become its description |
 | `weltra fmt [--check] <file>...` | lay files out in the Weltra style, in place, keeping comments; `--check` only lists files that would change |
-| `weltra check <file> [--signatures]` | static checks without executing: undefined names, world names, argument counts, unit mismatches and effects per world; `--signatures` prints each function's inferred types and units (`fn largest(xs: list[T]) -> T`, `fn speed(d: 'a, t: 'b) -> ['a/'b]`) |
+| `weltra check <file> [--signatures] [--json] [--fix]` | static checks without executing: undefined names, world names, argument counts, unit mismatches and effects per world; `--fix` applies the fixes offered for typos, missing `allow`/`seed`/`uses` entries and dropped units; `--signatures` prints each function's inferred types and units (`fn largest(xs: list[T]) -> T`, `fn speed(d: 'a, t: 'b) -> ['a/'b]`) |
 | `weltra explain <file>` | run, print the evidence log as JSON |
 | `weltra replay <file> <evidence.json>` | re-run and check the evidence is reproduced |
 | `weltra world list <file> [--json]` | list declared worlds with parent and semantic id; `--json` adds origin, line and each world's own definitions |

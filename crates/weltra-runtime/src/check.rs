@@ -2011,6 +2011,17 @@ pub fn unit_signatures(prog: &Program) -> Vec<UnitSig> {
 
 /// Run the static checks. Errors and warnings are returned together;
 /// `Diagnostic::warning` distinguishes them.
+/// Every name the program defines anywhere, sorted.
+pub fn defined_names(prog: &Program) -> Vec<String> {
+    let mut n = Names::default();
+    for s in &prog.stmts {
+        n.stmt(s);
+    }
+    let mut v: Vec<String> = n.defined.into_iter().collect();
+    v.sort();
+    v
+}
+
 pub fn check(prog: &Program) -> Vec<Diagnostic> {
     let mut out = Vec::new();
     let mut worlds: HashSet<&str> = HashSet::new();

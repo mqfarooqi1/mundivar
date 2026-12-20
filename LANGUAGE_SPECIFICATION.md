@@ -442,6 +442,19 @@ only values the checker knows to be a number, string or list are judged;
 anything unknown is accepted), overrides that change a definition's type or
 unit (W0313), and effects (section 11).
 
+Some findings carry a fix, an edit to the source shown as `= fix: …` and
+in `--json` as `fix: {label, edits: [{start, end, line, col, text}]}`
+(byte offsets; line and column from 1). Fixes are offered only where the
+program itself settles the change: W0301 renamed to the one defined name or
+builtin within one edit (two for names longer than four characters), with
+no tie; W0601 resolved by adding `allow fs_read` / `allow fs_write`, or
+`seed 42` for `random`, as the first line of the world named in the
+finding; W0604 by adding the effect to the function's `uses` list
+(replacing `none`); W0313 by giving a plain number the unit of the
+definition it overrides. A fix changes what the program means, so it is a
+proposal: `weltra check --fix` applies every fix that does not overlap
+another, checks again (up to four rounds), and writes the file.
+
 A world's type is the record of its definitions' types and units. A world
 derived with `from` keeps that record for every name it overrides: `cost =
 50 eur` replacing `cost = 55 usd` is reported, because the two worlds would

@@ -58,6 +58,7 @@ fn initialize_lists_tools_and_ignores_notifications() {
             "weltra_guide",
             "weltra_check",
             "weltra_run",
+            "weltra_fix",
             "weltra_format",
             "weltra_doc"
         ]
@@ -211,5 +212,30 @@ fn bad_requests_get_protocol_errors() {
         r.at(&["result", "structuredContent", "error", "code"])
             .and_then(Json::as_str),
         Some("E0331")
+    );
+}
+
+#[test]
+fn fix_returns_the_fixed_source_and_a_clean_report() {
+    let r = one(
+        &call(
+            "weltra_fix",
+            r#"{"source":"world a:\n    p = 10 usd\nworld b from a:\n    p = 9\nshow b.p\n"}"#,
+        ),
+        Options::default(),
+    );
+    assert_eq!(
+        r.at(&["result", "structuredContent", "fixed"]).and_then(Json::as_i64),
+        Some(1)
+    );
+    let text = r
+        .at(&["result", "structuredContent", "text"])
+        .and_then(Json::as_str)
+        .unwrap();
+    assert!(text.contains("    p = 9 usd\n"), "{text}");
+    assert_eq!(
+        r.at(&["result", "structuredContent", "check", "warnings"])
+            .and_then(Json::as_i64),
+        Some(0)
     );
 }

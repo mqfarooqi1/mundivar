@@ -84,7 +84,10 @@ Weltra 1.0 is done when all of these hold:
 ## Agents
 - ~~Model Context Protocol server~~ (done: `weltra mcp`, tools only, file
   access off unless allowed).
-- Machine-applicable fixes in `weltra check` findings.
+- ~~Machine-applicable fixes in `weltra check` findings~~ (done for W0301,
+  W0601, W0604 and W0313: `--fix`, `--json`, editor quick fixes, the
+  `weltra_fix` MCP tool and the playground's Fix button). Others, such as a
+  wrong argument count, have no single right edit and keep a hint.
 
 ## 1.0 — stable
 - Freeze the specification; compatibility promise for 1.x.

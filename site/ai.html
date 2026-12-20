@@ -40,7 +40,9 @@
       Weltra style, so two agents' versions differ only where the program does.</span></li>
     <li><span><strong>Check without running.</strong> <code>weltra check --json</code>
       reports unit, type, arity and effect mistakes in every world as JSON, with line and
-      column, a hint, and the types and units it inferred for each function and definition. An agent compares them with what it meant:
+      column, a hint, and the types and units it inferred for each function and definition.
+      Where the program settles the change, a finding also carries a fix as exact edits;
+      <code>weltra check --fix</code> applies them and checks again. An agent compares them with what it meant:
       <code>fn margin(price: 'a, cost: 'a) -&gt; 'a</code> says both arguments must share a
       unit, and the result has it too.</span></li>
     <li><span><strong>Run with evidence.</strong> <code>weltra run plan.wlt --evidence run.json</code>
@@ -119,9 +121,9 @@ Note: this attributes a computed change to changed definitions in the program.
 
   <h2 id="mcp">Connect an agent over MCP</h2>
   <p><code>weltra mcp</code> is a Model Context Protocol server on standard input and output.
-  An agent gets five tools: <code>weltra_guide</code> (the language on one page),
-  <code>weltra_check</code>, <code>weltra_run</code>, <code>weltra_format</code> and
-  <code>weltra_doc</code>. Each returns readable text and the same answer as structured
+  An agent gets six tools: <code>weltra_guide</code> (the language on one page),
+  <code>weltra_check</code>, <code>weltra_fix</code>, <code>weltra_run</code>,
+  <code>weltra_format</code> and <code>weltra_doc</code>. Each returns readable text and the same answer as structured
   JSON, so the agent can read findings by code and line rather than parse messages.</p>
   <p>Most clients take a command and its arguments:</p>
 <pre class="shell">{
@@ -146,7 +148,7 @@ Note: this attributes a computed change to changed definitions in the program.
   missing today, and none is promised for a date.</p>
   <ul>
     <li>The MCP server offers tools only: no resources or prompts.</li>
-    <li>Findings carry a hint in words but no machine-applicable fix yet.</li>
+    <li>Only five kinds of finding carry a fix; the rest carry a hint in words.</li>
     <li>No package is published; Weltra is built from source.</li>
   </ul>
 </main>
