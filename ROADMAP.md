@@ -36,8 +36,11 @@ Weltra 1.0 is done when all of these hold:
    guide cannot drift from the language.
 7. **Release builds.** Binaries for Windows, macOS and Linux, and a public
    repository. Going public needs the owner's go-ahead, and the name needs
-   legal clearance first (it was only checked by search). *Status: open; on
-   hold for a trademark search. `cargo install --git` works today.*
+   legal clearance first (it was only checked by search). *Status: ready but not run.
+   The release workflow builds Windows, macOS and Linux archives into a draft
+   release on a version tag (RELEASING.md); no tag has been pushed, because
+   going public is on hold for a trademark search. `cargo install --git`
+   works today.*
 8. **Honest claims, reviewed.** NOVELTY_ASSESSMENT.md is re-done after the
    tools in RESEARCH_AND_PRIOR_ART.md §17 have been run, not just read about,
    and an outside reviewer has read it. *Status: open. An internal pass on

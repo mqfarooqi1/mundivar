@@ -1,0 +1,58 @@
+# Tests, lints and the minimum Rust version on Windows, macOS and Linux.
+#
+# It runs only when started by hand (Actions > CI > Run workflow): while the
+# repository is private, every run uses billed Actions minutes. When the
+# repository goes public, add `push` and `pull_request` to `on:`.
+name: CI
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - run: cargo fmt --check
+      - run: cargo clippy --all-targets -- -D warnings
+      - run: cargo test --no-fail-fast
+      - name: the acceptance example prints what the specification says
+        shell: bash
+        run: |
+          cargo run -q -p weltra-cli -- run examples/mvp_profit.wlt > out.txt
+          printf 'World: baseline\nProfit: 800\n\nWorld: expansion\nProfit: 1800\n\nChange: +1000\n\nChanged input:\n    quantity: 20 -> 30\n' > want.txt
+          diff want.txt out.txt
+
+  msrv:
+    name: Rust 1.75 (the declared minimum)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@1.75
+      - run: cargo test --no-fail-fast
+
+  wasm:
+    name: playground build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+          components: clippy
+      - run: cargo clippy -p weltra-web --target wasm32-unknown-unknown -- -D warnings
+      # the build must succeed; its bytes are not compared with the committed
+      # file, because they change with the compiler version
+      - run: bash scripts/build-playground.sh
+      - run: node --check site/playground.js

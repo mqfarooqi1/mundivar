@@ -58,7 +58,8 @@ reports no warnings; `cargo fmt` clean; no `unsafe` code.
     cargo run -p weltra-cli -- run examples/mvp_profit.wlt
     cargo run --release -p weltra-runtime --example bench
 
-Toolchain: rustup stable (rustc 1.100.1 at the last run), with rustfmt and
+Toolchain: rustup stable (rustc 1.100.1 at the last run; 1.75.0, the declared
+minimum, also builds it and passes every test), with rustfmt and
 clippy. If the checkout sits in a folder that a sync client watches, point
 `CARGO_TARGET_DIR` outside it.
 

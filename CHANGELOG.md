@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Release builds: `.github/workflows/release.yml` builds `weltra` for
+  Windows, macOS (Apple silicon and Intel) and Linux (x86-64 and ARM) into a
+  draft release on a version tag; RELEASING.md gives the steps. CI
+  (`ci.yml`) runs by hand while the repository is private.
+- The declared minimum, Rust 1.75, was checked: the workspace builds and all
+  tests pass with 1.75.0. CI keeps checking it.
+
 - Hover in `weltra lsp` shows the value a definition takes at the top level
   and in each world. The server runs the document for it with file reading
   and writing turned off (E0605), a limit of 2,000,000 steps, and its output
