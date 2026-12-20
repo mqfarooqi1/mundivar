@@ -25,8 +25,10 @@ show "P(discount loses money) = {prob(discount.profit < 0 usd)}"
 sensitivity profit in baseline by 10%
 ```
 
-Status: **v0.2, research prototype.** A tree-walking interpreter in Rust
-with no third-party dependencies. Not for production use. See
+Status: **1.0.0-rc.1, release candidate.** The language is frozen; what
+programs can rely on across 1.x is in [COMPATIBILITY.md](COMPATIBILITY.md).
+The implementation is a tree-walking interpreter in Rust with no third-party
+dependencies, and has not yet had users outside the project. See
 [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) for exactly what works.
 
 The name is from German *Welt* (world) and *trace*; see
@@ -97,7 +99,16 @@ The comparison lists only inputs the result actually read.
 - **Effect isolation**: inside a world, file access, randomness and the clock
   are refused unless the world grants them.
 
-## Build and run
+## Install, build and run
+
+With Rust 1.75 or later:
+
+```
+cargo install --git https://github.com/mqfarooqi1/weltra weltra-cli
+weltra run examples/units_and_uncertainty.wlt
+```
+
+or from a checkout:
 
 ```
 cargo build --release

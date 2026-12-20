@@ -5,7 +5,7 @@ use std::process::ExitCode;
 use weltra_runtime::{Interp, STACK_BYTES};
 
 const USAGE: &str = "\
-weltra — a world-aware, evidence-native programming language (v0.2, experimental)
+weltra — a world-aware, evidence-native programming language (1.0 release candidate)
 
 USAGE:
     weltra run <file.wlt> [--evidence <out.json>] [--stats] [--seed <n>] [--max-steps <n>]

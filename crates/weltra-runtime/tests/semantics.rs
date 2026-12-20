@@ -862,3 +862,11 @@ fn inputs_drawn_with_a_builtin_are_inputs() {
     let out = ok("world s:\n    a = normal(10, 1)\n    z = a * 2\nsensitivity z in s\n");
     assert!(out.contains("    a  "), "{out}");
 }
+
+#[test]
+fn a_programs_own_definitions_win_over_builtins() {
+    // COMPATIBILITY.md: a builtin added in 1.x must not change a program
+    // that already defines the name
+    let out = ok("fn sum(xs) = 99\nshow sum([1, 2])\ncorr = 5\nshow corr + 1\nworld a:\n    mean = 3\n    x = mean * 2\nshow a.x\n");
+    assert_eq!(out, "99\n6\n6\n");
+}

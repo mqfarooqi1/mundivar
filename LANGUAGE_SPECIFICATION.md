@@ -1,4 +1,8 @@
-# Weltra language specification (v0.2)
+# Weltra language specification (1.0, frozen)
+
+This specification is frozen for 1.x. What a program can rely on across
+1.x releases is set out in COMPATIBILITY.md; changes after 1.0.0 are
+additions it allows or listed bug fixes.
 
 This document specifies the language as implemented in this repository. Where
 the implementation and this text disagree, that is a bug in one of them;

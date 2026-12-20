@@ -1,6 +1,6 @@
 $ weltra repl
 --- stdout ---
-weltra 0.2.0 repl — enter statements; :quit to leave
+weltra 1.0.0-rc.1 repl — enter statements; :quit to leave
 > > 6 usd
 > . . > 2
 > > --- stderr ---

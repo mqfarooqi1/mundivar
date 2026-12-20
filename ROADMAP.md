@@ -90,7 +90,8 @@ Weltra 1.0 is done when all of these hold:
   wrong argument count, have no single right edit and keep a hint.
 
 ## 1.0 — stable
-- Freeze the specification; compatibility promise for 1.x.
+- ~~Freeze the specification; compatibility promise for 1.x~~ (done in
+  1.0.0-rc.1: COMPATIBILITY.md, ADR 0007).
 - Release builds; public repository and website (owner's go-ahead).
 - Extend the literature survey to the tools it skipped (@RISK, Crystal Ball,
   Excel scenarios, Modelica, stochastic programming) and run Analytica and

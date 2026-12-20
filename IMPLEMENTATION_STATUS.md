@@ -3,7 +3,7 @@
 Last updated: 2026-12-16. This file is the hand-off point between development
 sessions: read it first.
 
-## Working and tested (v0.2, Weltra)
+## Working and tested (1.0.0-rc.1)
 
 | Area | State | Tests |
 |---|---|---|
@@ -49,20 +49,18 @@ sessions: read it first.
 | Examples (9) | run in tests | `tests/examples.rs` |
 | Benchmarks | measured | BENCHMARKS.md |
 
-Totals at last run: 160 tests passing, 0 failing; `cargo clippy --all-targets`
+Totals at last run: 161 tests passing, 0 failing; `cargo clippy --all-targets`
 reports no warnings; `cargo fmt` clean; no `unsafe` code.
 
 ## Build
 
-    export PATH="$HOME/.cargo/bin:$PATH"
-    export CARGO_TARGET_DIR="C:/Users/faroo/AppData/Local/aevora-target"   # outside OneDrive
     cargo test
-    $CARGO_TARGET_DIR/debug/weltra.exe run examples/mvp_profit.wlt
+    cargo run -p weltra-cli -- run examples/mvp_profit.wlt
     cargo run --release -p weltra-runtime --example bench
 
-Toolchain: rustup stable-x86_64-pc-windows-gnu (rustc 1.100.1), with rustfmt and clippy.
-The repository folder is still named `aevora`; renaming it is safe once no
-session is working inside it.
+Toolchain: rustup stable (rustc 1.100.1 at the last run), with rustfmt and
+clippy. If the checkout sits in a folder that a sync client watches, point
+`CARGO_TARGET_DIR` outside it.
 
 ## Backlog, in priority order
 

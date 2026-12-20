@@ -4,7 +4,7 @@ version = 3
 
 [[package]]
 name = "weltra-cli"
-version = "0.2.0"
+version = "1.0.0-rc.1"
 dependencies = [
  "weltra-runtime",
  "weltra-syntax",
@@ -12,18 +12,18 @@ dependencies = [
 
 [[package]]
 name = "weltra-runtime"
-version = "0.2.0"
+version = "1.0.0-rc.1"
 dependencies = [
  "weltra-syntax",
 ]
 
 [[package]]
 name = "weltra-syntax"
-version = "0.2.0"
+version = "1.0.0-rc.1"
 
 [[package]]
 name = "weltra-web"
-version = "0.2.0"
+version = "1.0.0-rc.1"
 dependencies = [
  "weltra-runtime",
  "weltra-syntax",

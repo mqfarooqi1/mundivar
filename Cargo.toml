@@ -3,10 +3,11 @@ resolver = "2"
 members = ["crates/weltra-syntax", "crates/weltra-runtime", "crates/weltra-cli", "crates/weltra-web"]
 
 [workspace.package]
-version = "0.2.0"
+version = "1.0.0-rc.1"
 edition = "2021"
 license = "MIT OR Apache-2.0"
 rust-version = "1.75"
+repository = "https://github.com/mqfarooqi1/weltra"
 
 [profile.release]
 debug = false

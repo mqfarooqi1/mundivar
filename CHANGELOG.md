@@ -1,6 +1,19 @@
 # Changelog
 
-## Unreleased
+## 1.0.0-rc.1 — 2026-12-20
+
+Release candidate for 1.0. The specification is frozen, and COMPATIBILITY.md
+states what programs, scripts and tools can rely on across 1.x. The final
+1.0.0 follows once the repository is public and others have read it
+(ADR 0007).
+
+- Install with `cargo install --git https://github.com/mqfarooqi1/weltra weltra-cli`.
+- Name checks repeated (RESEARCH_AND_PRIOR_ART.md, Naming): another software
+  product, Weltra CRM, uses the name; a formal trademark search is advised
+  before the public release.
+- Repository prepared for publication: no personal paths in the files, the
+  MIT licence names the Weltra contributors, and SECURITY.md points to
+  GitHub's private vulnerability reporting.
 
 - Fixes in `weltra check` findings: a misspelt name, a missing `allow` or
   `seed` in a world, an effect missing from a `uses` list, and an override

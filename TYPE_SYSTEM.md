@@ -1,6 +1,6 @@
 # Type system
 
-## Current state (v0.2): dynamic, checked at run time
+## Current state (1.0): dynamic, checked at run time
 
 Weltra is dynamically typed. Every value carries its type (specification
 section 3) and every operator and builtin checks the types it receives,

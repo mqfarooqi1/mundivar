@@ -50,11 +50,13 @@
   <h2 id="install">1. Install and run</h2>
   <p>Weltra is built from source with Rust (stable, 1.75 or later). It has no other
   dependencies.</p>
+<pre class="shell">cargo install --git https://github.com/mqfarooqi1/weltra weltra-cli</pre>
+  <p>That puts <code>weltra</code> on your path. To build from a checkout instead:</p>
 <pre class="shell">git clone https://github.com/mqfarooqi1/weltra
 cd weltra
 cargo build --release
 cargo test</pre>
-  <p>The binary is <code>target/release/weltra</code>. Source files end in <code>.wlt</code>.
+  <p>The binary is then <code>target/release/weltra</code>. Source files end in <code>.wlt</code>.
   Save a program as <code>hello.wlt</code> and run it:</p>
 <pre class="shell">weltra run hello.wlt
 weltra check hello.wlt      # find mistakes without running
@@ -606,7 +608,7 @@ show mean(plan.revenue)</pre>
 </main>
 </div>
 <footer>
-  <p>Weltra 0.2 is experimental. Dual-licensed under MIT or Apache-2.0. Every runnable
+  <p>Weltra 1.0 release candidate; see the <a href="https://github.com/mqfarooqi1/weltra/blob/master/COMPATIBILITY.md">compatibility promise</a>. Dual-licensed under MIT or Apache-2.0. Every runnable
   sample on this site is checked against the interpreter by the test-suite.</p>
   <nav aria-label="More">
     <a href="playground.html">Playground</a>

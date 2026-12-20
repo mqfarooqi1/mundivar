@@ -1,5 +1,5 @@
 $ weltra version
 --- stdout ---
-weltra 0.2.0
+weltra 1.0.0-rc.1
 --- stderr ---
 --- exit 0 ---

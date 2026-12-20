@@ -1,8 +1,8 @@
 # Reporting security issues
 
 Please do not open a public issue for a vulnerability. Report it privately
-to the project maintainers (a contact address will be published with the
-first public release). Include a minimal `.wlt` program that reproduces the
+through GitHub: on the repository page, open **Security**, then **Report a
+vulnerability**. Include a minimal `.wlt` program that reproduces the
 problem.
 
 Weltra is a research prototype; see SECURITY_MODEL.md for what it does and

@@ -296,5 +296,23 @@ done on 2026-12-16:
 Rejected on the way: *Orrery* (an existing Rust diagram language using the
 `.orr` extension).
 
-These are searches, not a legal trademark clearance. A formal clearance
-search is advisable before a public release.
+Checks repeated on 2026-12-20, before the 1.0 work:
+
+- crates.io, PyPI and npm: still no package named `weltra` (HTTP 404 from
+  each registry's API).
+- DNS: no A record for `weltra.org`, `weltra.dev`, `weltra.io` or
+  `weltra.com`; `weltra.it` resolves.
+- Web search found three users of the name, none a programming language:
+  **Weltra CRM** (weltracrm.com), a WhatsApp sales and messaging product,
+  which is software; **Weltra**, a freight forwarding company in Genoa
+  (weltra.it, per its Crunchbase profile); and a GitHub user `Weltra` with
+  unrelated repositories. The 2026-12-16 note that no software product was
+  found is therefore out of date.
+- No trademark record for WELTRA turned up in the indexed results; the
+  nearest marks were WELLRA (US, kitchen appliances), WELARA (US) and
+  WELTRIXA (UK, class 21). The USPTO, EUIPO and WIPO databases were not
+  searched directly.
+
+These are searches, not a legal trademark clearance. Because another
+software product uses the name, a formal clearance search, at least in
+classes 9 and 42, is advisable before a public release.
