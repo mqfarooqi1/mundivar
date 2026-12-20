@@ -86,7 +86,7 @@ The comparison lists only inputs the result actually read.
   as an ordinary expression.
 - **Explanation**: `compare` reports changed inputs; `explain t from a to b`
   splits a change into Shapley contributions; `sensitivity` ranks inputs by
-  swing. Attribution is over the program, **not** causal inference.
+  swing, or with `by variance` by their share of an uncertain result's spread. Attribution is over the program, **not** causal inference.
 - **Evidence**: `track`, `explain`, `--evidence out.json`, and
   `weltra replay` to check a run is reproduced exactly.
 - **Publishing**: `publish plan to "plan.json"` writes a world and its

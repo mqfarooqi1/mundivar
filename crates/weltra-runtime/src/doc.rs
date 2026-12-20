@@ -477,13 +477,19 @@ impl Doc<'_> {
                     ))
                 }
                 StmtKind::Explain(e) => asks.push(format!("- Where does {} come from?", code(&self.e(e)))),
-                StmtKind::Sensitivity { target, world, by } => {
+                StmtKind::Sensitivity {
+                    target,
+                    world,
+                    by,
+                    variance,
+                } => {
                     let by = by
                         .as_ref()
                         .map(|b| format!(" when each input moves by {}", code(&self.e(b))))
                         .unwrap_or_default();
+                    let what = if *variance { "uncertain inputs" } else { "inputs" };
                     asks.push(format!(
-                        "- Which inputs of {} in {} matter most{by}?",
+                        "- Which {what} of {} in {} matter most{by}?",
                         code(&self.e(target)),
                         code(&self.e(world))
                     ))

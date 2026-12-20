@@ -33,6 +33,7 @@ fn margin(price, cost) = price - cost # functions; units and types are inferred
 compare profit across baseline, discount     # prints each world, the change, the changed inputs
 explain profit from baseline to discount     # Shapley attribution of the change
 sensitivity profit in baseline by 10%        # one-at-a-time swings
+sensitivity profit in baseline by variance   # share of an uncertain result's variance per uncertain input
 show prob(discount.profit < 0 usd)           # probability from a distribution
 ```
 

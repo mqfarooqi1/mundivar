@@ -507,10 +507,18 @@ impl Fmt<'_> {
                 }
                 simple(self, t)
             }
-            StmtKind::Sensitivity { target, world, by } => {
+            StmtKind::Sensitivity {
+                target,
+                world,
+                by,
+                variance,
+            } => {
                 let mut t = format!("sensitivity {} in {}", self.e(target)?, self.e(world)?);
                 if let Some(b) = by {
                     t.push_str(&format!(" by {}", self.e(b)?));
+                }
+                if *variance {
+                    t.push_str(" by variance");
                 }
                 simple(self, t)
             }

@@ -408,7 +408,15 @@ impl Interp {
                     self.check("require", e, env)?;
                 }
             }
-            StmtKind::Sensitivity { target, world, by } => self.sensitivity(target, world, by.as_ref(), s.span, env)?,
+            StmtKind::Sensitivity {
+                target,
+                world,
+                variance: true,
+                ..
+            } => self.variance_sensitivity(target, world, s.span, env)?,
+            StmtKind::Sensitivity { target, world, by, .. } => {
+                self.sensitivity(target, world, by.as_ref(), s.span, env)?
+            }
             StmtKind::Show(e) => {
                 let v = self.eval(e, env)?;
                 let text = format!("{}\n", v.display());
@@ -1268,6 +1276,8 @@ impl Interp {
             Some(Binding::Def(e)) => {
                 let mut ids = Vec::new();
                 free_idents(e, &mut ids);
+                // `normal(100, 10)` reads no definition: a builtin name is not one
+                ids.retain(|n| crate::builtins::lookup(n).is_none() || self.find_def(def, n).is_some());
                 if ids.is_empty() {
                     "input"
                 } else {
@@ -2112,6 +2122,140 @@ impl Interp {
             ("world", Json::str(&wname)),
             ("delta", Json::Num(delta)),
             ("base", Json::Num(base)),
+            ("inputs", Json::Arr(rows_json)),
+        ]));
+        Ok(())
+    }
+
+    /// `sensitivity t in w by variance`: the share of the variance of an
+    /// uncertain result that each uncertain input explains on its own
+    /// (first-order Sobol indices), estimated from the samples already drawn.
+    fn variance_sensitivity(&mut self, target: &Expr, world: &Expr, span: Span, env: &Env) -> R<()> {
+        let wv = self.eval(world, env)?;
+        let w = self.expect_world(&wv, world.span)?;
+        let label = Self::target_label(target);
+        let wname = self.worlds[w].name();
+        let (v0, rec) = self.eval_target(target, w, span)?;
+        let ys = match numeric::split(&v0).0.plain() {
+            Value::Dist(d) if !d.boolean => d.xs.clone(),
+            other => {
+                return fail_hint(
+                    "E0506",
+                    format!(
+                        "`by variance` needs an uncertain result, but `{label}` in `{wname}` is a {}",
+                        other.type_name()
+                    ),
+                    "make an input uncertain, e.g. `demand = 20_000 +- 3_000`, or move inputs with `by 10%`",
+                    span,
+                )
+            }
+        };
+        let total = numeric::variance(&ys);
+        if total <= 0.0 {
+            return fail("E0506", format!("`{label}` in `{wname}` has no spread to split"), span);
+        }
+        // the uncertain definitions this result reads
+        let mut cands: Vec<String> = Vec::new();
+        for d in rec.deps.iter() {
+            let is_target = matches!(&target.kind, ExprKind::Ident(t) if *t == d.name);
+            if d.name.starts_with('@') || is_target || cands.contains(&d.name) {
+                continue;
+            }
+            if let Some(v) = self.world_value(w, &d.name, span)? {
+                if matches!(numeric::split(&v).0.plain(), Value::Dist(x) if !x.boolean && x.xs.len() == ys.len()) {
+                    cands.push(d.name.clone());
+                }
+            }
+        }
+        // the sources among them: drawn directly, or made by `correlate`
+        // (which then stands in for the input it reorders)
+        let mut sources: Vec<String> = Vec::new();
+        let mut replaced: Vec<String> = Vec::new();
+        for c in &cands {
+            let def = self.find_def(Some(w), c);
+            let expr = match def.and_then(|d| self.worlds[d].bindings.get(c)) {
+                Some(Binding::Def(e)) => e.clone(),
+                _ => {
+                    sources.push(c.clone());
+                    continue;
+                }
+            };
+            if let ExprKind::Call(f, args) = &expr.kind {
+                if matches!(&f.kind, ExprKind::Ident(n) if n == "correlate")
+                    && self.find_def(def, "correlate").is_none()
+                {
+                    if let Some(ExprKind::Ident(y)) = args.get(1).map(|a| &a.kind) {
+                        replaced.push(y.clone());
+                    }
+                    sources.push(c.clone());
+                    continue;
+                }
+            }
+            let mut ids = Vec::new();
+            free_idents(&expr, &mut ids);
+            if !ids.iter().any(|n| n != c && cands.contains(n)) {
+                sources.push(c.clone());
+            }
+        }
+        sources.retain(|s| !replaced.contains(s));
+        let mut rows: Vec<(String, f64)> = Vec::new();
+        for n in &sources {
+            if let Some(v) = self.world_value(w, n, span)? {
+                if let Value::Dist(d) = numeric::split(&v).0.plain() {
+                    rows.push((n.clone(), numeric::first_order_index(&d.xs, &ys)));
+                }
+            }
+        }
+        rows.sort_by(|x, y| {
+            y.1.partial_cmp(&x.1)
+                .unwrap_or(std::cmp::Ordering::Equal)
+                .then_with(|| x.0.cmp(&y.0))
+        });
+        let together: f64 = rows.iter().map(|r| r.1).sum();
+        let pct = |x: f64| format!("{}%", (x * 100.0).round() as i64);
+        let (_, unit) = numeric::split(&v0);
+        let sd = numeric::with_unit(Value::Float(numeric::sig(total.sqrt(), 4)), unit);
+        let mut text = format!(
+            "Variance sensitivity of {label} in {wname} (the share of its variance each uncertain input explains on its own)\nSpread: sd {}\n",
+            sd.repr()
+        );
+        let width = rows.iter().map(|r| r.0.len()).max().unwrap_or(0);
+        let mut rows_json = Vec::new();
+        for (n, s) in &rows {
+            text.push_str(&format!("    {n:<width$}  {:>4}\n", pct(*s)));
+            rows_json.push(Json::obj(vec![("input", Json::str(n)), ("first_order", Json::Num(*s))]));
+        }
+        if rows.is_empty() {
+            text.push_str("    (this result reads no uncertain inputs)\n");
+        } else if together > 1.02 {
+            text.push_str(&format!(
+                "Together: {}, more than all of it, because correlated inputs share credit.\n",
+                pct(together)
+            ));
+        } else if together > 0.98 {
+            text.push_str(&format!(
+                "Together: {}, so the inputs act almost independently.\n",
+                pct(together.min(1.0))
+            ));
+        } else {
+            let rest = (1.0 - together).max(0.0);
+            text.push_str(&format!(
+                "Together: {}; the other {} comes from inputs acting together.\n",
+                pct(together),
+                pct(rest)
+            ));
+        }
+        text.push_str(&format!(
+            "Note: first-order indices estimated from the {} samples; small shares are within estimation noise.\n",
+            ys.len()
+        ));
+        self.emit_block(&text)?;
+        self.log(Json::obj(vec![
+            ("kind", Json::str("sensitivity")),
+            ("method", Json::str("variance")),
+            ("target", Json::str(expr_to_string(target))),
+            ("world", Json::str(&wname)),
+            ("variance", Json::Num(total)),
             ("inputs", Json::Arr(rows_json)),
         ]));
         Ok(())

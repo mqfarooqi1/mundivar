@@ -425,6 +425,38 @@ pub fn normal_quantile(p: f64) -> f64 {
     }
 }
 
+/// Population variance.
+pub fn variance(xs: &[f64]) -> f64 {
+    let m = mean(xs);
+    xs.iter().map(|x| (x - m) * (x - m)).sum::<f64>() / xs.len() as f64
+}
+
+/// The first-order sensitivity index of `ys` to `xs`, `Var(E[Y|X]) / Var(Y)`,
+/// estimated from paired samples: sort by `xs`, cut into 20 equal bins, and
+/// compare the spread of the bin means of `ys` with the spread of `ys`. The
+/// noise that the bins add on their own (about `(bins - 1) / (n - 1)` of the
+/// unexplained part) is removed, and the result is kept within 0 and 1.
+pub fn first_order_index(xs: &[f64], ys: &[f64]) -> f64 {
+    let n = xs.len().min(ys.len());
+    let total = variance(&ys[..n]);
+    if n < 40 || total <= 0.0 {
+        return 0.0;
+    }
+    let bins = 20;
+    let mut idx: Vec<usize> = (0..n).collect();
+    idx.sort_by(|&a, &b| xs[a].total_cmp(&xs[b]));
+    let my = mean(&ys[..n]);
+    let mut between = 0.0;
+    for b in 0..bins {
+        let part = &idx[b * n / bins..(b + 1) * n / bins];
+        let m = part.iter().map(|&i| ys[i]).sum::<f64>() / part.len() as f64;
+        between += part.len() as f64 * (m - my) * (m - my);
+    }
+    let raw = between / n as f64 / total;
+    let c = (bins - 1) as f64 / (n - 1) as f64;
+    ((raw - c) / (1.0 - c)).clamp(0.0, 1.0)
+}
+
 /// The rank of each sample (0 for the smallest); ties keep their order.
 fn ranks(xs: &[f64]) -> Vec<usize> {
     let mut idx: Vec<usize> = (0..xs.len()).collect();

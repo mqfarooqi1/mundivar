@@ -69,7 +69,8 @@ Weltra 1.0 is done when all of these hold:
 ## 0.6 — real models
 - ~~Correlated uncertain inputs~~ (done: `correlate(x, y, rho)` and `corr`,
   rank correlation by the Iman–Conover method).
-- Global sensitivity (variance-based) beside the one-at-a-time table.
+- ~~Global sensitivity (variance-based)~~ (done: `sensitivity t in w by variance`,
+  first-order indices from the existing samples).
 - ~~JSON data~~ (done: `load_json`, behind `fs_read`); further connectors, each behind a capability.
 - Persistent content-addressed cache keyed by semantic ids.
 - Bytecode interpreter if benchmarks show the tree walker is the bottleneck.

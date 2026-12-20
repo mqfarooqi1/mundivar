@@ -480,8 +480,29 @@ impl Parser {
                     let target = self.pipe()?;
                     self.expect_kw(Kw::In)?;
                     let world = self.pipe()?;
-                    let by = if self.eat_kw(Kw::By) { Some(self.pipe()?) } else { None };
-                    (StmtKind::Sensitivity { target, world, by }, false)
+                    let mut variance = false;
+                    let by = if self.eat_kw(Kw::By) {
+                        let word = matches!(&self.peek().tok, Tok::Ident(n) if n == "variance")
+                            && matches!(self.peek_at(1).tok, Tok::Newline | Tok::Eof);
+                        if word {
+                            self.advance();
+                            variance = true;
+                            None
+                        } else {
+                            Some(self.pipe()?)
+                        }
+                    } else {
+                        None
+                    };
+                    (
+                        StmtKind::Sensitivity {
+                            target,
+                            world,
+                            by,
+                            variance,
+                        },
+                        false,
+                    )
                 } else {
                     (StmtKind::Expr(self.expr()?), false)
                 }

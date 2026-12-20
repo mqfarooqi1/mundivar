@@ -146,7 +146,7 @@ bundle name = [a, b, c]           # names attributed together
 compare target across w1, w2, ...
 explain expr                      # print a tracked value's evidence
 explain target from w1 to w2 [by f1, f2, ...]
-sensitivity target in w [by 10%]
+sensitivity target in w [by 10% | by variance]
 assume expr                       # top level: checked once
 verify expr
 require: e1, e2                   # or an indented list of conditions
@@ -334,7 +334,22 @@ Contributions sum to the total change. JSON output carries
 
 `sensitivity t in w [by 10%]` moves each input that `t` read in `w` down and
 up by the fraction (default 10%), one at a time, in hypothetical child worlds,
-and lists the inputs by the swing of `t`. It shows no interactions.
+and lists the inputs by the swing of `t`. It shows no interactions. An input
+drawn with a builtin (`normal(100, 10)`) counts as an input.
+
+`sensitivity t in w by variance` splits the variance of an uncertain `t`
+between the uncertain inputs it reads: for each, the share that input explains
+on its own, `Var(E[t | x]) / Var(t)` (the first-order Sobol index). It is
+estimated from the samples already drawn, with no extra runs: the samples are
+sorted by the input, cut into 20 bins, and the spread of `t`'s bin means is
+compared with its whole spread, less the noise the bins add on their own.
+Shares summing to less than 100% leave the rest to inputs acting together;
+correlated inputs can share credit, so shares can sum to more. An input is an
+uncertain definition that reads no other uncertain definition, or the result
+of `correlate`, which then stands in for the input it reorders. A result
+that is not uncertain is E0506. `variance` here is a word of the statement;
+to move inputs by a value named `variance`, write an expression such as
+`by variance * 1`.
 
 ## 11. Effects
 
@@ -397,7 +412,7 @@ line with a caret, and a hint where one helps.
 | E0201–E0214 | values and operators (overflow, division by zero, types, units, uncertain conditions, distribution parameters) |
 | E0301–E0362 | names, worlds, calls, queries, `merge` conflicts |
 | E0401–E0404 | contracts |
-| E0501–E0505 | attribution and sensitivity |
+| E0501–E0506 | attribution and sensitivity |
 | E0601–E0604 | effects (E0604: a function reaches an effect its `uses` list does not declare) |
 | E0701–E0707 | builtins and data |
 | E0215–E0216 | unit definitions and `as` / `in` conversions |

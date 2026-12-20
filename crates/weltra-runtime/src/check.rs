@@ -175,7 +175,7 @@ impl Names {
                 self.expr(to);
             }
             StmtKind::Require(es) => es.iter().for_each(|e| self.expr(e)),
-            StmtKind::Sensitivity { target, world, by } => {
+            StmtKind::Sensitivity { target, world, by, .. } => {
                 if let ExprKind::Ident(w) = &world.kind {
                     self.reads.push((target.clone(), w.clone()));
                 }
@@ -1507,7 +1507,7 @@ impl Units {
                     };
                     self.infer(&conv, &ctx);
                 }
-                StmtKind::Sensitivity { target, world, by } => {
+                StmtKind::Sensitivity { target, world, by, .. } => {
                     if let Some(w) = self.world_arg(world) {
                         self.target_in(target, &w, true);
                     }

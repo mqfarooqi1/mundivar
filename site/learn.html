@@ -324,6 +324,28 @@ Base: 18000
     churn      18200 .. 17800   swing 400
 Note: one input at a time; interactions between inputs are not shown.
 </pre>
+  <p>When the inputs are uncertain, a fixed 10% says little about which uncertainty
+  matters. <code>by variance</code> asks instead how much of the result's spread each
+  uncertain input explains on its own:</p>
+<pre class="wlt" data-run>world launch:
+    visitors = 50_000 +- 5_000
+    conversion = uniform(1%, 5%)
+    basket = 40 +- 4
+    revenue = visitors * conversion * basket
+
+sensitivity revenue in launch by variance
+</pre>
+<pre class="out">Variance sensitivity of Revenue in launch (the share of its variance each uncertain input explains on its own)
+Spread: sd 24570
+    conversion   87%
+    visitors      8%
+    basket        4%
+Together: 99%, so the inputs act almost independently.
+Note: first-order indices estimated from the 2000 samples; small shares are within estimation noise.
+</pre>
+  <p>Here the conversion rate carries most of the uncertainty, so learning it better is
+  worth more than a better visitor forecast. When the shares add up to well under 100%,
+  the rest comes from inputs acting together.</p>
 
   <h2 id="functions">8. Functions</h2>
   <p>One-line functions use <code>=</code>; longer ones use a block and <code>return</code>.

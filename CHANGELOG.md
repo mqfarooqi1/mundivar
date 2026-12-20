@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- `sensitivity t in w by variance` splits the variance of an uncertain result
+  between its uncertain inputs (first-order Sobol indices, estimated from the
+  samples already drawn) and says how much is left to inputs acting together.
+  A result that is not uncertain is E0506.
+- One-at-a-time `sensitivity` now moves inputs drawn with a builtin, such as
+  `normal(100, 10)`; before, they were taken as derived and skipped.
+
 - `correlate(x, y, rho)` makes two uncertain inputs move together: it
   reorders `y`'s samples so their rank correlation with `x` is close to
   `rho`, keeping every value of `y`. `corr(x, y)` measures rank correlation.

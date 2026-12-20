@@ -809,3 +809,56 @@ fn correlate_and_corr_refuse_bad_arguments() {
     assert_eq!(err_code("show corr(normal(0, 1), [1, 2])\n"), "E0207");
     assert_eq!(err_code("show corr(normal(0, 1) > 0, normal(0, 1))\n"), "E0207");
 }
+
+fn shares(out: &str) -> Vec<(String, f64)> {
+    out.lines()
+        .filter(|l| l.starts_with("    ") && l.trim_end().ends_with('%'))
+        .map(|l| {
+            let mut it = l.split_whitespace();
+            let name = it.next().unwrap().to_string();
+            let p: f64 = it.next().unwrap().trim_end_matches('%').parse().unwrap();
+            (name, p / 100.0)
+        })
+        .collect()
+}
+
+#[test]
+fn variance_sensitivity_matches_known_indices() {
+    // y = x1 + x2 with sd 1 and 2: first-order indices 1/5 and 4/5
+    let out = ok("world s:\n    x1 = normal(0, 1)\n    x2 = 0 +- 2\n    y = x1 + x2\nsensitivity y in s by variance\n");
+    let s = shares(&out);
+    assert_eq!(s[0].0, "x2", "{out}");
+    assert!((s[0].1 - 0.8).abs() < 0.05 && (s[1].1 - 0.2).abs() < 0.05, "{out}");
+    // a product of two centred inputs: no first-order effect, all interaction
+    let out =
+        ok("world s:\n    a = normal(0, 1)\n    b = normal(0, 1)\n    z = a * b\nsensitivity z in s by variance\n");
+    assert!(shares(&out).iter().all(|(_, x)| *x < 0.05), "{out}");
+    assert!(out.contains("comes from inputs acting together"), "{out}");
+    // a plain input and a derived uncertain value are not listed as sources
+    let out = ok("world s:\n    k = 3\n    a = normal(10, 1)\n    m = a * k\n    z = m + uniform(0, 1)\nsensitivity z in s by variance\n");
+    let names: Vec<String> = shares(&out).into_iter().map(|x| x.0).collect();
+    assert_eq!(names, vec!["a".to_string()], "{out}");
+    // `correlate` stands in for the input it reorders
+    let out = ok("world s:\n    d = normal(100, 10)\n    p = uniform(8, 12)\n    q = correlate(d, p, 0.5)\n    r = d * q\nsensitivity r in s by variance\n");
+    let mut names: Vec<String> = shares(&out).into_iter().map(|x| x.0).collect();
+    names.sort();
+    assert_eq!(names, vec!["d".to_string(), "q".to_string()], "{out}");
+    assert!(out.contains("correlated inputs share credit"), "{out}");
+}
+
+#[test]
+fn variance_sensitivity_needs_an_uncertain_result() {
+    assert_eq!(
+        err_code("world s:\n    a = 3\n    z = a * 2\nsensitivity z in s by variance\n"),
+        "E0506"
+    );
+    // a world may still define a name `variance` and move inputs by it
+    let out = ok("world s:\n    a = 3\n    z = a * 2\nvariance = 20%\nsensitivity z in s by variance * 1\n");
+    assert!(out.contains("moved -20% and +20%"), "{out}");
+}
+
+#[test]
+fn inputs_drawn_with_a_builtin_are_inputs() {
+    let out = ok("world s:\n    a = normal(10, 1)\n    z = a * 2\nsensitivity z in s\n");
+    assert!(out.contains("    a  "), "{out}");
+}

@@ -105,6 +105,7 @@ bundle costs = [x]                 # names attributed together
 compare x across name, child
 explain x from name to child
 sensitivity x in name by 10%
+sensitivity x in name by variance
 publish name to "name.json"
 assume x > 0
 verify x > 0
@@ -154,7 +155,7 @@ require:
       <tr><td>E0215–E0217</td><td>unit definitions, conversions, declared units</td></tr>
       <tr><td>E0301–E0362</td><td>names, worlds, calls, queries, <code>merge</code> conflicts</td></tr>
       <tr><td>E0401–E0404</td><td>contracts</td></tr>
-      <tr><td>E0501–E0505</td><td>attribution and sensitivity</td></tr>
+      <tr><td>E0501–E0506</td><td>attribution and sensitivity (E0506: <code>by variance</code> on a result that is not uncertain)</td></tr>
       <tr><td>E0601–E0604</td><td>effects; E0604: an effect a function's <code>uses</code> does not declare</td></tr>
       <tr><td>E0331</td><td>more steps than <code>--max-steps</code> allows</td></tr>
       <tr><td>E0701–E0708</td><td>builtins and data (E0708: a file is not valid JSON)</td></tr>

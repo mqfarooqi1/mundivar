@@ -225,11 +225,14 @@ pub enum StmtKind {
         to: Expr,
         attribute: Option<Vec<String>>,
     },
-    /// `sensitivity t in w by 10%`
+    /// `sensitivity t in w by 10%`, or `sensitivity t in w by variance`
     Sensitivity {
         target: Expr,
         world: Expr,
         by: Option<Expr>,
+        /// `by variance`: split the spread of an uncertain result between
+        /// its uncertain inputs instead of moving each input in turn.
+        variance: bool,
     },
     /// `publish w to "file.json"`: write a world's definitions and identity.
     Publish {
