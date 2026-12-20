@@ -51,6 +51,7 @@ show prob(discount.profit < 0 usd)           # probability from a distribution
 
 - `weltra run file.wlt [--evidence out.json] [--seed n] [--max-steps n]`: run; stops with E0331 after 10,000,000 loop iterations and function calls unless `--max-steps` says otherwise
 - `weltra check file.wlt [--signatures] [--json]`: find unit, type, arity and effect mistakes without running; print inferred signatures; `--json` gives findings (code, message, hint, line, col), signatures and definition types as one object
+- `weltra mcp [--allow-read] [--allow-write]`: Model Context Protocol server on stdin/stdout with tools weltra_guide, weltra_check, weltra_run, weltra_format, weltra_doc; file access is off unless allowed (E0605)
 - `weltra fmt [--check] file.wlt`: format in the one style
 - `weltra doc file.wlt [-o out.md]`: describe worlds, functions and questions as Markdown
 - `weltra replay file.wlt out.json`: re-run and confirm the evidence is reproduced
@@ -68,4 +69,4 @@ show prob(discount.profit < 0 usd)           # probability from a distribution
 
 ## Limits
 
-No package registry, no Model Context Protocol server, no machine-applicable fixes in findings yet.
+No package registry, no machine-applicable fixes in findings yet.

@@ -135,6 +135,9 @@ pub struct Interp {
     /// Loop iterations and function calls so far, and the limit on them.
     steps: u64,
     pub max_steps: u64,
+    /// Effects the host turns off everywhere, top level included (E0605):
+    /// `weltra mcp` turns off file access unless it was started with it.
+    pub host_denied: Vec<&'static str>,
     epoch: u64,
     next_closure_id: u64,
     next_evidence_id: u64,
@@ -173,6 +176,7 @@ impl Interp {
             depth: 0,
             steps: 0,
             max_steps: DEFAULT_MAX_STEPS,
+            host_denied: Vec::new(),
             epoch: 0,
             next_closure_id: 1,
             next_evidence_id: 1,

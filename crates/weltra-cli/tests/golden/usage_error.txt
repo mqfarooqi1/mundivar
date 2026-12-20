@@ -16,6 +16,10 @@ USAGE:
     weltra lsp                           language server on standard input and output,
                                          for editors (diagnostics, hover, go to
                                          definition, outline, formatting)
+    weltra mcp [--allow-read] [--allow-write]
+                                         Model Context Protocol server on standard input
+                                         and output, for AI agents (run, check, format,
+                                         doc); file access is off unless allowed
     weltra doc <file.wlt> [-o <out.md>]  describe the program's worlds, functions and
                                          questions as Markdown, without running it
     weltra explain <file.wlt>            run, then print the evidence log as JSON

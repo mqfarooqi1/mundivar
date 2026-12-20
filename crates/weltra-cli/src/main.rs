@@ -18,6 +18,10 @@ USAGE:
     weltra lsp                           language server on standard input and output,
                                          for editors (diagnostics, hover, go to
                                          definition, outline, formatting)
+    weltra mcp [--allow-read] [--allow-write]
+                                         Model Context Protocol server on standard input
+                                         and output, for AI agents (run, check, format,
+                                         doc); file access is off unless allowed
     weltra doc <file.wlt> [-o <out.md>]  describe the program's worlds, functions and
                                          questions as Markdown, without running it
     weltra explain <file.wlt>            run, then print the evidence log as JSON
@@ -252,6 +256,29 @@ fn cmd_lsp(args: &[String]) -> ExitCode {
         Ok(false) => ExitCode::from(1),
         Err(e) => {
             eprintln!("error: language server stopped: {e}");
+            ExitCode::from(1)
+        }
+    }
+}
+
+fn cmd_mcp(args: &[String]) -> ExitCode {
+    let mut opts = weltra_runtime::mcp::Options::default();
+    for a in args {
+        match a.as_str() {
+            "--allow-read" => opts.allow_read = true,
+            "--allow-write" => opts.allow_write = true,
+            other => {
+                return usage_error(&format!(
+                    "`mcp` does not take `{other}` (only --allow-read and --allow-write)"
+                ))
+            }
+        }
+    }
+    let stdin = std::io::stdin();
+    match weltra_runtime::mcp::serve(stdin.lock(), std::io::stdout().lock(), opts) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => {
+            eprintln!("error: MCP server stopped: {e}");
             ExitCode::from(1)
         }
     }
@@ -500,6 +527,7 @@ fn real_main() -> ExitCode {
         Some("fmt") => cmd_fmt(rest),
         Some("doc") => cmd_doc(rest),
         Some("lsp") => cmd_lsp(rest),
+        Some("mcp") => cmd_mcp(rest),
         Some("explain") => cmd_explain(rest),
         Some("world") => cmd_world(rest),
         Some("replay") => cmd_replay(rest),

@@ -137,6 +137,19 @@ pub(crate) fn declared_effect(it: &Interp, kind: &str, span: Span) -> R<()> {
 }
 
 pub(crate) fn effect(it: &mut Interp, kind: &'static str, span: Span) -> R<()> {
+    if it.host_denied.contains(&kind) {
+        let flag = if kind == "fs_write" {
+            "--allow-write"
+        } else {
+            "--allow-read"
+        };
+        return fail_hint(
+            "E0605",
+            format!("effect `{kind}` is turned off by the program running Weltra here"),
+            format!("a `weltra mcp` server allows it only when started with `{flag}`"),
+            span,
+        );
+    }
     if kind != "console" {
         declared_effect(it, kind, span)?;
     }

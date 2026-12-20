@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- `weltra mcp [--allow-read] [--allow-write]`: a Model Context Protocol
+  server on standard input and output, with tools `weltra_guide`,
+  `weltra_check`, `weltra_run`, `weltra_format` and `weltra_doc`. File access
+  is off unless the server is started with it; a refused effect is E0605.
+- Deferred, with measurements: a persistent cache across runs and a bytecode
+  interpreter (ROADMAP.md, 0.6).
+
 - `sensitivity t in w by variance` splits the variance of an uncertain result
   between its uncertain inputs (first-order Sobol indices, estimated from the
   samples already drawn) and says how much is left to inputs acting together.

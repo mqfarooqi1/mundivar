@@ -9,6 +9,8 @@ pub mod hash;
 pub mod interp;
 pub mod json;
 pub mod lsp;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod mcp;
 pub mod numeric;
 mod publish;
 pub mod types;
@@ -55,6 +57,37 @@ pub struct RunOutput {
     pub stats: Stats,
 }
 
+/// How a host runs a program: the seed, the step limit (0 for none) and the
+/// effects it turns off everywhere.
+#[derive(Debug, Clone)]
+pub struct RunOptions {
+    pub seed: i64,
+    pub max_steps: u64,
+    pub denied: Vec<&'static str>,
+}
+
+impl Default for RunOptions {
+    fn default() -> RunOptions {
+        RunOptions {
+            seed: 0,
+            max_steps: interp::DEFAULT_MAX_STEPS,
+            denied: Vec::new(),
+        }
+    }
+}
+
+/// Like `run_source`, with the host's options.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn run_source_with(src: &str, opts: RunOptions) -> RunOutput {
+    let src = src.to_string();
+    std::thread::Builder::new()
+        .stack_size(STACK_BYTES)
+        .spawn(move || run_here(&src, &opts))
+        .expect("spawn interpreter thread")
+        .join()
+        .expect("interpreter thread panicked")
+}
+
 /// Parse and run `src` on a dedicated thread, capturing output.
 /// Used by the test-suite and by embedders.
 #[cfg(not(target_arch = "wasm32"))]
@@ -78,9 +111,21 @@ pub fn run_source(src: &str, seed: i64) -> RunOutput {
 /// Parse and run `src` on the current thread, capturing output. The caller
 /// needs a stack of about `STACK_BYTES` for deeply nested programs.
 pub fn run_source_here(src: &str, seed: i64) -> RunOutput {
+    run_here(
+        src,
+        &RunOptions {
+            seed,
+            ..RunOptions::default()
+        },
+    )
+}
+
+fn run_here(src: &str, opts: &RunOptions) -> RunOutput {
     let buf = SharedBuf::default();
     let mut it = Interp::new(Box::new(buf.clone()));
-    it.set_seed(seed);
+    it.set_seed(opts.seed);
+    it.max_steps = opts.max_steps;
+    it.host_denied = opts.denied.clone();
     it.source_fnv64 = Some(hash::source_hash(src));
     let error = match weltra_syntax::parse(src) {
         Ok(prog) => it.run(&prog).err(),

@@ -413,7 +413,7 @@ line with a caret, and a hint where one helps.
 | E0301–E0362 | names, worlds, calls, queries, `merge` conflicts |
 | E0401–E0404 | contracts |
 | E0501–E0506 | attribution and sensitivity |
-| E0601–E0604 | effects (E0604: a function reaches an effect its `uses` list does not declare) |
+| E0601–E0605 | effects (E0604: a function reaches an effect its `uses` list does not declare; E0605: the host running the program turned the effect off everywhere, as `weltra mcp` does for file access unless started with `--allow-read` or `--allow-write`) |
 | E0701–E0707 | builtins and data |
 | E0215–E0216 | unit definitions and `as` / `in` conversions |
 | E0217 | an argument or result does not have its declared unit |

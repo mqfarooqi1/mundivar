@@ -21,13 +21,16 @@ a hypothetical must not have unintended real-world effects.**
 | Unknown capabilities in `allow` are rejected | E0319 |
 | A loaded world file cannot grant itself file access: a file whose worlds `allow fs_read`/`fs_write` loads only with `load_world(path, true)` | E0725 |
 | A published world file edited after publishing is refused | per-world semantic id check; E0724 |
+| Under `weltra mcp`, no program reads or writes a file, top level included, unless the server was started with `--allow-read` / `--allow-write`; tools then also refuse a `path` | host-denied effects checked before every effect; E0605 |
 
 ## Resource limits
 
 Source size 16 MiB; parser nesting 32; JSON nesting 256; evaluation depth 300; `range` 10^7
-items; attribution at most 63 factors (exact at most 12). Limits turn
-adversarial input into diagnostics rather than crashes. There is **no** limit
-on total run time or memory: a `while true:` loop that never breaks runs forever.
+items; attribution at most 63 factors (exact at most 12); 10,000,000 steps
+(loop iterations and function calls, E0331; `weltra run --max-steps` changes
+it, 0 removes it; under `weltra mcp` a call may ask for 1 to 100,000,000 and
+never for no limit). Limits turn adversarial input into diagnostics rather
+than crashes. There is **no** limit on memory or on wall-clock time as such.
 
 ## Code safety
 
@@ -36,7 +39,8 @@ The implementation contains no `unsafe` Rust and no third-party dependencies.
 ## Not provided
 
 - No network access exists in the language, so none is controlled.
-- No isolation of top-level code; no capability system for the program as a whole.
+- No isolation of top-level code from the command line; the only switch for
+  the program as a whole is the host denial `weltra mcp` uses for files.
 - Semantic ids and source fingerprints use FNV-1a 64, which is not a
   cryptographic hash; evidence files are not signed and can be edited.
   The semantic id check on published worlds catches accidental edits and

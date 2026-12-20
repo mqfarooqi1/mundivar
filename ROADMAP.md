@@ -72,8 +72,19 @@ Weltra 1.0 is done when all of these hold:
 - ~~Global sensitivity (variance-based)~~ (done: `sensitivity t in w by variance`,
   first-order indices from the existing samples).
 - ~~JSON data~~ (done: `load_json`, behind `fs_read`); further connectors, each behind a capability.
-- Persistent content-addressed cache keyed by semantic ids.
+- Persistent content-addressed cache keyed by semantic ids. **Deferred
+  (2026-12-20):** the largest benchmark case runs in about 120 ms and the
+  examples in a few milliseconds (BENCHMARKS.md), and the in-run cache already
+  skips unchanged definitions. A cache across runs would also have to store
+  each result's evidence and would miss whenever code moves, because samples
+  are seeded by source position. Revisit when a real model takes seconds.
 - Bytecode interpreter if benchmarks show the tree walker is the bottleneck.
+  **Not needed yet**, by the same measurements.
+
+## Agents
+- ~~Model Context Protocol server~~ (done: `weltra mcp`, tools only, file
+  access off unless allowed).
+- Machine-applicable fixes in `weltra check` findings.
 
 ## 1.0 — stable
 - Freeze the specification; compatibility promise for 1.x.

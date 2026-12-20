@@ -117,6 +117,24 @@ Note: this attributes a computed change to changed definitions in the program.
       syntax, the commands and the rules a model needs, with links to every page here.</li>
   </ul>
 
+  <h2 id="mcp">Connect an agent over MCP</h2>
+  <p><code>weltra mcp</code> is a Model Context Protocol server on standard input and output.
+  An agent gets five tools: <code>weltra_guide</code> (the language on one page),
+  <code>weltra_check</code>, <code>weltra_run</code>, <code>weltra_format</code> and
+  <code>weltra_doc</code>. Each returns readable text and the same answer as structured
+  JSON, so the agent can read findings by code and line rather than parse messages.</p>
+  <p>Most clients take a command and its arguments:</p>
+<pre class="shell">{
+  "mcpServers": {
+    "weltra": { "command": "weltra", "args": ["mcp"] }
+  }
+}</pre>
+  <p>File access is off by default. Programs arrive as text, and a program that tries to read
+  or write a file stops with E0605. Start the server with <code>--allow-read</code> to let
+  programs read files and let tools take a <code>path</code>, and with
+  <code>--allow-write</code> to let programs write. A run stops after 10,000,000 steps unless
+  the call asks for fewer or more, up to 100,000,000; it cannot be unlimited.</p>
+
   <h2 id="try-it">Try it without installing anything</h2>
   <p>The <a href="playground.html">playground</a> runs the same interpreter in the browser.
   It checks as you type, shows inferred types, and puts the evidence log in a tab. A link
@@ -127,7 +145,7 @@ Note: this attributes a computed change to changed definitions in the program.
   <p class="note">Weltra 0.2 is a research prototype. Of what an agent would want, these are
   missing today, and none is promised for a date.</p>
   <ul>
-    <li>There is no Model Context Protocol server, so an agent calls the command line.</li>
+    <li>The MCP server offers tools only: no resources or prompts.</li>
     <li>Findings carry a hint in words but no machine-applicable fix yet.</li>
     <li>No package is published; Weltra is built from source.</li>
   </ul>
