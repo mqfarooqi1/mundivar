@@ -5,8 +5,14 @@
 //! (`textDocumentSync: Full`). On each change it publishes what the parser
 //! and `weltra check` find. It also answers formatting (through
 //! `weltra fmt`), hover (a definition in every world that has it, or a
-//! function's inferred units and effects), go to definition, and the
-//! outline of worlds, definitions and functions. Nothing is ever run.
+//! function's inferred units and effects, and the value a definition
+//! takes in each world), go to definition, and the outline of worlds,
+//! definitions and functions.
+//!
+//! Only hover runs anything: to show values it runs the document with file
+//! reading and writing turned off (E0605) and at most `HOVER_STEPS` steps,
+//! its output discarded, on a thread of its own. Every file access in the
+//! interpreter goes through that check, so a hover cannot touch the disk.
 //!
 //! Positions follow the protocol: lines from 0 and characters counted in
 //! UTF-16 code units, converted from the byte offsets in Weltra spans.
@@ -550,6 +556,20 @@ fn hover(src: &str, line: i64, character: i64) -> Option<Json> {
             if defs.len() > 1 {
                 t = format!("{t}\n\ndefined in {} places", defs.len());
             }
+            let values = computed_values(src, &name);
+            if !values.is_empty() {
+                let rows: Vec<String> = values
+                    .iter()
+                    .map(|(w, v)| match w {
+                        Some(w) => format!("{w}: {v}"),
+                        None => v.clone(),
+                    })
+                    .collect();
+                t = format!(
+                    "{t}\n\nvalue (run here with file access off):\n{}",
+                    block(&rows.join("\n"))
+                );
+            }
             for n in notes {
                 t = format!("{t}\n\n{n}");
             }
@@ -563,6 +583,70 @@ fn hover(src: &str, line: i64, character: i64) -> Option<Json> {
         ),
         ("range", range(src, start, end)),
     ]))
+}
+
+/// The most steps a hover may spend running the document.
+pub const HOVER_STEPS: u64 = 2_000_000;
+/// The most worlds a hover lists values for.
+#[cfg(not(target_arch = "wasm32"))]
+const HOVER_WORLDS: usize = 12;
+
+/// The value `name` takes at the top level and in each named world, for
+/// hover: the document is run with file access off and a step limit, then
+/// `name` and `w.name` are evaluated. A world where the name is undefined,
+/// or where evaluating it fails, is left out. Empty when nothing evaluates.
+pub fn computed_values(src: &str, name: &str) -> Vec<(Option<String>, String)> {
+    #[cfg(target_arch = "wasm32")]
+    {
+        let _ = (src, name);
+        Vec::new()
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        let (src, name) = (src.to_string(), name.to_string());
+        std::thread::Builder::new()
+            .stack_size(crate::STACK_BYTES)
+            .spawn(move || values_here(&src, &name))
+            .ok()
+            .and_then(|h| h.join().ok())
+            .unwrap_or_default()
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn values_here(src: &str, name: &str) -> Vec<(Option<String>, String)> {
+    use crate::interp::Interp;
+    let Ok(prog) = weltra_syntax::parse(src) else {
+        return Vec::new();
+    };
+    let mut it = Interp::new(Box::new(io::sink()));
+    it.max_steps = HOVER_STEPS;
+    it.host_denied = vec!["fs_read", "fs_write"];
+    // a program that stops part-way still leaves the worlds made before it
+    let _ = it.run(&prog);
+    let worlds: Vec<String> = it
+        .world_ids()
+        .into_iter()
+        .map(|id| it.world_name(id))
+        .filter(|w| !w.is_empty() && w.chars().all(|c| c.is_alphanumeric() || c == '_'))
+        .collect();
+    let mut eval = |text: &str| -> Option<String> {
+        let p = weltra_syntax::parse(&format!("{text}\n")).ok()?;
+        it.run_repl(&p).ok().flatten().map(|v| v.display())
+    };
+    let mut out = Vec::new();
+    if let Some(v) = eval(name) {
+        out.push((None, v));
+    }
+    for w in worlds {
+        if out.len() >= HOVER_WORLDS {
+            break;
+        }
+        if let Some(v) = eval(&format!("{w}.{name}")) {
+            out.push((Some(w), v));
+        }
+    }
+    out
 }
 
 fn definition(src: &str, uri: &str, line: i64, character: i64) -> Json {

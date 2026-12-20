@@ -169,6 +169,8 @@ fn a_whole_session() {
     assert!(margin.contains("premium: margin = 40%"), "{margin}");
     assert!(margin.contains("agreed in March"), "{margin}");
     assert!(margin.contains("type `num`"), "{margin}");
+    assert!(margin.contains("value (run here with file access off)"), "{margin}");
+    assert!(margin.contains("base: 0.25\npremium: 0.4"), "{margin}");
     let f = hover(3);
     assert!(f.contains("fn price_of(cost: 'a, margin: 1) -> 'a"), "{f}");
     assert!(f.contains("effects not declared"), "{f}");
@@ -358,4 +360,44 @@ fn code_actions_offer_the_fixes_on_the_requested_lines() {
         Some(5)
     );
     assert_eq!(reply(&replies, 3).get("result"), Some(&Json::Arr(vec![])));
+}
+
+#[test]
+fn hover_values_never_touch_files() {
+    let dir = std::env::temp_dir().join(format!("weltra-hover-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let secret = dir.join("secret.txt");
+    std::fs::write(&secret, "do not show").unwrap();
+    let written = dir.join("written.txt");
+    let src = format!(
+        "world a:\n    allow fs_read, fs_write\n    s = read_file({:?})\n    w = write_file({:?}, 1)\n    n = 7\npublish a to {:?}\n",
+        secret.display().to_string(),
+        written.display().to_string(),
+        dir.join("published.json").display().to_string(),
+    );
+    // the program itself is allowed both effects, but a hover runs it with
+    // them turned off, so nothing is read, written or published
+    assert!(weltra_runtime::lsp::computed_values(&src, "s").is_empty());
+    assert!(weltra_runtime::lsp::computed_values(&src, "w").is_empty());
+    assert_eq!(
+        weltra_runtime::lsp::computed_values(&src, "n"),
+        vec![(Some("a".to_string()), "7".to_string())]
+    );
+    assert!(!written.exists());
+    assert!(!dir.join("published.json").exists());
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn hover_values_stop_at_the_step_limit() {
+    // a definition that never finishes is left out rather than hanging
+    let src = "fn spin(n) = spin(n + 1)\nworld a:\n    x = 1\n    y = loop_forever()\nfn loop_forever():\n    i = 0\n    while true:\n        i = i + 1\n    return i\n";
+    let t = std::time::Instant::now();
+    let values = weltra_runtime::lsp::computed_values(src, "y");
+    assert!(values.is_empty(), "{values:?}");
+    assert_eq!(
+        weltra_runtime::lsp::computed_values(src, "x"),
+        vec![(Some("a".to_string()), "1".to_string())]
+    );
+    assert!(t.elapsed().as_secs() < 30);
 }

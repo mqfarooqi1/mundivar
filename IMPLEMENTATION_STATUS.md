@@ -34,7 +34,7 @@ sessions: read it first.
 | Effect declarations on functions: `uses`, enforced at run time (E0604) and checked statically (W0604) | done | parser test; check unit test; static/runtime agreement cases |
 | `weltra fmt`: canonical layout keeping comments and literals, re-parsed to the same program before writing | done | formatter unit tests; every example, fixture and site sample formats idempotently and prints the same; examples must stay formatted |
 | `weltra doc`: Markdown page per program (worlds and their changes, functions with inferred units and effects, metrics, questions, checks, warnings), comments as descriptions; nothing is run | done | doc unit tests; golden page for every example |
-| `weltra lsp`: language server (full sync; diagnostics from parse and check, hover, definition, document symbols, formatting; UTF-16 positions) and a TextMate grammar | done | scripted LSP sessions in-process, position and grammar-keyword tests; binary checked over a pipe; VS Code wrapper not run inside VS Code |
+| `weltra lsp`: language server (full sync; diagnostics from parse and check, hover with values computed with file access off, definition, document symbols, formatting; UTF-16 positions) and a TextMate grammar | done | scripted LSP sessions in-process, position and grammar-keyword tests; binary checked over a pipe; VS Code wrapper not run inside VS Code |
 | Static types: gradual Hindley–Milner inference with type variables and row records, in signatures, hover and `weltra doc` | done (no warnings from it yet) | type unit tests; every example, fixture and site-sample definition checked against `type()` at run time (192 definitions, 27 list elements) |
 | Static arity check of calls to named functions and builtins (W0321) | done | check unit test; static/runtime agreement cases; table-versus-runtime test for every builtin |
 | Unit signatures inferred for functions (`weltra check --signatures`) | done | check unit tests (signatures, equation solver) |
@@ -49,7 +49,7 @@ sessions: read it first.
 | Examples (9) | run in tests | `tests/examples.rs` |
 | Benchmarks | measured | BENCHMARKS.md |
 
-Totals at last run: 161 tests passing, 0 failing; `cargo clippy --all-targets`
+Totals at last run: 163 tests passing, 0 failing; `cargo clippy --all-targets`
 reports no warnings; `cargo fmt` clean; no `unsafe` code.
 
 ## Build

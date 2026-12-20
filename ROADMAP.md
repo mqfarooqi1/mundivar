@@ -22,10 +22,10 @@ Weltra 1.0 is done when all of these hold:
    preference.
 4. **Tools people expect.** A language server (errors as you type, hover that
    shows a value's evidence and which world it came from), and syntax
-   highlighting for at least one editor. *Status: partly done. The server and
-   highlighting exist; hover shows each world's definition, inferred types and
-   comments, but not computed values or evidence, because the server never
-   runs the program. Showing values is open.*
+   highlighting for at least one editor. *Status: done. Hover shows each world's
+   definition, inferred type, comments and computed value; the server runs
+   the document for this with file access off and a step limit. It shows a
+   value's world, not its full evidence log, which `weltra explain` gives.*
 5. **Real models.** Correlated uncertain inputs, variance-based sensitivity,
    CSV and JSON data behind capabilities, and a cache that skips unchanged
    worlds across runs. *Status: done except the cache across runs, which is

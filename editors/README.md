@@ -11,8 +11,11 @@ Two pieces, usable separately:
   hover how a name is defined in each world (or a function's inferred units
   and effects, with the comment above it), jumps to definitions, lists
   worlds, definitions and functions as an outline, formats with
-  `weltra fmt`, and offers the fixes `weltra check` finds as quick fixes. It never runs the program, so hover shows definitions, not
-  computed values.
+  `weltra fmt`, and offers the fixes `weltra check` finds as quick fixes.
+  Hover on a definition also shows the value it takes at the top level and
+  in each world. To get it, the server runs the document with file reading
+  and writing turned off and a limit of 2,000,000 steps, discarding its
+  output; a value that needs a file, or does not finish, is left out.
 
 Build `weltra` first (`cargo build --release`) and put the binary on your
 `PATH`, or point the editor at it directly.

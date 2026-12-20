@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Hover in `weltra lsp` shows the value a definition takes at the top level
+  and in each world. The server runs the document for it with file reading
+  and writing turned off (E0605), a limit of 2,000,000 steps, and its output
+  discarded; a value that needs a file or does not finish is left out.
+
 ## 1.0.0-rc.1 — 2026-12-20
 
 Release candidate for 1.0. The specification is frozen, and COMPATIBILITY.md

@@ -22,6 +22,7 @@ a hypothetical must not have unintended real-world effects.**
 | A loaded world file cannot grant itself file access: a file whose worlds `allow fs_read`/`fs_write` loads only with `load_world(path, true)` | E0725 |
 | A published world file edited after publishing is refused | per-world semantic id check; E0724 |
 | Under `weltra mcp`, no program reads or writes a file, top level included, unless the server was started with `--allow-read` / `--allow-write`; tools then also refuse a `path` | host-denied effects checked before every effect; E0605 |
+| A hover in `weltra lsp` runs the open document but never reads or writes a file, even one the program allows, and stops after 2,000,000 steps | host-denied effects (E0605) and step limit; `hover_values_never_touch_files` |
 
 ## Resource limits
 

@@ -46,8 +46,8 @@
     <li><strong>A style you can enforce.</strong> <code>weltra fmt</code> rewrites any program into
       the layout on the <a href="style.html">writing style</a> page, keeping comments.</li>
     <li><strong>Tools people expect.</strong> A language server, with hover that shows where a value
-      came from, and editor highlighting. Partly done: hover shows each world's definition and
-      inferred types, but not computed values, because the server never runs the program.</li>
+      came from, and editor highlighting. Done: hover shows each world's definition, inferred type
+      and value, computed with file access off.</li>
     <li><strong>Real models.</strong> Correlated uncertain inputs, variance-based sensitivity, JSON
       data, and a cache that skips unchanged worlds. Done, except the cache across runs, which
       is deferred: the largest example runs in about 120 ms.</li>
