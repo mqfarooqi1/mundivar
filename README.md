@@ -138,6 +138,7 @@ target/release/weltra run examples/units_and_uncertainty.wlt
 | `examples/mvp_profit.wlt` | the acceptance example |
 | `examples/units_and_uncertainty.wlt` | units, `+-`, probabilities, `sensitivity` |
 | `examples/queries.wlt` | SQL-style queries over CSV data, `group by` |
+| `examples/unread_input.wlt` | a changed input that the result does not read |
 | `examples/merge_worlds.wlt` | combining independent changes with `merge` |
 | `examples/counterfactual_tax.wlt` | `with`, derived values, `do`, interpolation |
 | `examples/dashboard_metric.wlt` | CSV input, metrics, bundles, Shapley attribution |

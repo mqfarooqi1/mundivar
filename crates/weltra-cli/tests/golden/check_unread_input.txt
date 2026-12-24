@@ -1,0 +1,5 @@
+$ weltra check examples/unread_input.wlt
+--- stdout ---
+examples/unread_input.wlt: 0 error(s), 0 warning(s)
+--- stderr ---
+--- exit 0 ---

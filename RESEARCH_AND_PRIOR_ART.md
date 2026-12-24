@@ -375,8 +375,8 @@ scenarios side by side. The pages read describe no list of changed inputs and
 no split of the difference by input.
 
 What none of the documentation read in §12, §17 and §18 was found to
-describe: a comparison that names only the changed inputs a result actually
-read, or permissions for effects that differ between scenarios.
+describe: a comparison that separates the changed inputs a result actually
+read from those it did not, or permissions for effects that differ between scenarios.
 
 ### Still not covered
 

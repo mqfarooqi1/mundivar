@@ -41,9 +41,9 @@ Weltra is the first language of its kind.
 The **combination** in one small language, with these as core statements
 rather than libraries:
 
-1. `compare` that reports only the *changed inputs that the result actually
-   read* (dynamic dependencies). Listing every input that differs is prior
-   art, and so are the worlds it compares, named definitions that inherit and
+1. `compare` that separates the *changed inputs that the result actually
+   read* (dynamic dependencies) from those it did not. Listing every input
+   that differs is prior art, and so are the worlds it compares, named definitions that inherit and
    override (WEAP);
 2. per-world **effect permissions** that make hypothetical evaluation safe by
    default;

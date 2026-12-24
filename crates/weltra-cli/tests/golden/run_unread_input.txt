@@ -1,0 +1,27 @@
+$ weltra run examples/unread_input.wlt
+--- stdout ---
+World: base
+Profit: 200 usd
+
+World: plan
+Profit: 340 usd
+
+Change: +140 usd
+
+Changed inputs:
+    price: 10 usd -> 12 usd
+    volume: 100 -> 90
+
+Changed but not used by this result:
+    staff: 5 -> 6
+
+Change in profit from base to plan: 200 -> 340 (+140)
+Method: exact Shapley attribution over 3 factors (8 world evaluations)
+    price: +190 (alone: +200)
+    volume: -50 (alone: -40)
+    staff: +0 (alone: +0)
+Interaction (total minus one-at-a-time effects): -20
+Note: this attributes a computed change to changed definitions in the program.
+      It is not an estimate of real-world causal effects.
+--- stderr ---
+--- exit 0 ---

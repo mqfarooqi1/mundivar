@@ -46,7 +46,7 @@ sessions: read it first.
 | Correlated inputs (`correlate`, `corr`) | done | semantics tests: values kept, rank correlation within 0.05 of the target for six targets, units, errors; a check/run agreement case |
 | Step limit (E0331, `--max-steps`), `weltra check --json`, `load_json` | done | semantics tests for the limit and `load_json`; golden CLI outputs for `--json` and `--max-steps` |
 | CLI: run, check, explain, replay, world list (text and `--json`)/compare, repl | done | 6 CLI integration tests; golden test recording stdout, stderr and exit code of every command on every example (`WELTRA_BLESS=1` to accept changes) |
-| Examples (9) | run in tests | `tests/examples.rs` |
+| Examples (10) | run in tests | `tests/examples.rs` |
 | Benchmarks | measured | BENCHMARKS.md |
 
 Totals at last run: 175 tests passing, 0 failing; `cargo clippy --all-targets`

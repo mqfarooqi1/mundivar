@@ -113,4 +113,4 @@ Weltra 1.0 is done when all of these hold:
 - ~~Look at business planning products~~ (done 2026-12-25, §18: Valsight
   already splits scenario differences by assumption).
 - Run Analytica, Vensim and Valsight on Weltra's examples rather than reading
-  their documentation (RESEARCH_AND_PRIOR_ART.md §12, §18).
+  their documentation (docs/OUTSIDE_REVIEW.md has the model and the steps).

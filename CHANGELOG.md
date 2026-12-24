@@ -46,6 +46,9 @@
   arithmetic on a list, record or string beside a value it knows nothing
   about (`p * [1, 1]`), a right side of `and` or `or` that is not true or
   false, and `sum` or `mean` of values that are not numbers.
+- New example `unread_input.wlt`, and docs/OUTSIDE_REVIEW.md: a guide for
+  someone outside the project to test the novelty claims by building the same
+  model in Analytica, Vensim or Valsight.
 - Third literature survey, of business planning products (§18). Splitting a
   scenario difference by changed assumption, inside a modelling tool, is prior
   art (Valsight); NOVELTY_ASSESSMENT.md no longer presents built-in
