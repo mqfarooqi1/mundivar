@@ -52,13 +52,9 @@ sessions: read it first.
 Totals at last run: 175 tests passing, 0 failing; `cargo clippy --all-targets`
 reports no warnings; `cargo fmt` clean; no `unsafe` code.
 
-Platforms: the CI workflow ran once, on 5a5bed9 (run 51599156574). Every test
-passed on Linux and macOS, and with Rust 1.75; the playground built. On Windows
-one golden test failed, because that checkout gave the `.wlt` files CRLF line
-endings and the recorded byte offsets assume LF. `.gitattributes` now fixes
-the line endings; the whole suite passes on Windows in a fresh clone with
-`core.autocrlf=true`. CI has not been run again since. The release workflow has
-not been run.
+Platforms: the CI workflow passed on 1ca7df0 (run 51599972496, 2026-12-25):
+every test on Linux, macOS and Windows, every test with Rust 1.75, and the
+playground build. The release workflow has not been run.
 
 ## Build
 
