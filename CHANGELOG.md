@@ -46,6 +46,10 @@
   arithmetic on a list, record or string beside a value it knows nothing
   about (`p * [1, 1]`), a right side of `and` or `or` that is not true or
   false, and `sum` or `mean` of values that are not numbers.
+- `sum` takes an optional start: `sum(xs, 0 usd)`. The sum of an empty list
+  is a plain `0`, so `sum(filter(costs, c => c > 9 usd)) + 1 usd` failed
+  with E0210 only when nothing matched, which `weltra check` cannot foresee.
+  With a start the unit is kept. The error's hint now says so.
 - `a // b` of two quantities is a plain number: `(7 usd) // (2 usd)` is `3`,
   not `3 usd`.
 

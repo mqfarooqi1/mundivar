@@ -172,10 +172,16 @@ pub fn binop(op: BinOp, a: &Value, b: &Value, span: Span) -> R<Value> {
             BinOp::Eq | BinOp::Ne if ua != ub => return Ok(Value::Bool(op == BinOp::Ne)),
             _ => {
                 if ua != ub {
+                    let plain_zero = |v: &Value, u: &Unit| u.is_empty() && matches!(v.plain(), Value::Int(0));
+                    let hint = if plain_zero(&va, &ua) || plain_zero(&vb, &ub) {
+                        "both sides must have the same unit; if the 0 is the `sum` of an empty list, give `sum` a start with the unit, e.g. `sum(xs, 0 usd)`"
+                    } else {
+                        "both sides must have the same unit; units are checked, not converted"
+                    };
                     return fail_hint(
                         "E0210",
                         format!("cannot {} {} and {}", verb(op), unit_name(&ua), unit_name(&ub)),
-                        "both sides must have the same unit; units are checked, not converted",
+                        hint,
                         span,
                     );
                 }

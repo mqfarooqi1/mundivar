@@ -596,6 +596,12 @@ fn static_warnings_match_runtime_errors() {
         ("for i in range(2):\n    print([1] < i)\n", "W0206", "E0206"),
         ("show true and 1\n", "W0203", "E0203"),
         ("show sum([\"a\", \"b\"])\n", "W0207", "E0207"),
+        ("show sum([1], \"a\")\n", "W0207", "E0207"),
+        ("show sum([1], true)\n", "W0207", "E0207"),
+        ("show sum([1 usd], 0)\n", "W0210", "E0210"),
+        ("xs = [1 usd, 2 usd]\nshow sum(xs, 0 eur)\n", "W0210", "E0210"),
+        ("show sum([], 0 usd) + 1\n", "W0210", "E0210"),
+        ("show sum([1], 0, 0)\n", "W0321", "E0321"),
         ("show sum([true, 2])\n", "W0207", "E0207"),
         ("xs = [\"a\", \"b\"]\nshow mean(xs)\n", "W0207", "E0207"),
         ("show true * 3\n", "W0205", "E0205"),
@@ -1122,6 +1128,9 @@ fn bools_and_records_that_work_are_not_warned_about() {
         "show {k: 1} == {k: 1}\nshow true == true\n",
         "fn cost(r) = r.price * r.n\nshow cost({price: 3 usd, n: 2}) + 1 usd\n",
         "rs = [{a: 1}, {b: 2}]\nshow rs[0].a\n",
+        "xs = [5 usd, 2 usd]\nshow sum(filter(xs, x => x > 9 usd), 0 usd) + 1 usd\n",
+        "show mean(sum([1 usd], 5 usd +- 1 usd)) > 0 usd\n",
+        "fn total(xs, zero) = sum(xs, zero)\nshow total([1 m], 0 m) + 1 m\nshow total([], 0 usd) + 1 usd\n",
         "show mean(sum([true, normal(5, 1)])) > 0\n",
         "for i in [[1], [2]]:\n    print([0] + i)\n",
         "for i in [\"a\", \"b\"]:\n    print(\"x\" + i, \"b\" > i)\n",
@@ -1160,4 +1169,27 @@ fn uncalled_functions_are_checked() {
         assert_eq!(found[0].code, code, "{src}");
         assert!(!found[0].message.contains("in world"), "{found:?}");
     }
+}
+
+/// The sum of an empty list is a plain 0, which clashes with a quantity. A
+/// start keeps the unit whatever the list holds.
+#[test]
+fn a_start_keeps_the_unit_of_an_empty_sum() {
+    let xs = "xs = [5 usd, 2 usd]\n";
+    assert_eq!(
+        ok(&format!("{xs}show sum(xs, 0 usd)\nshow sum(xs, 10 usd)\n")),
+        "7 usd\n17 usd\n"
+    );
+    assert_eq!(
+        ok(&format!("{xs}show sum(filter(xs, x => x > 9 usd), 0 usd) + 1 usd\n")),
+        "1 usd\n"
+    );
+    assert_eq!(
+        ok("show sum([], 0 usd)\nshow sum([], 3)\nshow sum([1, 2], 0.5)\nshow sum([])\n"),
+        "0 usd\n3\n3.5\n0\n"
+    );
+    let out = weltra_runtime::run_source(&format!("{xs}show sum(filter(xs, x => x > 9 usd)) + 1 usd\n"), 0);
+    let e = out.error.unwrap();
+    assert_eq!(e.code, "E0210");
+    assert!(e.hint.as_deref().unwrap_or("").contains("sum(xs, 0 usd)"), "{e:?}");
 }

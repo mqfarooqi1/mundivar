@@ -844,8 +844,11 @@ impl<'a> Infer<'a> {
             "len" | "magnitude" | "sd" | "prob" | "quantile" | "normal" | "uniform" | "triangular" | "lognormal"
             | "random" | "int" | "float" | "correlate" | "corr" => Ty::Num,
             "sum" | "mean" => {
-                if args.len() == 1 {
+                if matches!(args.len(), 1 | 2) {
                     self.fit(&args[0], &Ty::List(Box::new(Ty::Num)));
+                }
+                if let Some(start) = args.get(1) {
+                    self.fit(start, &Ty::Num);
                 }
                 Ty::Num
             }

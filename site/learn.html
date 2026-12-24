@@ -236,6 +236,14 @@ show rent + deposit
 </pre>
 <pre class="out">error[E0210]: cannot add `usd` and `eur`
 </pre>
+  <p>An empty list has no unit, so its <code>sum</code> is a plain <code>0</code>. When a list
+  may be empty, for example after <code>filter</code>, give <code>sum</code> a start:</p>
+<pre class="wlt" data-run>costs = [5 usd, 2 usd]
+large = filter(costs, c =&gt; c &gt; 9 usd)
+show sum(large, 0 usd) + 1 usd
+</pre>
+<pre class="out">1 usd
+</pre>
 
   <h2 id="uncertainty">6. Uncertainty</h2>
   <p><code>mean +- sd</code> is a normal distribution of 2,000 samples. <code>uniform</code>,

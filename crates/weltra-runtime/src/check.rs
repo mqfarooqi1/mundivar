@@ -383,6 +383,8 @@ enum Needs {
     /// a number, with or without a unit
     Number,
     List,
+    /// a number or distribution, with or without a unit
+    Summand,
     /// a list, string or record
     Sized,
     /// a list or a distribution
@@ -401,6 +403,7 @@ impl Needs {
             Needs::Plain => "a plain number",
             Needs::Number => "a number that is not a distribution",
             Needs::List => "a list",
+            Needs::Summand => "a number",
             Needs::Sized => "a list, string or record",
             Needs::ListOrDist => "a list or a distribution",
             Needs::Uncertain => "an uncertain number",
@@ -418,10 +421,11 @@ impl Needs {
             U::Num(unit, d) => match self {
                 Needs::Plain => !unit.is_empty() || *d == D::Dist,
                 Needs::Number => *d == D::Dist,
+                Needs::Summand => false,
                 Needs::ListOrDist | Needs::Dist | Needs::Uncertain => *d == D::Point,
                 _ => true,
             },
-            U::Chance => !matches!(self, Needs::Bool | Needs::ListOrDist | Needs::Dist),
+            U::Chance => !matches!(self, Needs::Bool | Needs::ListOrDist | Needs::Dist | Needs::Summand),
             U::Str => !matches!(self, Needs::Str | Needs::Sized),
             U::Bool => self != Needs::Bool,
             U::Rec(_) => !matches!(self, Needs::Record | Needs::Sized),
@@ -440,6 +444,7 @@ fn builtin_needs(n: &str, i: usize, given: usize) -> Option<Needs> {
         ("normal" | "uniform" | "triangular" | "lognormal", _) => Needs::Number,
         ("corr", _) | ("correlate", 0 | 1) => Needs::Uncertain,
         ("sum" | "sort" | "reverse" | "map" | "filter" | "reduce" | "push" | "join", 0) => Needs::List,
+        ("sum", 1) => Needs::Summand,
         ("min" | "max", 0) if given == 1 => Needs::List,
         ("len" | "contains", 0) => Needs::Sized,
         ("mean" | "sd" | "quantile", 0) => Needs::ListOrDist,
@@ -1437,6 +1442,14 @@ impl Units {
                     "str" | "join" | "type" => U::Str,
                     // a distribution's summaries keep its unit; a list's are its element unit
                     "mean" | "sd" | "quantile" | "sum" | "min" | "max" => match us.as_slice() {
+                        // the start fixes the unit; an empty list adds nothing to it
+                        [list, U::Num(x, d)] if n == "sum" => {
+                            let elem = match list {
+                                U::List(e) if e.spread() == D::Point => D::Point,
+                                _ => D::Any,
+                            };
+                            U::Num(x.clone(), d.with(elem))
+                        }
                         [U::List(elem)] if n != "sd" && matches!(**elem, U::Num(_, _)) => (**elem).clone(),
                         [U::List(_)] if n == "sd" => U::Num(Vec::new(), D::Point),
                         [U::Num(x, _)] if n != "sum" => U::Num(x.clone(), D::Point),
@@ -1612,6 +1625,15 @@ impl Units {
     fn one_unit(&mut self, n: &str, args: &[Expr], us: &[U], span: Span, ctx: &Ctx) -> bool {
         let orders = matches!(n, "min" | "max" | "sort");
         let values = match args {
+            [a, _] if n == "sum" => {
+                let mut values = match (&a.kind, us) {
+                    (ExprKind::List(xs), _) => xs.iter().map(|x| self.infer(x, ctx)).collect(),
+                    (_, [U::List(e), _]) => vec![(**e).clone()],
+                    _ => return true,
+                };
+                values.extend(us.last().cloned());
+                values
+            }
             [a] if orders || matches!(n, "sum" | "mean") => match &a.kind {
                 ExprKind::List(xs) => xs.iter().map(|x| self.infer(x, ctx)).collect(),
                 _ => match us {

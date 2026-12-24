@@ -88,13 +88,13 @@ pub fn arity_of(name: &str) -> Option<(usize, usize)> {
         "print" => (0, usize::MAX),
         "min" | "max" => (1, usize::MAX),
         "random" | "now" | "worlds" => (0, 0),
-        "round" | "range" | "load_world" => (1, 2),
+        "round" | "range" | "load_world" | "sum" => (1, 2),
         "map" | "filter" | "push" | "join" | "contains" | "write_file" | "quantile" | "merge" | "normal"
         | "uniform" | "lognormal" | "corr" => (2, 2),
         "reduce" | "triangular" | "correlate" => (3, 3),
-        "len" | "sum" | "mean" | "abs" | "sqrt" | "floor" | "ceil" | "sort" | "reverse" | "keys" | "values" | "str"
-        | "int" | "float" | "type" | "read_file" | "load_csv" | "load_json" | "seed" | "semantic_id" | "prob"
-        | "sd" | "samples" | "magnitude" | "unit" => (1, 1),
+        "len" | "mean" | "abs" | "sqrt" | "floor" | "ceil" | "sort" | "reverse" | "keys" | "values" | "str" | "int"
+        | "float" | "type" | "read_file" | "load_csv" | "load_json" | "seed" | "semantic_id" | "prob" | "sd"
+        | "samples" | "magnitude" | "unit" => (1, 1),
         _ => return None,
     })
 }
@@ -447,8 +447,23 @@ pub fn call(it: &mut Interp, name: &'static str, args: Vec<Value>, span: Span) -
             }))
         }
         "sum" => {
-            arity(name, &args, 1, 1, span)?;
-            sum_values(list_arg(name, &args[0], span)?, span)
+            arity(name, &args, 1, 2, span)?;
+            let xs = list_arg(name, &args[0], span)?;
+            // the start is added first, so an empty list gives it unchanged
+            let Some(start) = args.get(1) else {
+                return sum_values(xs, span);
+            };
+            let (number, _) = numeric::split(start);
+            if !matches!(number.plain(), Value::Int(_) | Value::Float(_) | Value::Dist(_)) {
+                return fail(
+                    "E0207",
+                    format!("`sum` starts from a number, found a {}", start.type_name()),
+                    span,
+                );
+            }
+            let mut all = vec![start.clone()];
+            all.extend(xs.iter().cloned());
+            sum_values(&all, span)
         }
         "mean" => {
             arity(name, &args, 1, 1, span)?;

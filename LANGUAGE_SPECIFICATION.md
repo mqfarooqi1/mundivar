@@ -408,6 +408,11 @@ load_world`.
 `sum`, `mean`, `min` and `max` accept quantities with one unit; `mean` and
 `sd` accept distributions.
 
+`sum(xs)` of an empty list is the plain number `0`, because an empty list
+has no unit to give. `sum(xs, start)` adds the values to `start`, a number,
+quantity or distribution, so `sum(xs, 0 usd)` is in `usd` whatever `xs`
+holds.
+
 `load_json(path)` reads a JSON file: `null` is `none`, a number without a
 fraction or exponent is an `int` and any other number a `float`, arrays are
 lists and objects are records. A file that is not valid JSON is E0708.
