@@ -49,7 +49,7 @@ sessions: read it first.
 | Examples (9) | run in tests | `tests/examples.rs` |
 | Benchmarks | measured | BENCHMARKS.md |
 
-Totals at last run: 172 tests passing, 0 failing; `cargo clippy --all-targets`
+Totals at last run: 173 tests passing, 0 failing; `cargo clippy --all-targets`
 reports no warnings; `cargo fmt` clean; no `unsafe` code.
 
 ## Build

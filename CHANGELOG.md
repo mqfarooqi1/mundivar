@@ -40,6 +40,12 @@
   one plain number is needed (`round(x, 2)`, `normal(x, 1)`), and when `min`,
   `max` or `sort` would order distributions. It no longer takes the unit of
   `[1 usd] + [1 eur]` to be that of the second list.
+- `weltra check` looks inside functions that the program never calls, and
+  reports what fails whatever the arguments are: before, a mistake in such a
+  function went unnoticed until something called it. It also reports
+  arithmetic on a list, record or string beside a value it knows nothing
+  about (`p * [1, 1]`), a right side of `and` or `or` that is not true or
+  false, and `sum` or `mean` of values that are not numbers.
 - `a // b` of two quantities is a plain number: `(7 usd) // (2 usd)` is `3`,
   not `3 usd`.
 

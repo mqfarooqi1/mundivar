@@ -591,6 +591,13 @@ fn static_warnings_match_runtime_errors() {
         ("n = 3\nshow true * n\n", "W0205", "E0205"),
         ("world a:\n    x = 5 +- 1\n    y = if x > 4 then 1 else 2\nshow a.y\n", "W0203", "E0212"),
         ("show [1 usd][0] + ([2 usd] + [3 usd])[0] + 1\n", "W0210", "E0210"),
+        ("fn f(p) = p * [1, 1]\nfor i in range(2):\n    print(f(i))\n", "W0205", "E0205"),
+        ("for i in range(2):\n    print({k: 1} + i)\n", "W0205", "E0205"),
+        ("for i in range(2):\n    print([1] < i)\n", "W0206", "E0206"),
+        ("show true and 1\n", "W0203", "E0203"),
+        ("show sum([\"a\", \"b\"])\n", "W0207", "E0207"),
+        ("show sum([true, 2])\n", "W0207", "E0207"),
+        ("xs = [\"a\", \"b\"]\nshow mean(xs)\n", "W0207", "E0207"),
         ("show true * 3\n", "W0205", "E0205"),
         ("show true + true\n", "W0205", "E0205"),
         ("show -true\n", "W0205", "E0205"),
@@ -1115,6 +1122,10 @@ fn bools_and_records_that_work_are_not_warned_about() {
         "show {k: 1} == {k: 1}\nshow true == true\n",
         "fn cost(r) = r.price * r.n\nshow cost({price: 3 usd, n: 2}) + 1 usd\n",
         "rs = [{a: 1}, {b: 2}]\nshow rs[0].a\n",
+        "show mean(sum([true, normal(5, 1)])) > 0\n",
+        "for i in [[1], [2]]:\n    print([0] + i)\n",
+        "for i in [\"a\", \"b\"]:\n    print(\"x\" + i, \"b\" > i)\n",
+        "fn f(p, q) = p + q * 2\nfn g(p):\n    if p:\n        return [p]\n    return p\n",
         "x = normal(5, 1)\nif prob(x > 4) > 0.5:\n    print(round(mean(x), 1))\n",
         "x = normal(5, 1)\nshow mean([x, 1]) > 0\nshow min([x]) > 0\n",
         "x = normal(5 usd, 1 usd)\nif x == 5:\n    print(1)\n",
@@ -1127,5 +1138,26 @@ fn bools_and_records_that_work_are_not_warned_about() {
         ok(src);
         let found = weltra_runtime::check::check(&weltra_syntax::parse(src).unwrap());
         assert!(found.is_empty(), "{src}\n{found:?}");
+    }
+}
+
+/// A function that nothing calls is still checked for what fails whatever
+/// its arguments are.
+#[test]
+fn uncalled_functions_are_checked() {
+    for (src, code) in [
+        ("fn f(k):\n    return k + (2 usd + 1 eur)\n", "W0210"),
+        (
+            "fn f(k):\n    if k > sum(8 eur):\n        return 1\n    return 2\n",
+            "W0207",
+        ),
+        ("f = k => k * \"a\"\n", "W0205"),
+        ("fn f(d: m) = d + 1 s\n", "W0210"),
+        ("fn g(k) = k + abs([1])\nfn f(k) = g(k)\n", "W0207"),
+    ] {
+        let found = weltra_runtime::check::check(&weltra_syntax::parse(src).unwrap());
+        assert_eq!(found.len(), 1, "{src}\n{found:?}");
+        assert_eq!(found[0].code, code, "{src}");
+        assert!(!found[0].message.contains("in world"), "{found:?}");
     }
 }

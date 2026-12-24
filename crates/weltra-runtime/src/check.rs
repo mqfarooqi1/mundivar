@@ -455,6 +455,32 @@ fn builtin_needs(n: &str, i: usize, given: usize) -> Option<Needs> {
 /// arithmetic needs numbers (`+` also joins two strings or two lists), and
 /// ordering needs two numbers or two strings.
 fn operand_clash(op: BinOp, a: &U, b: &U) -> Option<(&'static str, String, &'static str)> {
+    // a list or record beside a value of unknown kind: only `+` can join two
+    // lists, and nothing else accepts either
+    if let (U::Other, known) | (known, U::Other) = (a, b) {
+        let refused = match known {
+            U::Rec(_) => true,
+            U::List(_) => op != BinOp::Add,
+            U::Str => !op.is_comparison() && op != BinOp::Add,
+            _ => false,
+        };
+        if refused && !matches!(op, BinOp::Eq | BinOp::Ne) {
+            let msg = format!("`{}` does not work on {}", op.text(), type_name(known));
+            return Some(if op.is_comparison() {
+                (
+                    "W0206",
+                    msg,
+                    "only two numbers or two strings can be ordered; this fails when it runs",
+                )
+            } else {
+                (
+                    "W0205",
+                    msg,
+                    "only numbers support this operator; this fails when it runs",
+                )
+            });
+        }
+    }
     let (x, y) = (a.kind()?, b.kind()?);
     // true and false count as 1 and 0 next to a distribution, and a number may
     // be one; a quantity has a unit that a bool lacks, which `*` and `/` allow
@@ -600,6 +626,8 @@ struct Units {
     /// Set while a function with unit variables is followed with each
     /// variable standing for an arbitrary unit (W0219).
     symbolic: Option<String>,
+    /// where each function whose body some call has followed starts
+    followed: HashSet<usize>,
     /// Set while a signature is inferred: equations between units that a
     /// `+`, `-` or comparison demands, instead of warnings.
     inferring: Option<Vec<(Unit, Unit)>>,
@@ -683,6 +711,7 @@ impl Units {
             reported_params: HashSet::new(),
             depth: 0,
             symbolic: None,
+            followed: HashSet::new(),
             inferring: None,
             infer_failed: false,
             out: Vec::new(),
@@ -832,7 +861,8 @@ impl Units {
         }
         if let Some(f) = self.symbolic.clone() {
             // only clashes that involve a unit variable say something about
-            // the signature; anything else is reported at real calls
+            // the signature; anything else is reported at real calls, or by
+            // `check_uncalled_bodies`
             if !msg.contains("`'") || !self.reported.insert((span.start, span.end)) {
                 return;
             }
@@ -928,6 +958,9 @@ impl Units {
             return U::Other;
         }
         let fname = f.name.clone().unwrap_or_else(|| "<fn>".into());
+        if self.symbolic.is_none() && self.inferring.is_none() {
+            self.followed.insert(f.span.start);
+        }
         let mut args = args;
         // match the declared units against the arguments whose unit is known
         let mut pairs = Vec::new();
@@ -1320,8 +1353,8 @@ impl Units {
                     "or"
                 };
                 self.condition(a, ctx, &format!("`{op}` needs true or false"));
-                // the right side runs only when the left side does not settle it
-                self.infer(b, ctx);
+                // it runs only when the left side does not settle the answer
+                self.condition(b, ctx, &format!("`{op}` needs true or false"));
                 U::Bool
             }
             ExprKind::Binary(op, a, b) => self.binary(*op, a, b, e.span, ctx),
@@ -1581,11 +1614,30 @@ impl Units {
         let values = match args {
             [a] if orders || matches!(n, "sum" | "mean") => match &a.kind {
                 ExprKind::List(xs) => xs.iter().map(|x| self.infer(x, ctx)).collect(),
-                _ => return true,
+                _ => match us {
+                    [U::List(e)] if matches!(**e, U::Str | U::Bool | U::List(_) | U::Rec(_)) && !orders => {
+                        vec![(**e).clone()]
+                    }
+                    _ => return true,
+                },
             },
             [_, _, ..] if matches!(n, "min" | "max") => us.to_vec(),
             _ => return true,
         };
+        if !orders {
+            // a bool counts as 1 or 0 once a distribution is in the sum
+            let may_count = values.iter().any(|u| u.spread() != D::Point);
+            let wrong = values.iter().find(|u| match u {
+                U::Str | U::List(_) | U::Rec(_) => true,
+                U::Bool => !may_count,
+                _ => false,
+            });
+            if let Some(wrong) = wrong {
+                let msg = format!("`{n}` adds numbers, but this list holds {}", type_name(wrong));
+                self.type_warn("W0207", span, msg, ctx, "this fails when it runs");
+                return false;
+            }
+        }
         let mut known = values.iter().filter(|u| matches!(u, U::Num(_, _) | U::Str));
         let Some(first) = known.next() else { return true };
         let spread = values.iter().any(|u| matches!(u, U::Num(_, D::Dist) | U::Chance));
@@ -2111,10 +2163,28 @@ impl Units {
         }
         self.stmts(&prog.stmts);
         self.check_polymorphic_bodies(prog);
+        self.check_uncalled_bodies();
         self.check_effects(prog);
         self.check_world_types();
         self.check_declared_effects();
         self.out
+    }
+
+    /// Follow each top-level function that the program never calls, knowing
+    /// nothing of its arguments but the units they are declared with. What
+    /// fails then fails for every argument.
+    fn check_uncalled_bodies(&mut self) {
+        let mut defs: Vec<Rc<FnDef>> = self.fns.values().cloned().collect();
+        defs.extend(self.globals.values().filter_map(|e| match &e.kind {
+            ExprKind::Lambda(f) => Some(f.clone()),
+            _ => None,
+        }));
+        defs.sort_by_key(|f| f.span.start);
+        for f in defs {
+            if !self.followed.contains(&f.span.start) {
+                self.call_fn(&f, vec![U::Other; f.params.len()], &Ctx::default(), &[]);
+            }
+        }
     }
 
     /// A function that declares its effects with `uses` may reach only those:
@@ -2845,8 +2915,8 @@ mod tests {
         assert_eq!(codes("fn f(x: 'u) -> 'u = x * x\n"), vec!["W0219"]);
         assert_eq!(codes("f = fn(x: 'u, y: 'v) -> 'u = x + y\n"), vec!["W0219"]);
         assert_eq!(codes("fn f(x: 'u):\n    t = 0\n    return t + x\n"), vec!["W0219"]);
-        // a clash that does not involve a variable waits for a real call
-        assert!(codes("fn f(x: 'u) = 1 usd + 1 eur\n").is_empty());
+        // a clash that does not involve a variable fails for every call
+        assert_eq!(codes("fn f(x: 'u) = 1 usd + 1 eur\n"), vec!["W0210"]);
         // a real call reports its own error once, not again as W0219
         assert_eq!(codes("fn f(a: 'u) -> 'u = a + 1 usd\nshow f(1 eur)\n"), vec!["W0210"]);
     }
@@ -2966,9 +3036,9 @@ mod tests {
                 "fn scale(x: 'a) -> 'a",
             ]
         );
-        // inference adds no warnings to the ordinary check (none of these
-        // functions is called, so nothing here fails at run time)
-        assert!(codes(src).is_empty());
+        // inference adds no warnings to the ordinary check: the one here is
+        // for `bad`, which fails whenever it is called
+        assert_eq!(codes(src), vec!["W0210"]);
     }
 
     #[test]

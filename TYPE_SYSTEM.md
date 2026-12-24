@@ -82,7 +82,7 @@ a variable (`a + 1 usd` with `a: 'u`, `x * x` declared `-> 'u`) means the
 function holds only for some units, and is W0219. Unlike W0210–W0217, W0219
 does not predict that a particular line fails: the program fails only if it
 calls the function with a unit that clashes. Clashes that involve no
-variable are left to real calls.
+variable are reported as W0210, whether or not the function is called.
 Every world definition is inferred in every world that inherits it, so an
 override in a child world that breaks an inherited formula is reported
 against that child (W0210).
