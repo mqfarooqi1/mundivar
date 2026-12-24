@@ -428,11 +428,12 @@ line with a caret, and a hint where one helps.
 | E0101–E0112 | parsing (unexpected token, unclosed bracket, chained comparison, nesting, duplicates, missing block, bad unit, `group by` without `select`, a result unit variable no parameter fixes, an unknown effect after `uses`) |
 | E0201–E0214 | values and operators (overflow, division by zero, types, units, uncertain conditions, distribution parameters) |
 | E0301–E0362 | names, worlds, calls, queries, `merge` conflicts |
+| E0399 | a listed builtin with no implementation: a bug in Weltra, not in the program |
 | E0401–E0404 | contracts |
 | E0501–E0506 | attribution and sensitivity |
 | E0601–E0605 | effects (E0604: a function reaches an effect its `uses` list does not declare; E0605: the host running the program turned the effect off everywhere, as `weltra mcp` does for file access unless started with `--allow-read` or `--allow-write`) |
-| E0701–E0707 | builtins and data |
-| E0215–E0216 | unit definitions and `as` / `in` conversions |
+| E0701–E0708 | builtins and data |
+| E0215–E0217 | unit definitions, `as` / `in` conversions, declared units |
 | E0217 | an argument or result does not have its declared unit |
 | E0720–E0725 | publishing and loading worlds |
 | E0901, E0902 | `weltra fmt`: the result would not be the same program (the file is left unchanged); a multi-line function inside an expression |

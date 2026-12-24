@@ -32,7 +32,7 @@
   <h2 id="the-shape-of-a-file">The shape of a file</h2>
   <p>Write a program in four parts, in this order. Each part only uses what came before
   it, so a reader never has to look ahead.</p>
-  <table>
+  <div class="table-wrap"><table>
     <thead><tr><th>Part</th><th>Holds</th><th>Example</th></tr></thead>
     <tbody>
       <tr><td>Measures</td><td><code>unit</code> definitions and functions</td><td><code>unit km = 1000 m</code></td></tr>
@@ -40,7 +40,7 @@
       <tr><td>Alternatives</td><td>derived worlds, each stating only what differs</td><td><code>world hire_two from today:</code></td></tr>
       <tr><td>Questions</td><td><code>compare</code>, <code>explain</code>, <code>sensitivity</code>, <code>show</code>, <code>verify</code></td><td><code>compare cost across today, hire_two</code></td></tr>
     </tbody>
-  </table>
+  </table></div>
 <pre class="wlt" data-run>fn weekly(hourly, hours) = hourly * hours
 
 world today:
@@ -189,7 +189,7 @@ world current:
   cannot be reconstructed afterwards.</p>
 
   <h2 id="layout">Layout</h2>
-  <table>
+  <div class="table-wrap"><table>
     <thead><tr><th>Rule</th><th>Write</th><th>Not</th></tr></thead>
     <tbody>
       <tr><td>Indent blocks four spaces; never tabs (tabs are error E0006)</td><td><code>    price = 20</code></td><td>a tab</td></tr>
@@ -201,7 +201,7 @@ world current:
       <tr><td>Percent literals for rates</td><td><code>churn = 12%</code></td><td><code>churn = 0.12</code></td></tr>
       <tr><td>Query clauses on their own lines, indented under <code>from</code></td><td><code>from sales</code> / <code>    where …</code></td><td>one long line</td></tr>
     </tbody>
-  </table>
+  </table></div>
   <h2 id="comments-that-become-documentation">Comments that become documentation</h2>
   <p>Put a comment directly above a world, a definition or a function, or at the end of its line,
   and <code>weltra doc file.wlt</code> uses it as that item's description. The comment block that

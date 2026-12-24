@@ -51,6 +51,13 @@
   Bentley SewerCAD), and so is Shapley attribution between two sets of inputs.
   The earlier survey said no tool offered the first; it is corrected, and
   NOVELTY_ASSESSMENT.md and the website claim less.
+- Website: links to a section of another page (`learn.html#units`, and every
+  search result for a section) opened at the top of the page, because smooth
+  scrolling cancelled the jump. They now go to the section. The menu folds
+  before it wraps, and lists no longer overflow on 360-pixel screens.
+- Every error and warning code is now listed in the specification and the
+  reference page, and a test keeps it so; E0112, E0217, E0399 and E0708 were
+  missing from one or both.
 - `sum` takes an optional start: `sum(xs, 0 usd)`. The sum of an empty list
   is a plain `0`, so `sum(filter(costs, c => c > 9 usd)) + 1 usd` failed
   with E0210 only when nothing matched, which `weltra check` cannot foresee.

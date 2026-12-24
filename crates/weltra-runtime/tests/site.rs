@@ -263,3 +263,59 @@ fn links_between_pages_resolve() {
     }
     assert!(broken.is_empty(), "{}", broken.join("\n"));
 }
+
+/// Codes written as `X0000` in `text`, with ranges such as `E0101–E0112`
+/// filled in.
+fn codes(text: &str, ranges: bool) -> std::collections::BTreeSet<String> {
+    let c: Vec<char> = text.chars().collect();
+    let at = |i: usize| -> Option<(char, u32)> {
+        let w = c.get(i..i + 5)?;
+        let more = c.get(i + 5).is_some_and(char::is_ascii_digit);
+        let code = matches!(w[0], 'E' | 'W') && w[1] == '0' && !more;
+        let digits: String = w[1..].iter().collect();
+        if code {
+            Some((w[0], digits.parse().ok()?))
+        } else {
+            None
+        }
+    };
+    let mut found = std::collections::BTreeSet::new();
+    for i in 0..c.len() {
+        let Some((kind, first)) = at(i) else { continue };
+        let last = match at(i + 6) {
+            Some((k, n)) if ranges && c[i + 5] == '–' && k == kind => n,
+            _ => first,
+        };
+        found.extend((first..=last).map(|n| format!("{kind}{n:04}")));
+    }
+    found
+}
+
+/// Every error and warning code in the source is in the specification and in
+/// the site's reference page, by itself or inside a range.
+#[test]
+fn every_code_is_documented() {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let mut used = std::collections::BTreeSet::new();
+    for krate in std::fs::read_dir(root.join("crates")).unwrap() {
+        let Ok(files) = std::fs::read_dir(krate.unwrap().path().join("src")) else {
+            continue;
+        };
+        for f in files.map(|f| f.unwrap().path()) {
+            if f.extension().is_some_and(|x| x == "rs") {
+                // a code in quotes is one the program can print
+                for quoted in std::fs::read_to_string(&f).unwrap().split('"') {
+                    if quoted.len() == 5 {
+                        used.extend(codes(quoted, false));
+                    }
+                }
+            }
+        }
+    }
+    assert!(used.len() > 100, "only {} codes found in the source", used.len());
+    for page in ["LANGUAGE_SPECIFICATION.md", "site/reference.html"] {
+        let listed = codes(&std::fs::read_to_string(root.join(page)).unwrap(), true);
+        let missing: Vec<_> = used.difference(&listed).collect();
+        assert!(missing.is_empty(), "{page} does not list {missing:?}");
+    }
+}

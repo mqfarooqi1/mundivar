@@ -41,8 +41,7 @@
   }
 }
 * { box-sizing: border-box; }
-html { font-size: 112.5%; scroll-behavior: smooth; scroll-padding-top: calc(var(--head-h) + 1rem); }
-@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+html { font-size: 112.5%; scroll-padding-top: calc(var(--head-h) + 1rem); }
 body { margin: 0; background: var(--paper); color: var(--ink); font-family: var(--serif); line-height: 1.6; }
 a { color: var(--derived); text-underline-offset: 0.15em; }
 :focus-visible { outline: 3px solid var(--changed); outline-offset: 2px; }
@@ -79,7 +78,7 @@ a { color: var(--derived); text-underline-offset: 0.15em; }
 kbd { font-family: var(--mono); font-size: 0.75rem; border: 1px solid var(--rule); border-bottom-width: 2px; border-radius: 4px; padding: 0 0.3rem; background: var(--sheet); }
 .menu { display: none; background: none; border: 0; color: var(--ink); padding: 0.3rem; cursor: pointer; }
 .menu svg { display: block; }
-@media (max-width: 880px) {
+@media (max-width: 1140px) {
   .top { flex-wrap: wrap; }
   .menu { display: block; order: 3; }
   .find { order: 2; }
@@ -168,7 +167,7 @@ pre.shell { background: var(--code-bg); border-left: 4px solid var(--rule); marg
 .ideas { list-style: none; padding: 0; display: grid; gap: 1.1rem; }
 .ideas li { padding-left: 1rem; border-left: 3px solid var(--rule); }
 .ideas li strong { display: block; font-family: var(--display); font-weight: 600; font-size: 1.05rem; }
-.ideas.two { grid-template-columns: repeat(auto-fit, minmax(19rem, 1fr)); gap: 1.4rem 2.4rem; }
+.ideas.two { grid-template-columns: repeat(auto-fit, minmax(min(19rem, 100%), 1fr)); gap: 1.4rem 2.4rem; }
 .ideas.two li { max-width: none; }
 
 /* A loop of steps that does have an order. */
