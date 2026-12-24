@@ -15,12 +15,14 @@ Weltra is the first language of its kind.
 | Recording what a result was derived from | Database provenance and lineage (Green et al. 2007; Widom 2005) |
 | Reusing results whose inputs did not change | Incremental computation (Adapton 2014; self-adjusting computation; build systems) |
 | Shapley decomposition of a change | Shapley 1953; Shorrocks 2013; SHAP (Lundberg & Lee 2017) |
+| Splitting the difference between two scenarios by changed assumption, built into a tool | Valsight scenario bridges |
 | Shapley attribution of the change between two sets of inputs | Budhathoki et al. 2022; Kwon et al. 2024 |
+| Listing the inputs that differ between two scenarios | Bentley HAMMER; Workday Adaptive Planning |
 | do-style intervention | Pearl's do-operator |
 | Effect tracking | Effect systems such as Koka |
 | Content-derived identity | Unison, Git, content-addressed storage |
 | Units of measure with dimension rules | F# units of measure (Kennedy); Frink; Pint |
-| Unit checking of model definitions | Spreadsheet dimension inference (Chambers & Erwig 2009); Vensim, Stella, AIMMS |
+| Unit checking of model definitions | Spreadsheet dimension inference (Chambers & Erwig 2009); Vensim, Stella, AIMMS, Valsight |
 | Unit checking together with Monte Carlo in one modelling tool | Vensim |
 | Uncertain inputs propagated by sampling | Guesstimate, Squiggle, Causal, Analytica; Monte Carlo add-ins |
 | Uncertain values as ordinary values in a language | Uncertain<T> (Bornholt et al. 2014) |
@@ -39,14 +41,17 @@ Weltra is the first language of its kind.
 The **combination** in one small language, with these as core statements
 rather than libraries:
 
-1. `compare` that reports *changed inputs that the result actually read*
-   (dynamic dependencies), not a textual diff. The worlds it compares, named
-   definitions that inherit and override, are prior art (WEAP);
+1. `compare` that reports only the *changed inputs that the result actually
+   read* (dynamic dependencies). Listing every input that differs is prior
+   art, and so are the worlds it compares, named definitions that inherit and
+   override (WEAP);
 2. per-world **effect permissions** that make hypothetical evaluation safe by
    default;
-3. Shapley attribution over **world definitions** as a language statement,
-   with exact/sampled method and the "not causal" disclaimer emitted by the
-   runtime. The method is prior art; building it in is what was not found;
+3. attribution whose parts add up to the whole change (Shapley values), as a
+   language statement that says whether the values are exact or sampled and
+   that they are not causal. Both the method and a built-in split of a
+   scenario difference by assumption are prior art, so this is a difference
+   in detail, not a new idea;
 4. evidence that separates **recorded** from **inferred** facts and labels
    checks `runtime_validated`, never `proven`;
 5. a semantic world identity separate from names, execution and cache keys.
@@ -65,15 +70,21 @@ predict the error the program raises.
 
 Scenario inheritance was part of point 1 before the survey of 2026-12-25;
 WEAP, LEAP, Oracle Strategic Modeling and Bentley SewerCAD all document it.
+Point 3 was narrowed the same day, when Valsight was found to split scenario
+differences by assumption.
 
 ## Evidence status
 
 - A second documentation survey on 2026-12-25 covered the tools the first one
   skipped (@RISK, Crystal Ball, Excel scenarios, Modelica, stochastic
   programming) and found scenario inheritance in tools neither had listed.
-  Both surveys moved claimed points to prior art, so another may do the same.
-  Business planning products (Anaplan, Pigment, Quantrix, IBM Planning
-  Analytics, Cube) remain unexamined and are the likeliest place for it.
+- A third, on the same day, covered business planning products (§18). Valsight
+  is the closest product found: driver models, scenarios over a baseline,
+  scenario differences split by assumption, and unit checks. Anaplan,
+  Quantrix and Cube could not be examined.
+- Each of the three surveys moved a claimed point to prior art, so another may
+  do the same. Point 2 and what is left of point 1 were not found in any of
+  them; that is absence of evidence in documentation, not evidence of novelty.
 - A documentation-level survey of scenario-modelling and uncertainty tools
   (Analytica, Causal, Vensim, Stella, AIMMS, GAMS, Squiggle) and of related
   research (variational execution, multiverse analysis, Uncertain<T>,
@@ -89,10 +100,8 @@ WEAP, LEAP, Oracle Strategic Modeling and Bentley SewerCAD all document it.
 
 ## What would change this assessment
 
-- Finding a language or DSL with first-class scenario comparison plus
-  attribution → reclassify point 3 as prior art.
 - Finding a tool, a business planning product for example, that reports which
   changed inputs a result read → reclassify point 1.
-- Running the tools named in §12 and §17 instead of reading their documentation.
+- Running the tools named in §12, §17 and §18 instead of reading their documentation.
 - A formal semantics with mechanised proofs of the invariants in
   WORLD_ALGEBRA.md → those could then be called proven.

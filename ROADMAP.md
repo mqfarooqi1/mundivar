@@ -110,6 +110,7 @@ Weltra 1.0 is done when all of these hold:
 - ~~Extend the literature survey to the tools it skipped~~ (done 2026-12-25:
   @RISK, Crystal Ball, Excel scenarios, Modelica, stochastic programming; it
   moved scenario inheritance to prior art).
-- Run Analytica and Vensim on Weltra's examples rather than reading their
-  documentation; look at business planning products
-  (RESEARCH_AND_PRIOR_ART.md §17).
+- ~~Look at business planning products~~ (done 2026-12-25, §18: Valsight
+  already splits scenario differences by assumption).
+- Run Analytica, Vensim and Valsight on Weltra's examples rather than reading
+  their documentation (RESEARCH_AND_PRIOR_ART.md §12, §18).

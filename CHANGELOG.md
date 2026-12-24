@@ -46,6 +46,10 @@
   arithmetic on a list, record or string beside a value it knows nothing
   about (`p * [1, 1]`), a right side of `and` or `or` that is not true or
   false, and `sum` or `mean` of values that are not numbers.
+- Third literature survey, of business planning products (§18). Splitting a
+  scenario difference by changed assumption, inside a modelling tool, is prior
+  art (Valsight); NOVELTY_ASSESSMENT.md no longer presents built-in
+  attribution as new.
 - Second literature survey (RESEARCH_AND_PRIOR_ART.md §17). Scenarios that
   inherit from a parent are prior art (WEAP, LEAP, Oracle Strategic Modeling,
   Bentley SewerCAD), and so is Shapley attribution between two sets of inputs.

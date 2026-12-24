@@ -330,8 +330,9 @@ Kwon, Lee, Pouliot, "Group Shapley Value and Counterfactual Simulations in a
 Structural Model", arXiv:2410.06875, 2024 [indexed: abstracts] both use Shapley
 values to attribute the change between two states to its inputs; the second
 compares two sets of model parameters. **Shapley attribution of the difference
-between two scenarios is therefore prior art as a method.** No modelling tool
-or language that builds it in was found.
+between two scenarios is therefore prior art as a method.** Sharma, Li, Jiao,
+"The Counterfactual-Shapley Value: Attributing Change in System Metrics",
+arXiv:2208.08399, 2022 [indexed: title and authors] is on the same subject.
 
 **Analytica and units.** Its documentation says that the units of a
 user-defined function are "not used in any calculation" [read: User-Defined
@@ -339,16 +340,50 @@ Functions], which suggests that units there are labels. A search of its
 documentation for "Shapley" returned no pages. Neither point was tested in
 the product.
 
-What the documentation read here was not found to describe: a comparison that
-reports which changed definitions a result actually read, or per-scenario
-effect permissions.
+## 18. Business planning products (survey, 2026-12-25)
+
+Pages marked **[read]** were opened and read on 2026-12-25; no product was
+installed or run.
+
+**Valsight** is the closest product found so far [read: "Scenarios", "Scenario
+Bridges", "Assumption Effects", "Grouping Assumption Effects in Bridges",
+"Units"]. A driver model is a graph of nodes with formulas. A scenario is a set
+of assumptions applied to a baseline. A *scenario bridge* splits the difference
+between scenarios into one step for each assumption, line item or dimension.
+The effect of an assumption is the scenario with it minus the scenario without
+it, and the interactions between assumptions ("cross effects") are drawn as
+one bar, as one bar each, or left out. The model check warns when a node's
+unit differs from the unit its formula gives, and adding different units
+fails. So **splitting a scenario difference by changed assumption, built into
+a modelling tool that also checks units, is prior art.** What differs in
+Weltra: `explain change` uses Shapley values, so interactions are shared among
+the inputs and the parts add up to the whole change.
+
+**Bentley HAMMER** [read: "Scenario Comparison"] compares the input values of
+two scenarios and marks the groups that differ. **Workday Adaptive Planning**
+[read: "Download and Review Scenario Changes"] exports the accounts and
+assumptions that changed, with the base value beside the scenario value. So
+**listing the inputs that differ between two scenarios is prior art.** Neither
+page describes limiting the list to the inputs a chosen result depends on.
+
+**IBM Planning Analytics** [read: a post on IBM's community site, January
+2026] has a variance analysis of two versions against two drivers, such as
+price and quantity, with a generated text summary.
+
+**Pigment** and **Causal** [read: their pages on comparing scenarios] show
+scenarios side by side. The pages read describe no list of changed inputs and
+no split of the difference by input.
+
+What none of the documentation read in §12, §17 and §18 was found to
+describe: a comparison that names only the changed inputs a result actually
+read, or permissions for effects that differ between scenarios.
 
 ### Still not covered
 
-Business planning products (Anaplan, Pigment, Quantrix, IBM Planning
-Analytics, Cube) were not examined; several advertise explanations of the
-variance between scenarios, so they are the most likely place to find closer
-prior art. No product in this survey was installed or run.
+Anaplan's help page could not be read (it needs a browser), and no
+documentation for Quantrix or Cube was found. All of these products are large,
+and a feature may exist on a page that was not read. No product in this survey
+was installed or run.
 
 ## Naming
 
