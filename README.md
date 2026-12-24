@@ -117,6 +117,20 @@ cargo test
 target/release/weltra run examples/units_and_uncertainty.wlt
 ```
 
+A release archive holds the `weltra` program, the licences and the examples;
+unpack it and run the program from any folder. No release is published yet.
+
+| System | Needs |
+|---|---|
+| Windows, x86-64 | nothing else to install |
+| Linux, x86-64 or ARM64 | glibc 2.34 or later (Ubuntu 22.04, Debian 12, RHEL 9 or newer) |
+| macOS, Apple silicon | macOS 11 or later |
+| macOS, Intel | macOS 10.12 or later |
+
+The macOS programs are not notarised by Apple, so macOS may refuse to open a
+downloaded one; `xattr -d com.apple.quarantine weltra` allows it. On an older
+Linux, build from source.
+
 | Command | Purpose |
 |---|---|
 | `weltra run <file> [--evidence out.json] [--stats] [--seed n]` | run a program |

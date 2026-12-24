@@ -32,7 +32,18 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.target }}
+      # On Windows the C runtime is linked in; otherwise weltra.exe needs
+      # VCRUNTIME140.dll, which a clean Windows does not have.
       - run: cargo build --release --locked -p weltra-cli --target ${{ matrix.target }}
+        env:
+          CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: -C target-feature=+crt-static
+      - name: weltra.exe needs no C runtime installed
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          if grep -qiao 'vcruntime140[_0-9]*\.dll' "target/${{ matrix.target }}/release/weltra.exe"; then
+            echo "weltra.exe still loads VCRUNTIME140.dll"; exit 1
+          fi
       - name: package
         shell: bash
         run: |
@@ -43,6 +54,8 @@ jobs:
           cp "target/${{ matrix.target }}/release/$exe" "$name/"
           cp README.md COMPATIBILITY.md CHANGELOG.md LICENSE-MIT LICENSE-APACHE "$name/"
           cp -r examples "$name/"
+          # links to files that are not in the archive go to the repository
+          bash scripts/archive-links.sh "$name" "${{ github.server_url }}/${{ github.repository }}/blob/${{ github.ref_name }}"
           if [ "${{ matrix.archive }}" = zip ]; then
             7z a -tzip "$name.zip" "$name" > /dev/null
           else

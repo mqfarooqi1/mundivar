@@ -46,6 +46,9 @@
   arithmetic on a list, record or string beside a value it knows nothing
   about (`p * [1, 1]`), a right side of `and` or `or` that is not true or
   false, and `sum` or `mean` of values that are not numbers.
+- Release archives: `weltra.exe` no longer needs the Visual C++ runtime
+  installed, links in the archived documents work, and the README states what
+  each system needs.
 - New example `unread_input.wlt`, and docs/OUTSIDE_REVIEW.md: a guide for
   someone outside the project to test the novelty claims by building the same
   model in Analytica, Vensim or Valsight.
