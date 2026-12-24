@@ -241,6 +241,11 @@ enum U {
     List(Box<U>),
     /// a string, for certain
     Str,
+    /// Plain true or false. A comparison that may involve a distribution has
+    /// an uncertain result, which arithmetic accepts, so it is `Other`.
+    Bool,
+    /// a record with exactly these fields
+    Rec(Vec<(String, U)>),
     Other,
 }
 
@@ -251,6 +256,8 @@ impl U {
             U::Num(_) => Some("number"),
             U::List(_) => Some("list"),
             U::Str => Some("string"),
+            U::Bool => Some("bool"),
+            U::Rec(_) => Some("record"),
             U::Other => None,
         }
     }
@@ -335,7 +342,8 @@ enum Needs {
     /// a number or distribution
     Number,
     List,
-    ListOrStr,
+    /// a list, string or record
+    Sized,
     /// a list or a distribution
     ListOrDist,
     Dist,
@@ -350,7 +358,7 @@ impl Needs {
             Needs::Plain => "a plain number",
             Needs::Number => "a number",
             Needs::List => "a list",
-            Needs::ListOrStr => "a list or string",
+            Needs::Sized => "a list, string or record",
             Needs::ListOrDist => "a list or a distribution",
             Needs::Dist => "a distribution",
             Needs::Str => "a string",
@@ -368,8 +376,10 @@ impl Needs {
                 Needs::Number | Needs::ListOrDist | Needs::Dist => false,
                 _ => true,
             },
-            U::Str => !matches!(self, Needs::Str | Needs::ListOrStr),
-            U::List(_) => !matches!(self, Needs::List | Needs::ListOrStr | Needs::ListOrDist),
+            U::Str => !matches!(self, Needs::Str | Needs::Sized),
+            U::Bool => self != Needs::Bool,
+            U::Rec(_) => !matches!(self, Needs::Record | Needs::Sized),
+            U::List(_) => !matches!(self, Needs::List | Needs::Sized | Needs::ListOrDist),
         }
     }
 }
@@ -384,7 +394,7 @@ fn builtin_needs(n: &str, i: usize, given: usize) -> Option<Needs> {
         ("normal" | "uniform" | "triangular" | "corr", _) => Needs::Number,
         ("sum" | "sort" | "reverse" | "map" | "filter" | "reduce" | "push" | "join", 0) => Needs::List,
         ("min" | "max", 0) if given == 1 => Needs::List,
-        ("len" | "contains", 0) => Needs::ListOrStr,
+        ("len" | "contains", 0) => Needs::Sized,
         ("mean" | "sd" | "quantile", 0) => Needs::ListOrDist,
         ("samples", 0) => Needs::Dist,
         ("join", 1) => Needs::Str,
@@ -399,16 +409,23 @@ fn builtin_needs(n: &str, i: usize, given: usize) -> Option<Needs> {
 /// ordering needs two numbers or two strings.
 fn operand_clash(op: BinOp, a: &U, b: &U) -> Option<(&'static str, String, &'static str)> {
     let (x, y) = (a.kind()?, b.kind()?);
+    // true and false count as 1 and 0 next to a distribution, and a number may
+    // be one; a quantity has a unit that a bool lacks, which `*` and `/` allow
+    if let (U::Bool, U::Num(u)) | (U::Num(u), U::Bool) = (a, b) {
+        if u.is_empty() || matches!(op, BinOp::Mul | BinOp::Div | BinOp::Pow) {
+            return None;
+        }
+    }
     let verb = match op {
         BinOp::Eq | BinOp::Ne => return None,
-        BinOp::Add if x == y => return None,
+        BinOp::Add if x == y && matches!(x, "number" | "string" | "list") => return None,
         BinOp::Add => "add",
         BinOp::Sub => "subtract",
         BinOp::Mul => "multiply",
         BinOp::Div | BinOp::FloorDiv | BinOp::Rem => "divide",
         BinOp::Pow => "raise",
         _ => {
-            if x == y && x != "list" {
+            if x == y && matches!(x, "number" | "string") {
                 return None;
             }
             let msg = format!("`{}` cannot order a {x} and a {y}", op.text());
@@ -431,12 +448,25 @@ fn operand_clash(op: BinOp, a: &U, b: &U) -> Option<(&'static str, String, &'sta
     Some(("W0205", msg, hint))
 }
 
+/// Is this a number written out in the program, alone or in arithmetic? It is
+/// then certainly not a distribution.
+fn written_number(e: &Expr) -> bool {
+    match &e.kind {
+        ExprKind::Int(_) | ExprKind::Float(_) => true,
+        ExprKind::Quantity(x, _) | ExprKind::Unary(UnOp::Neg, x) => written_number(x),
+        ExprKind::Binary(op, a, b) => !op.is_comparison() && written_number(a) && written_number(b),
+        _ => false,
+    }
+}
+
 /// The type of a known abstract value, for messages.
 fn type_name(u: &U) -> String {
     match u {
         U::Num(n) => unit_name(n),
         U::List(_) => "a list".into(),
         U::Str => "a string".into(),
+        U::Bool => "a bool".into(),
+        U::Rec(_) => "a record".into(),
         U::Other => "unknown".into(),
     }
 }
@@ -870,15 +900,16 @@ impl Units {
                     pairs.push((want, have.clone()));
                     who.push((i, p.clone(), written.clone(), unit_name(have)));
                 }
-                U::List(_) => {
+                U::List(_) | U::Str | U::Bool | U::Rec(_) => {
                     let msg = format!(
-                        "argument `{p}` of `{fname}` would be a list, declared `{}`",
+                        "argument `{p}` of `{fname}` would be {}, declared `{}`",
+                        type_name(&args[i]),
                         unit_text(written)
                     );
                     let span = at.get(i).copied().unwrap_or(f.span);
                     self.warn("W0217", span, msg, ctx, "this fails with E0217 when it runs");
                 }
-                U::Str | U::Other => {}
+                U::Other => {}
             }
         }
         let bound = match numeric::match_units(&pairs) {
@@ -954,7 +985,7 @@ impl Units {
         };
         let found = match &r {
             U::Num(have) if *have != want => Some(unit_name(have)),
-            U::List(_) => Some("a list".to_string()),
+            U::List(_) | U::Str | U::Bool | U::Rec(_) => Some(type_name(&r)),
             _ => None,
         };
         if let Some(found) = found {
@@ -1067,10 +1098,10 @@ impl Units {
         }
     }
 
-    /// Infer a condition: a number, string or list is never true or false.
+    /// Infer a condition: only a bool can be one.
     fn condition(&mut self, e: &Expr, ctx: &Ctx, what: &str) {
         let u = self.infer(e, ctx);
-        if let Some(k) = u.kind() {
+        if let Some(k) = u.kind().filter(|k| *k != "bool") {
             let msg = format!("{what}, but this is a {k}");
             let hint = if k == "number" {
                 "compare explicitly, e.g. `x != 0` or `prob(x > 0) > 0.95`; this fails with E0203 (E0212 for an uncertain value) when it runs"
@@ -1081,13 +1112,14 @@ impl Units {
         }
     }
 
-    /// Infer what a `for` loop walks over: a number cannot be looped over.
+    /// Infer what a `for` loop walks over: not a number or a bool.
     fn loop_over(&mut self, e: &Expr, ctx: &Ctx) {
-        if let U::Num(_) = self.infer(e, ctx) {
+        let u = self.infer(e, ctx);
+        if let U::Num(_) | U::Bool = u {
             self.type_warn(
                 "W0204",
                 e.span,
-                "`for` cannot loop over a number".into(),
+                format!("`for` cannot loop over a {}", u.kind().unwrap_or("value")),
                 ctx,
                 "loop over a list, e.g. `for i in range(n)`; this fails with E0204 when it runs",
             );
@@ -1102,7 +1134,8 @@ impl Units {
         match &e.kind {
             ExprKind::Int(_) | ExprKind::Float(_) => U::Num(Vec::new()),
             ExprKind::Str(_) => U::Str,
-            ExprKind::Bool(_) | ExprKind::None | ExprKind::Lambda(_) => U::Other,
+            ExprKind::Bool(_) => U::Bool,
+            ExprKind::None | ExprKind::Lambda(_) => U::Other,
             ExprKind::Interp(parts) => {
                 for p in parts {
                     if let StrPart::Expr(x) = p {
@@ -1139,6 +1172,13 @@ impl Units {
             }
             ExprKind::Uncertain(a, b) => {
                 let (ua, ub) = (self.infer(a, ctx), self.infer(b, ctx));
+                for (u, side) in [(&ua, a), (&ub, b)] {
+                    if let Some(k) = u.kind().filter(|k| *k != "number") {
+                        let msg = format!("`+-` needs plain numbers, but this is a {k}");
+                        self.type_warn("W0207", side.span, msg, ctx, "this fails with E0207 when it runs");
+                        return U::Other;
+                    }
+                }
                 if let (U::Num(x), U::Num(y)) = (&ua, &ub) {
                     if !y.is_empty() && x != y {
                         let msg = format!(
@@ -1159,7 +1199,7 @@ impl Units {
             }
             ExprKind::Unary(UnOp::Neg, a) => {
                 let ua = self.infer(a, ctx);
-                if matches!(ua, U::Str | U::List(_)) {
+                if matches!(ua, U::Str | U::List(_) | U::Bool | U::Rec(_)) {
                     let msg = format!("`-` cannot negate a {}", ua.kind().unwrap_or("value"));
                     self.type_warn(
                         "W0205",
@@ -1175,20 +1215,53 @@ impl Units {
             ExprKind::Track(a) => self.infer(a, ctx),
             ExprKind::Unary(UnOp::Not, a) => {
                 self.condition(a, ctx, "`not` needs true or false");
-                U::Other
+                U::Bool
             }
             ExprKind::Index(a, b) => {
                 let ua = self.infer(a, ctx);
-                self.infer(b, ctx);
-                match ua {
-                    U::List(elem) => *elem,
+                let ub = self.infer(b, ctx);
+                if let U::Num(_) | U::Bool = ua {
+                    let msg = format!("a {} cannot be indexed", ua.kind().unwrap_or("value"));
+                    self.type_warn(
+                        "W0324",
+                        e.span,
+                        msg,
+                        ctx,
+                        "only lists, strings and records can; this fails with E0324 when it runs",
+                    );
+                    return U::Other;
+                }
+                match (ua, &b.kind) {
+                    (U::List(elem), _) => *elem,
+                    (U::Str, _) => U::Str,
+                    (U::Rec(fs), ExprKind::Str(k)) => self.field_of(&U::Rec(fs), k, e.span, ctx),
+                    (U::Rec(_), _) if ub.kind().is_some_and(|k| k != "string") => {
+                        let msg = format!(
+                            "a record is indexed by a field name, but this is a {}",
+                            ub.kind().unwrap_or("value")
+                        );
+                        self.type_warn(
+                            "W0324",
+                            e.span,
+                            msg,
+                            ctx,
+                            "write `r.name` or `r[\"name\"]`; this fails with E0324 when it runs",
+                        );
+                        U::Other
+                    }
                     _ => U::Other,
                 }
             }
             ExprKind::And(a, b) | ExprKind::Or(a, b) => {
-                self.infer(a, ctx);
+                let op = if matches!(e.kind, ExprKind::And(..)) {
+                    "and"
+                } else {
+                    "or"
+                };
+                self.condition(a, ctx, &format!("`{op}` needs true or false"));
+                // the right side runs only when the left side does not settle it
                 self.infer(b, ctx);
-                U::Other
+                U::Bool
             }
             ExprKind::Binary(op, a, b) => self.binary(*op, a, b, e.span, ctx),
             ExprKind::Cond(c, a, b) => {
@@ -1204,12 +1277,7 @@ impl Units {
                 let us: Vec<U> = xs.iter().map(|x| self.infer(x, ctx)).collect();
                 U::List(Box::new(agree(us)))
             }
-            ExprKind::Record(fs) => {
-                fs.iter().for_each(|(_, x)| {
-                    self.infer(x, ctx);
-                });
-                U::Other
-            }
+            ExprKind::Record(fs) => U::Rec(fs.iter().map(|(n, x)| (n.clone(), self.infer(x, ctx))).collect()),
             ExprKind::Call(f, args) => {
                 if let ExprKind::Ident(n) = &f.kind {
                     if !self.shadowed(ctx, n) && !self.arity_ok(n, args.len(), e.span, ctx) {
@@ -1264,6 +1332,7 @@ impl Units {
                         U::Num(unit.unwrap_or_default())
                     }
                     "abs" | "round" | "floor" | "ceil" | "sqrt" | "prob" | "int" | "float" => U::Num(Vec::new()),
+                    "contains" => U::Bool,
                     "range" => U::List(Box::new(U::Num(Vec::new()))),
                     "str" | "join" | "type" => U::Str,
                     // a distribution's summaries keep its unit; a list's are its element unit
@@ -1296,8 +1365,8 @@ impl Units {
                         return self.lookup(&Ctx::in_world(Some(w.clone())), name);
                     }
                 }
-                self.infer(a, ctx);
-                U::Other
+                let ua = self.infer(a, ctx);
+                self.field_of(&ua, name, e.span, ctx)
             }
             ExprKind::EvalIn { expr, world } => {
                 if let ExprKind::Ident(w) = &world.kind {
@@ -1386,8 +1455,8 @@ impl Units {
                 return false;
             }
             let Some(needs) = builtin_needs(n, i, given) else {
-                if matches!(n, "min" | "max") && given > 1 && matches!(u, U::List(_)) {
-                    let msg = format!("`{n}` of several values cannot order a list");
+                if matches!(n, "min" | "max") && given > 1 && matches!(u, U::List(_) | U::Bool | U::Rec(_)) {
+                    let msg = format!("`{n}` of several values cannot order {}", type_name(u));
                     self.type_warn(
                         "W0206",
                         span,
@@ -1416,8 +1485,7 @@ impl Units {
             let found = match &*u {
                 U::Num(x) if !x.is_empty() => format!("a quantity in {}", unit_name(x)),
                 U::Num(_) => "a number".to_string(),
-                U::Str => "a string".to_string(),
-                _ => "a list".to_string(),
+                other => type_name(other),
             };
             let msg = format!("`{n}` needs {}, but this is {found}", needs.text());
             let hint = match &*u {
@@ -1548,8 +1616,64 @@ impl Units {
         }
     }
 
+    /// The value of field `name` of a value. A list of records gives the list
+    /// of that field.
+    fn field_of(&mut self, u: &U, name: &str, span: Span, ctx: &Ctx) -> U {
+        match u {
+            U::Rec(fs) => match fs.iter().find(|(n, _)| n == name) {
+                Some((_, v)) => v.clone(),
+                None => {
+                    let has: Vec<String> = fs.iter().map(|(n, _)| format!("`{n}`")).collect();
+                    let msg = format!("this record has no field `{name}`");
+                    let hint = if has.is_empty() {
+                        "it has no fields; this fails with E0322 when it runs".to_string()
+                    } else {
+                        format!("its fields are {}; this fails with E0322 when it runs", has.join(", "))
+                    };
+                    self.type_warn("W0322", span, msg, ctx, &hint);
+                    U::Other
+                }
+            },
+            U::List(e) => match &**e {
+                U::Rec(fs) => match fs.iter().find(|(n, _)| n == name) {
+                    Some((_, v)) => U::List(Box::new(v.clone())),
+                    None => U::Other,
+                },
+                _ => U::Other,
+            },
+            U::Num(_) | U::Str | U::Bool => {
+                let msg = format!("a {} has no fields, so `.{name}` fails", u.kind().unwrap_or("value"));
+                self.type_warn("W0323", span, msg, ctx, "this fails with E0323 when it runs");
+                U::Other
+            }
+            U::Other => U::Other,
+        }
+    }
+
     fn binary(&mut self, op: BinOp, a: &Expr, b: &Expr, span: Span, ctx: &Ctx) -> U {
         let (ua, ub) = (self.infer(a, ctx), self.infer(b, ctx));
+        // a bool beside a number written out, which is no distribution
+        let bool_and_literal = match (&ua, &ub) {
+            (U::Bool, U::Num(_)) => written_number(b),
+            (U::Num(_), U::Bool) => written_number(a),
+            _ => false,
+        };
+        if bool_and_literal && !matches!(op, BinOp::Eq | BinOp::Ne) {
+            let (code, what) = if op.is_comparison() {
+                ("W0206", "order")
+            } else {
+                ("W0205", "calculate with")
+            };
+            let msg = format!("`{}` cannot {what} a bool and a number", op.text());
+            self.type_warn(
+                code,
+                span,
+                msg,
+                ctx,
+                "write `if c then 1 else 0` to count a true or false value; this fails when it runs",
+            );
+            return U::Other;
+        }
         if let Some((code, msg, hint)) = operand_clash(op, &ua, &ub) {
             self.type_warn(code, span, msg, ctx, hint);
             return U::Other;
@@ -1587,7 +1711,12 @@ impl Units {
                     }
                 }
                 if op.is_comparison() {
-                    U::Other
+                    // two strings, or two numbers written out
+                    match (&ua, &ub) {
+                        (U::Str, U::Str) => U::Bool,
+                        (U::Num(_), U::Num(_)) if written_number(a) && written_number(b) => U::Bool,
+                        _ => U::Other,
+                    }
                 } else if op == BinOp::FloorDiv && (matches!(ua, U::Num(_)) || matches!(ub, U::Num(_))) {
                     U::Num(Vec::new())
                 } else if matches!(ua, U::Num(_)) {
@@ -1596,7 +1725,19 @@ impl Units {
                     ub
                 }
             }
-            BinOp::Eq | BinOp::Ne => U::Other,
+            BinOp::Eq | BinOp::Ne => {
+                // certain unless a side may be a distribution
+                let plain = |u: &U, e: &Expr| match u {
+                    U::Num(_) => written_number(e),
+                    U::Other => false,
+                    _ => true,
+                };
+                if plain(&ua, a) && plain(&ub, b) {
+                    U::Bool
+                } else {
+                    U::Other
+                }
+            }
             BinOp::Mul | BinOp::Div => match (ua, ub) {
                 (U::Num(x), U::Num(y)) => U::Num(combine(&x, &y, if op == BinOp::Mul { 1 } else { -1 })),
                 _ => U::Other,
@@ -2275,7 +2416,7 @@ pub fn unit_signatures(prog: &Program) -> Vec<UnitSig> {
                 U::Num(r) => Some(subst(r, &sol)),
                 _ => None,
             },
-            U::Str | U::Other => None,
+            U::Str | U::Bool | U::Rec(_) | U::Other => None,
         };
         let used: HashSet<String> = eqs
             .iter()
@@ -2421,12 +2562,14 @@ mod tests {
     /// the call runs, whatever the other arguments are.
     #[test]
     fn builtin_needs_match_the_interpreter() {
-        let kinds: [(U, &[&str]); 5] = [
+        let kinds: [(U, &[&str]); 7] = [
             (U::Num(Vec::new()), &["2", "0.5", "normal(5, 1)"]),
             (U::Num(vec![("usd".into(), 1)]), &["(4 usd)", "normal(5 usd, 1 usd)"]),
             (U::Str, &["\"ab\""]),
             (U::List(Box::new(U::Other)), &["[4, 1]", "[4 usd]", "[\"a\"]", "[]"]),
-            (U::Other, &["true", "{k: 1}", "(p => p)"]),
+            (U::Bool, &["true"]),
+            (U::Rec(vec![("k".into(), U::Num(Vec::new()))]), &["{k: 1}"]),
+            (U::Other, &["(p => p)", "(normal(5, 1) > 5)"]),
         ];
         let all: Vec<&str> = kinds.iter().flat_map(|(_, v)| v.iter().copied()).collect();
         let mut tried = 0;

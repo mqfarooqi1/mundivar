@@ -27,6 +27,13 @@
   each refused kind of argument and expects the predicted error. It now
   knows the result type of `sqrt`, `range`, `str` and others, so mistakes
   made with their results are found too.
+- `weltra check` knows true/false values and records. It follows a record's
+  fields, so `r = {cost: 3 usd}` then `r.cost + 1` is a unit warning, and it
+  reports a field the record does not have (W0322), a field of a value that
+  has none (W0323) and a bad index (W0324). `true * 3` and `{k: 1} + 1` are
+  W0205. A bool beside a number that may be a distribution is not reported:
+  true and false count as 1 and 0 there. Replacing a bool or record with
+  another kind of value in a derived world is now W0313.
 - `a // b` of two quantities is a plain number: `(7 usd) // (2 usd)` is `3`,
   not `3 usd`.
 

@@ -436,8 +436,9 @@ line with a caret, and a hint where one helps.
 | W0601 | `weltra check`: a world definition reaches an effect (`read_file`, `write_file`, `random`) that the world does not permit; predicts E0601 |
 | W0602 | `weltra check`: a world definition reaches `now()` in a world without `asof`; predicts E0602 |
 | W0604 | `weltra check`: a function's body reaches an effect its `uses` list does not declare; predicts E0604 |
-| W0203, W0204, W0205, W0206 | `weltra check`: a value whose type is certain used where it fails: a number, string or list as a condition (E0203; E0212 for an uncertain value), a number looped over (E0204), arithmetic on a string or list other than `+` joining two of a kind (E0205), ordering anything but two numbers or two strings (E0206) |
+| W0203, W0204, W0205, W0206 | `weltra check`: a value whose type is certain used where it fails: a number, string, list or record as a condition or beside `and`, `or`, `not` (E0203; E0212 for an uncertain value), a number or bool looped over (E0204), arithmetic on a string, list, record or bool other than `+` joining two strings or two lists (E0205; a bool beside a number that may be a distribution is accepted, since it then counts as 1 or 0), ordering anything but two numbers or two strings (E0206) |
 | W0207 | `weltra check`: a builtin given a kind of value it always refuses, such as `sqrt(4 usd)` or `sum(3)`; predicts E0207 |
+| W0322, W0323, W0324 | `weltra check`: a field that a record written in the program does not have (E0322), a field of a number, string or bool (E0323), or indexing a value that cannot be indexed that way (E0324) |
 | W0313 | `weltra check`: an override (`x = …` or `do x = …` in a world derived from another) that changes the type or unit of the definition it replaces; a world-type rule, not a prediction of a runtime error |
 | W0321 | `weltra check`: a call to a named function or builtin with a number of arguments it cannot take; predicts E0321 |
 | W0219 | `weltra check`: a function with unit variables whose body works only for some units (a signature problem; it fails at run time only for the units that clash) |
@@ -450,8 +451,8 @@ line with a caret, and a hint where one helps.
 undefined names (W0301), unknown or duplicate parent worlds (E0318, E0314),
 the compare and world-name warnings above, calls with the wrong number of
 arguments (W0321; names a function, parameter or local has redefined are
-left alone), unit mismatches, type errors certain to happen (W0203–W0207:
-only values the checker knows to be a number, string or list are judged;
+left alone), unit mismatches, type errors certain to happen (W0203–W0207, W0322–W0324:
+only values whose kind the checker knows are judged;
 anything unknown is accepted), overrides that change a definition's type or
 unit (W0313), and effects (section 11).
 

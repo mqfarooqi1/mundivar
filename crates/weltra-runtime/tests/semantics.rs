@@ -572,6 +572,29 @@ fn static_warnings_match_runtime_errors() {
             "W0601",
             "E0601",
         ),
+        ("show true * 3\n", "W0205", "E0205"),
+        ("show true + true\n", "W0205", "E0205"),
+        ("show -true\n", "W0205", "E0205"),
+        ("show {k: 1} + {k: 2}\n", "W0205", "E0205"),
+        ("show (1 == 1) < 2\n", "W0206", "E0206"),
+        ("show {k: 1} < {k: 2}\n", "W0206", "E0206"),
+        ("show max(true, 1)\n", "W0206", "E0206"),
+        ("for i in true:\n    print(i)\n", "W0204", "E0204"),
+        ("show 1 and true\n", "W0203", "E0203"),
+        ("if {k: 1}:\n    print(1)\n", "W0203", "E0203"),
+        ("show abs(true)\n", "W0207", "E0207"),
+        ("show sum({k: 1})\n", "W0207", "E0207"),
+        ("show 1 +- \"a\"\n", "W0207", "E0207"),
+        ("r = {cost: 3 usd}\nshow r.cost + 1\n", "W0210", "E0210"),
+        ("rs = [{cost: 3 usd}, {cost: 4 usd}]\nshow sum(rs.cost) + 1\n", "W0210", "E0210"),
+        ("r = {cost: 3}\nshow r.price\n", "W0322", "E0322"),
+        ("world a:\n    r = {cost: 3}\n    y = r[\"price\"]\nshow a.y\n", "W0322", "E0322"),
+        ("n = 3\nshow n.price\n", "W0323", "E0323"),
+        ("show {k: 1}[0]\n", "W0324", "E0324"),
+        ("show true[0]\n", "W0324", "E0324"),
+        ("n = 4 usd\nshow n[0]\n", "W0324", "E0324"),
+        ("fn f(d: m) = d\nshow f(\"a\")\n", "W0217", "E0217"),
+        ("fn f(d) -> m = d\nshow f(true)\n", "W0217", "E0217"),
         ("show sqrt(4 usd)\n", "W0207", "E0207"),
         ("show round(1.234 usd, 2)\n", "W0207", "E0207"),
         ("fn f(x) = abs(x)\nworld a:\n    y = f(2 usd)\nshow a.y\n", "W0207", "E0207"),
@@ -1056,4 +1079,26 @@ fn floor_division_counts_so_it_has_no_unit() {
     let src = "a = 7 usd\nb = 2 usd\nshow a // b\nshow (a // b) * b + a % b\nshow (a // b) + 1\n";
     assert_eq!(ok(src), "3\n7 usd\n4\n");
     assert!(weltra_runtime::check::check(&weltra_syntax::parse(src).unwrap()).is_empty());
+}
+
+/// Next to a distribution, true and false count as 1 and 0, so the checker
+/// must accept a bool beside any number that may be one.
+#[test]
+fn bools_and_records_that_work_are_not_warned_about() {
+    for src in [
+        "x = normal(5, 1)\nshow mean(true * x) > 0\n",
+        "x = normal(5, 1)\nshow mean((x > 5) * 2) > 0\n",
+        "x = normal(5 usd, 1 usd)\nshow mean(true * x) > 0 usd\n",
+        "fn f(b, x) = b * x\nshow mean(f(true, normal(5, 1))) > 0\n",
+        "show len({k: 1})\nshow contains({k: 1}, \"k\")\n",
+        "for k in {a: 1, b: 2}:\n    print(k)\n",
+        "show true and 1 < 2\nshow not contains([1], 2)\n",
+        "show {k: 1} == {k: 1}\nshow true == true\n",
+        "fn cost(r) = r.price * r.n\nshow cost({price: 3 usd, n: 2}) + 1 usd\n",
+        "rs = [{a: 1}, {b: 2}]\nshow rs[0].a\n",
+    ] {
+        ok(src);
+        let found = weltra_runtime::check::check(&weltra_syntax::parse(src).unwrap());
+        assert!(found.is_empty(), "{src}\n{found:?}");
+    }
 }
