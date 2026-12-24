@@ -17,6 +17,8 @@ use weltra_syntax::{Diagnostic, Span};
 
 #[derive(Default)]
 struct Names {
+    /// also visit the clauses of queries
+    clauses: bool,
     defined: HashSet<String>,
     uses: Vec<(String, weltra_syntax::Span)>,
     /// expressions the program evaluates inside a named world:
@@ -60,7 +62,15 @@ impl Names {
             }
             // Names inside the clauses are mostly row fields, unknown until run
             // time; only the source is checked.
-            ExprKind::Query(q) => self.expr(&q.source),
+            ExprKind::Query(q) => {
+                self.expr(&q.source);
+                if self.clauses {
+                    q.filter.iter().for_each(|x| self.expr(x));
+                    q.select.iter().for_each(|(_, x)| self.expr(x));
+                    q.order_by.iter().for_each(|(x, _)| self.expr(x));
+                    q.limit.iter().for_each(|x| self.expr(x));
+                }
+            }
             ExprKind::Binary(_, a, b) | ExprKind::And(a, b) | ExprKind::Or(a, b) | ExprKind::Index(a, b) => {
                 self.expr(a);
                 self.expr(b);
@@ -1557,30 +1567,42 @@ impl Units {
         // what the parent world reads, so it has the units it has there and
         // any warning was already given (warnings are kept once per place).
         // Checking every inherited definition in every world made a long
-        // chain of worlds quadratic. A definition that calls a function is
-        // checked in every world, since a function's body is not followed
-        // here.
+        // chain of worlds quadratic. Function bodies count too, because a
+        // function called from a world reads that world's names.
         let mut readers: HashMap<String, Vec<String>> = HashMap::new();
-        let mut calls_fn: HashSet<String> = HashSet::new();
         {
-            let fns: HashSet<&String> = self.fns.keys().collect();
-            let mut note = |reader: &str, e: &Expr| {
-                let mut ids = Vec::new();
-                weltra_syntax::ast::free_idents(e, &mut ids);
-                for i in ids {
-                    if fns.contains(&i) {
-                        calls_fn.insert(reader.to_string());
-                    }
-                    readers.entry(i).or_default().push(reader.to_string());
+            let mut note = |reader: &str, names: Names| {
+                let used: HashSet<String> = names.uses.into_iter().map(|(n, _)| n).collect();
+                for n in used {
+                    readers.entry(n).or_default().push(reader.to_string());
                 }
+            };
+            let all = |e: &Expr| {
+                let mut names = Names {
+                    clauses: true,
+                    ..Names::default()
+                };
+                names.expr(e);
+                names
             };
             for info in self.worlds.values() {
                 for (name, (e, _)) in &info.defs {
-                    note(name, e);
+                    note(name, all(e));
                 }
             }
             for (name, e) in &self.metrics {
-                note(name, e);
+                note(name, all(e));
+            }
+            for (name, e) in &self.globals {
+                note(name, all(e));
+            }
+            for (name, f) in &self.fns {
+                let mut names = Names {
+                    clauses: true,
+                    ..Names::default()
+                };
+                names.func(f);
+                note(name, names);
             }
         }
         for w in self.order.clone() {
@@ -1601,7 +1623,6 @@ impl Units {
                         }
                     }
                 }
-                seen.extend(calls_fn.iter().cloned());
                 names.extend(
                     seen.into_iter()
                         .filter(|n| !self.metrics.contains_key(n) && self.find_def(Some(w.clone()), n).is_some()),

@@ -11,16 +11,23 @@
     stack in every command. At most 4,096 operators, calls, fields and
     indexes may now be chained along one path through a statement (E0104,
     the nesting error).
-  - `weltra check` was cubic in the length of a chain of derived worlds
-    (400 worlds took 6 s): each inherited name was looked up by walking
+  - `weltra check` slowed sharply with the length of a chain of derived
+    worlds (400 worlds took 4 s, 800 took 44 s): each inherited name was looked up by walking
     the chain, and every inherited definition was re-checked in every
     world. It now caches where names are defined and checks each world for
-    its own definitions and those that read them: 1,600 worlds take 31 ms,
-    20,000 take 0.5 s. Type inference got the same lookup cache.
-  - Running a program with 200,000 worlds took hours: finding a world by
+    its own definitions and those that read them, directly or through
+    functions, metrics and other definitions: 20,000 worlds take about 1 s.
+    Type inference got the same lookup cache.
+  - Running a program with 200,000 worlds did not finish in 300 s: finding a world by
     name scanned every world, and a world's semantic id looked each name
     up again. Worlds are now indexed by name and the id is computed in one
-    walk (the ids are unchanged): 200,000 worlds run in 3.5 s.
+    walk (the ids are unchanged): 200,000 worlds run in about 3 s.
+  The first version of the faster checker missed some unit warnings: it did
+  not notice an override that reaches an inherited definition through a
+  function's body. That is fixed. The old and new checkers were then compared
+  on about 35,000 generated programs: warnings are the same except in some
+  programs with circular definitions, which may now get different unit
+  warnings, and what programs print and record is the same in all of them.
   `weltra check --json`, `--signatures` and `weltra doc` still grow with
   worlds times names, because they list every world's inherited
   definitions.

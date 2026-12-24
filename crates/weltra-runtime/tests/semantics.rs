@@ -909,3 +909,34 @@ fn a_long_chain_of_worlds_is_checked_in_reasonable_time() {
     assert!(codes.contains(&"W0210"), "{codes:?}");
     assert!(codes.contains(&"W0313"), "{codes:?}");
 }
+
+#[test]
+fn an_override_is_checked_through_functions_and_inherited_names() {
+    // `total` is inherited and does not read `rate`; it reads `cost`, which
+    // calls a function whose body reads `rate`
+    for f in [
+        "fn f(p) = p + rate\n",
+        "f = p => p + rate\n",
+        "fn f(p):\n    q = rate\n    return p + q\n",
+        "fn g(p) = p + rate\nfn f(p) = g(p)\n",
+    ] {
+        let src = format!(
+            "{f}world a:\n    rate = 1 usd\n    cost = f(2 usd)\n    total = cost + 3 usd\n\
+             world b from a:\n    other = 1\n\
+             world c from b:\n    rate = 1 eur\n"
+        );
+        let found = weltra_runtime::check::check(&weltra_syntax::parse(&src).unwrap());
+        assert!(
+            found
+                .iter()
+                .any(|d| d.code == "W0210" && d.message.contains("world `c`")),
+            "{src}\n{found:?}"
+        );
+    }
+    // the units of `cost` change in `c`, so the sum in `total` is wrong there
+    let src = "fn f(p) = p * rate\nworld a:\n    rate = 1\n    cost = f(2 usd)\n    total = cost + 3 usd\n\
+               world b from a:\n    rate = 1 eur\n";
+    let found = weltra_runtime::check::check(&weltra_syntax::parse(src).unwrap());
+    let sum = found.iter().find(|d| d.code == "W0210").expect("the sum in `total`");
+    assert_eq!(sum.span.unwrap().line, 5, "{found:?}");
+}
