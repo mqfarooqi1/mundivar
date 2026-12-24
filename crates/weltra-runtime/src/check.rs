@@ -326,6 +326,74 @@ fn combine(a: &Unit, b: &Unit, sign: i32) -> Unit {
     norm(&all, 1)
 }
 
+/// What a builtin's argument must be, for the builtins that refuse some kind
+/// of value whatever the other arguments are.
+#[derive(Clone, Copy, PartialEq)]
+enum Needs {
+    /// a number without a unit
+    Plain,
+    /// a number or distribution
+    Number,
+    List,
+    ListOrStr,
+    /// a list or a distribution
+    ListOrDist,
+    Dist,
+    Str,
+    Record,
+    Bool,
+}
+
+impl Needs {
+    fn text(self) -> &'static str {
+        match self {
+            Needs::Plain => "a plain number",
+            Needs::Number => "a number",
+            Needs::List => "a list",
+            Needs::ListOrStr => "a list or string",
+            Needs::ListOrDist => "a list or a distribution",
+            Needs::Dist => "a distribution",
+            Needs::Str => "a string",
+            Needs::Record => "a record",
+            Needs::Bool => "a comparison or true/false",
+        }
+    }
+
+    /// Is a value like this certainly refused? (`Num` may be a distribution.)
+    fn refuses(self, u: &U) -> bool {
+        match u {
+            U::Other => false,
+            U::Num(unit) => match self {
+                Needs::Plain => !unit.is_empty(),
+                Needs::Number | Needs::ListOrDist | Needs::Dist => false,
+                _ => true,
+            },
+            U::Str => !matches!(self, Needs::Str | Needs::ListOrStr),
+            U::List(_) => !matches!(self, Needs::List | Needs::ListOrStr | Needs::ListOrDist),
+        }
+    }
+}
+
+/// What argument `i` of builtin `n`, called with `given` arguments, must be
+/// (E0207 otherwise). The test `builtin_needs_match_the_interpreter` runs
+/// every entry.
+fn builtin_needs(n: &str, i: usize, given: usize) -> Option<Needs> {
+    Some(match (n, i) {
+        ("abs" | "sqrt" | "floor" | "ceil" | "round" | "seed", 0) | ("range", _) => Needs::Plain,
+        ("quantile", 1) | ("correlate", 2) => Needs::Plain,
+        ("normal" | "uniform" | "triangular" | "corr", _) => Needs::Number,
+        ("sum" | "sort" | "reverse" | "map" | "filter" | "reduce" | "push" | "join", 0) => Needs::List,
+        ("min" | "max", 0) if given == 1 => Needs::List,
+        ("len" | "contains", 0) => Needs::ListOrStr,
+        ("mean" | "sd" | "quantile", 0) => Needs::ListOrDist,
+        ("samples", 0) => Needs::Dist,
+        ("join", 1) => Needs::Str,
+        ("keys" | "values", 0) => Needs::Record,
+        ("prob", 0) => Needs::Bool,
+        _ => return None,
+    })
+}
+
 /// The type error a binary operator certainly raises on these operands:
 /// arithmetic needs numbers (`+` also joins two strings or two lists), and
 /// ordering needs two numbers or two strings.
@@ -1151,10 +1219,10 @@ impl Units {
                         return U::Other;
                     }
                     if matches!(n.as_str(), "map" | "filter" | "reduce") && self.is_builtin(ctx, n) {
-                        return self.higher_order(n, args, ctx);
+                        return self.higher_order(n, args, e.span, ctx);
                     }
                 }
-                let us: Vec<U> = args.iter().map(|a| self.infer(a, ctx)).collect();
+                let mut us: Vec<U> = args.iter().map(|a| self.infer(a, ctx)).collect();
                 let ExprKind::Ident(n) = &f.kind else {
                     self.infer(f, ctx);
                     return U::Other;
@@ -1170,6 +1238,9 @@ impl Units {
                     return self.call_fn(&def, us, ctx, &at);
                 }
                 if self.globals.contains_key(n) || self.assigned.contains(n) {
+                    return U::Other;
+                }
+                if !self.builtin_args_ok(n, &mut us, e.span, ctx) || !self.one_unit(n, args, &us, e.span, ctx) {
                     return U::Other;
                 }
                 match n.as_str() {
@@ -1192,10 +1263,9 @@ impl Units {
                         }
                         U::Num(unit.unwrap_or_default())
                     }
-                    "abs" | "round" | "floor" | "ceil" => match us.into_iter().next() {
-                        Some(u @ U::Num(_)) => u,
-                        _ => U::Other,
-                    },
+                    "abs" | "round" | "floor" | "ceil" | "sqrt" | "prob" | "int" | "float" => U::Num(Vec::new()),
+                    "range" => U::List(Box::new(U::Num(Vec::new()))),
+                    "str" | "join" | "type" => U::Str,
                     // a distribution's summaries keep its unit; a list's are its element unit
                     "mean" | "sd" | "quantile" | "sum" | "min" | "max" => match us.as_slice() {
                         [U::List(elem)] if matches!(**elem, U::Num(_)) => (**elem).clone(),
@@ -1303,8 +1373,123 @@ impl Units {
         false
     }
 
-    fn higher_order(&mut self, n: &str, args: &[Expr], ctx: &Ctx) -> U {
-        let us: Vec<U> = args.iter().map(|a| self.infer(a, ctx)).collect();
+    /// Warn about an argument that builtin `n` refuses whatever the others
+    /// are. While a signature is being inferred, a unit variable where a plain
+    /// number is needed becomes an equation instead.
+    fn builtin_args_ok(&mut self, n: &str, us: &mut [U], span: Span, ctx: &Ctx) -> bool {
+        let given = us.len();
+        for (i, u) in us.iter_mut().enumerate() {
+            if n == "sd" && matches!(u, U::List(e) if matches!(&**e, U::Num(x) if !x.is_empty() && !has_var(x))) {
+                let msg = "`sd` of a list needs plain numbers, but these have a unit".to_string();
+                let hint = "take the numbers out first, e.g. `sd(map(xs, x => magnitude(x)))`; this fails with E0207 when it runs";
+                self.type_warn("W0207", span, msg, ctx, hint);
+                return false;
+            }
+            let Some(needs) = builtin_needs(n, i, given) else {
+                if matches!(n, "min" | "max") && given > 1 && matches!(u, U::List(_)) {
+                    let msg = format!("`{n}` of several values cannot order a list");
+                    self.type_warn(
+                        "W0206",
+                        span,
+                        msg,
+                        ctx,
+                        "give one list, or several numbers; this fails with E0206 when it runs",
+                    );
+                    return false;
+                }
+                continue;
+            };
+            if !needs.refuses(u) {
+                continue;
+            }
+            if let (Some(eqs), U::Num(x)) = (self.inferring.as_mut(), &*u) {
+                if has_var(x) {
+                    // a parameter of unknown type is held as a number with an
+                    // unknown unit, so it may still be a list or a string
+                    if needs == Needs::Plain {
+                        eqs.push((x.clone(), Vec::new()));
+                        *u = U::Num(Vec::new());
+                    }
+                    continue;
+                }
+            }
+            let found = match &*u {
+                U::Num(x) if !x.is_empty() => format!("a quantity in {}", unit_name(x)),
+                U::Num(_) => "a number".to_string(),
+                U::Str => "a string".to_string(),
+                _ => "a list".to_string(),
+            };
+            let msg = format!("`{n}` needs {}, but this is {found}", needs.text());
+            let hint = match &*u {
+                U::Num(x) if needs == Needs::Plain && !x.is_empty() => {
+                    "take the number out with `magnitude(x)` and put the unit back after, e.g. `round(magnitude(x), 2) * 1 usd`; this fails with E0207 when it runs"
+                }
+                _ => "this fails with E0207 when it runs",
+            };
+            self.type_warn("W0207", span, msg, ctx, hint);
+            return false;
+        }
+        true
+    }
+
+    /// `sum`, `mean`, `min`, `max` and `sort` need values they can add or
+    /// order: warn about two in one call that they cannot, given as separate
+    /// arguments (`min`, `max`) or in a list written in the call.
+    fn one_unit(&mut self, n: &str, args: &[Expr], us: &[U], span: Span, ctx: &Ctx) -> bool {
+        let orders = matches!(n, "min" | "max" | "sort");
+        let values = match args {
+            [a] if orders || matches!(n, "sum" | "mean") => match &a.kind {
+                ExprKind::List(xs) => xs.iter().map(|x| self.infer(x, ctx)).collect(),
+                _ => return true,
+            },
+            [_, _, ..] if matches!(n, "min" | "max") => us.to_vec(),
+            _ => return true,
+        };
+        let mut known = values.iter().filter(|u| matches!(u, U::Num(_) | U::Str));
+        let Some(first) = known.next() else { return true };
+        for u in known {
+            let (code, msg, hint) = match (first, u) {
+                (U::Num(x), U::Num(y)) if x != y => {
+                    if self.inferring.is_some() && (has_var(x) || has_var(y)) {
+                        if let Some(eqs) = self.inferring.as_mut() {
+                            eqs.push((x.clone(), y.clone()));
+                        }
+                        continue;
+                    }
+                    let verb = if orders { "order" } else { "add" };
+                    let msg = format!("`{n}` would {verb} {} and {}", unit_name(x), unit_name(y));
+                    if orders && (x.is_empty() || y.is_empty()) {
+                        (
+                            "W0206",
+                            msg,
+                            "give every value the same unit; this fails with E0206 when it runs",
+                        )
+                    } else {
+                        (
+                            "W0210",
+                            msg,
+                            "give every value the same unit; this fails with E0210 when it runs",
+                        )
+                    }
+                }
+                (U::Num(_), U::Str) | (U::Str, U::Num(_)) if orders => (
+                    "W0206",
+                    format!("`{n}` cannot order a number and a string"),
+                    "this fails with E0206 when it runs",
+                ),
+                _ => continue,
+            };
+            self.warn(code, span, msg, ctx, hint);
+            return false;
+        }
+        true
+    }
+
+    fn higher_order(&mut self, n: &str, args: &[Expr], span: Span, ctx: &Ctx) -> U {
+        let mut us: Vec<U> = args.iter().map(|a| self.infer(a, ctx)).collect();
+        if !self.builtin_args_ok(n, &mut us, span, ctx) {
+            return U::Other;
+        }
         let elem = match us.first() {
             Some(U::List(e)) => (**e).clone(),
             _ => U::Other,
@@ -2232,6 +2417,52 @@ pub fn check(prog: &Program) -> Vec<Diagnostic> {
 mod tests {
     use super::*;
 
+    /// Every kind of value that `builtin_needs` refuses fails with E0207 when
+    /// the call runs, whatever the other arguments are.
+    #[test]
+    fn builtin_needs_match_the_interpreter() {
+        let kinds: [(U, &[&str]); 5] = [
+            (U::Num(Vec::new()), &["2", "0.5", "normal(5, 1)"]),
+            (U::Num(vec![("usd".into(), 1)]), &["(4 usd)", "normal(5 usd, 1 usd)"]),
+            (U::Str, &["\"ab\""]),
+            (U::List(Box::new(U::Other)), &["[4, 1]", "[4 usd]", "[\"a\"]", "[]"]),
+            (U::Other, &["true", "{k: 1}", "(p => p)"]),
+        ];
+        let all: Vec<&str> = kinds.iter().flat_map(|(_, v)| v.iter().copied()).collect();
+        let mut tried = 0;
+        for name in builtins::BUILTINS {
+            let (lo, hi) = builtins::arity_of(name).unwrap();
+            for given in lo.max(1)..=hi.min(3) {
+                for at in 0..given {
+                    let Some(needs) = builtin_needs(name, at, given) else {
+                        continue;
+                    };
+                    for (kind, values) in kinds.iter().filter(|(k, _)| needs.refuses(k)) {
+                        for value in *values {
+                            for other in &all {
+                                let args: Vec<&str> =
+                                    (0..given).map(|i| if i == at { *value } else { *other }).collect();
+                                let src = format!("x = {name}({})\n", args.join(", "));
+                                let code = crate::run_source(&src, 0).error.map(|e| e.code);
+                                // a range or a function checked before it may fail first
+                                let earlier = ["E0214", "E0320", "E0210"];
+                                assert!(
+                                    code == Some("E0207") || (given == 3 && code.is_some_and(|c| earlier.contains(&c))),
+                                    "{src}{kind:?}: {code:?}"
+                                );
+                                tried += 1;
+                                if given == 1 {
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        assert!(tried > 500, "{tried}");
+    }
+
     #[test]
     fn reports_undefined_and_bad_parent() {
         let p = weltra_syntax::parse("world b from a:\n    x = 1\nprint(y)\n").unwrap();
@@ -2310,8 +2541,10 @@ mod tests {
         assert!(codes(ok).is_empty(), "{:?}", codes(ok));
         // mixed lists, accumulators that change unit, and functions held in
         // locals are unknown rather than guessed
-        let unknown = "show sum([1 usd, 2 eur]) + 1 eur\nshow reduce([1 m], 1, (a, x) => a * x) + 1 eur\nfn f(xs):\n    g = x => x\n    return map(xs, g)\nshow f([1 usd])[0] + 1 eur\n";
+        let unknown = "fn total(xs) = sum(xs)\nshow total([1 usd, 2 eur]) + 1 eur\nshow reduce([1 m], 1, (a, x) => a * x) + 1 eur\nfn f(xs):\n    g = x => x\n    return map(xs, g)\nshow f([1 usd])[0] + 1 eur\n";
         assert!(codes(unknown).is_empty(), "{:?}", codes(unknown));
+        // written in the call itself, the clash is certain
+        assert_eq!(codes("show sum([1 usd, 2 eur]) + 1 eur\n"), vec!["W0210"]);
         // a redefined `map` is not the builtin
         assert!(codes("fn map(xs, f) = xs\nshow map([1 usd], x => x + 1 eur)\n").is_empty());
         assert_eq!(codes("show map([1 usd], x => x + 1 eur)\n"), vec!["W0210"]);

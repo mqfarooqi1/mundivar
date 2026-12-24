@@ -19,6 +19,14 @@
   never happens, and said nothing about the "unknown name" error (E0301)
   that does. W0301 now covers a name that only worlds define, read outside
   any world.
+- `weltra check` warns about builtin calls that always fail: a quantity where
+  a plain number is needed (`sqrt(4 usd)`, `round(1.234 usd, 2)`), a number
+  where a list is needed (`sum(3)`), and the like (W0207, predicting E0207).
+  It also warns when `sum`, `mean`, `min`, `max` or `sort` is given values
+  whose units differ, as in `sum([1 usd, 2 eur])` (W0210, W0206). A test runs
+  each refused kind of argument and expects the predicted error. It now
+  knows the result type of `sqrt`, `range`, `str` and others, so mistakes
+  made with their results are found too.
 - `a // b` of two quantities is a plain number: `(7 usd) // (2 usd)` is `3`,
   not `3 usd`.
 

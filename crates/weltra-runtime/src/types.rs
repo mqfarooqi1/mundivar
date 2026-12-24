@@ -837,10 +837,12 @@ impl<'a> Infer<'a> {
         let arg = |i: usize| args.get(i).cloned().unwrap_or(Ty::Any);
         match name {
             "print" | "write_file" | "seed" => Ty::None,
-            "len" | "abs" | "sqrt" | "floor" | "ceil" | "round" | "magnitude" | "sd" | "prob" | "quantile"
-            | "normal" | "uniform" | "triangular" | "lognormal" | "random" | "int" | "float" | "correlate" | "corr" => {
+            "abs" | "sqrt" | "floor" | "ceil" | "round" => {
+                self.fit(&arg(0), &Ty::Num);
                 Ty::Num
             }
+            "len" | "magnitude" | "sd" | "prob" | "quantile" | "normal" | "uniform" | "triangular" | "lognormal"
+            | "random" | "int" | "float" | "correlate" | "corr" => Ty::Num,
             "sum" | "mean" => {
                 if args.len() == 1 {
                     self.fit(&args[0], &Ty::List(Box::new(Ty::Num)));
@@ -1280,6 +1282,7 @@ mod tests {
                 "fn total(xs: list[num]) -> 1",
             ]
         );
+        assert_eq!(sigs("fn size(x) = abs(x)\n"), ["fn size(x: 1) -> 1"]);
     }
 
     #[test]
