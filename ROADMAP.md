@@ -107,7 +107,9 @@ Weltra 1.0 is done when all of these hold:
 - ~~Freeze the specification; compatibility promise for 1.x~~ (done in
   1.0.0-rc.1: COMPATIBILITY.md, ADR 0007).
 - Release builds; public repository and website (owner's go-ahead).
-- Extend the literature survey to the tools it skipped (@RISK, Crystal Ball,
-  Excel scenarios, Modelica, stochastic programming) and run Analytica and
-  Vensim on Weltra's examples rather than reading their documentation
-  (RESEARCH_AND_PRIOR_ART.md §17); update NOVELTY_ASSESSMENT.md.
+- ~~Extend the literature survey to the tools it skipped~~ (done 2026-12-25:
+  @RISK, Crystal Ball, Excel scenarios, Modelica, stochastic programming; it
+  moved scenario inheritance to prior art).
+- Run Analytica and Vensim on Weltra's examples rather than reading their
+  documentation; look at business planning products
+  (RESEARCH_AND_PRIOR_ART.md §17).

@@ -198,11 +198,14 @@ programming language") for writing and combining distributions, explicitly
 not an inference language — the same niche as Weltra's `+-` and
 distribution builtins.
 
-What none of these was found to offer, from the documentation read:
-scenarios as first-class values that inherit from each other, a comparison
-that reports which changed definitions a result actually read, Shapley
-attribution of a difference to changed definitions, or per-scenario effect
-permissions. The survey read documentation, not the products themselves.
+What none of these was found to offer, from the documentation read: a
+comparison that reports which changed definitions a result actually read,
+Shapley attribution of a difference to changed definitions, or per-scenario
+effect permissions. The survey read documentation, not the products
+themselves.
+
+Correction, 2026-12-25: this list also named scenarios that inherit from each
+other. Other modelling tools do offer that; see §17.
 
 ## 13. Variation and multiverse analysis
 
@@ -269,12 +272,83 @@ Analyzing Provenance of Scripts." IPAW 2014, LNCS, Springer. DOI
 scripts without changing them, and diffs provenance between runs; compare
 `weltra replay` and the evidence log.
 
-## 17. What the survey did not cover
+## 17. Scenario inheritance and the tools first skipped (survey, 2026-12-25)
 
-Commercial Monte Carlo spreadsheet add-ins (@RISK, Crystal Ball), Excel's
-Scenario Manager and data tables, Modelica, and stochastic programming
-extensions of algebraic modelling languages were not examined. No product was
-installed or run; all statements about tools come from their documentation.
+The first survey left out the tools below. Vendor pages marked **[read]** were
+opened and read on 2026-12-25; no product was installed or run.
+
+**Scenario inheritance is prior art.** Three products document scenarios that
+form a hierarchy, where a child holds only its differences and a later change
+to the parent reaches the child:
+
+- **WEAP** (Stockholm Environment Institute), water planning [read: "Scenario
+  Inheritance", weap.sei.org]. A scenario inherits default *expressions* from
+  its parent and overrides them for chosen branches and variables, to any
+  number of levels; editing the parent edits the family. This is very close to
+  Weltra's worlds of definitions. **LEAP**, from the same institute, describes
+  a search order for inherited expressions that includes several parents
+  [read: "Understanding Expression Inheritance", LEAP help].
+- **Oracle Strategic Modeling** [read: "Performing What-If Analysis with
+  Scenarios"]. A scenario inherits accounts, input values and forecast methods
+  from one or more others, searched in order.
+- **Bentley SewerCAD** [read: "Base and Child Scenarios"]. A child keeps a
+  dynamic link to its parent and can override values for some elements.
+
+**@RISK** (Lumivero, formerly Palisade) [read: "RiskSimtable", "Sampling
+Settings", "Reproducibility"]. `RiskSimtable` gives a value for each of
+several simulations, and the simulations can all use one seed, which the
+documentation recommends for isolating the variation between two simulations.
+So **common random numbers across scenarios are a documented setting** there.
+
+**Oracle Crystal Ball** [read: Decision Table and Scenario Analysis pages, run
+preferences, glossary]. The Decision Table tool runs one simulation for each
+tested value of one or two decision variables; the Scenario Analysis tool
+matches forecast values with the assumption values that produced them; a run
+can reuse the same sequence of random numbers; sensitivity of a forecast to
+its assumptions is computed.
+
+**Excel Scenario Manager** [read: Microsoft Support]. A scenario is a named set
+of up to 32 input values that Excel substitutes into the sheet; a summary
+report puts the scenarios side by side. The page describes no inheritance
+between scenarios.
+
+**Modelica** [read: language specification 3.6, chapters 4, 7 and 19]. A model
+extends another and modifies chosen declarations, so variants of a model by
+inheritance and override are part of a published modelling language. `Real` has
+a `unit` attribute with a defined syntax. Whether and how tools check units
+was not established.
+
+**Stochastic programming.** Valente, Mitra, Sadki, Fourer, "Extending Algebraic
+Modelling Languages for Stochastic Programming", INFORMS Journal on Computing
+21(1), 2009, pp. 107–122, DOI 10.1287/ijoc.1080.0282 [verified] extends AMPL
+with scenarios for two-stage and multistage problems. Scenarios there are the
+possible outcomes inside one optimisation, not alternative models to compare.
+
+**Attribution between two states.** Budhathoki, Michailidis, Janzing,
+"Explaining the root causes of unit-level changes", arXiv:2206.12986, 2022, and
+Kwon, Lee, Pouliot, "Group Shapley Value and Counterfactual Simulations in a
+Structural Model", arXiv:2410.06875, 2024 [indexed: abstracts] both use Shapley
+values to attribute the change between two states to its inputs; the second
+compares two sets of model parameters. **Shapley attribution of the difference
+between two scenarios is therefore prior art as a method.** No modelling tool
+or language that builds it in was found.
+
+**Analytica and units.** Its documentation says that the units of a
+user-defined function are "not used in any calculation" [read: User-Defined
+Functions], which suggests that units there are labels. A search of its
+documentation for "Shapley" returned no pages. Neither point was tested in
+the product.
+
+What the documentation read here was not found to describe: a comparison that
+reports which changed definitions a result actually read, or per-scenario
+effect permissions.
+
+### Still not covered
+
+Business planning products (Anaplan, Pigment, Quantrix, IBM Planning
+Analytics, Cube) were not examined; several advertise explanations of the
+variance between scenarios, so they are the most likely place to find closer
+prior art. No product in this survey was installed or run.
 
 ## Naming
 

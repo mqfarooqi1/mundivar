@@ -8,11 +8,14 @@ Weltra is the first language of its kind.
 | Feature | Prior art |
 |---|---|
 | First-class worlds with inheritance | Warth et al., *Worlds*, ECOOP 2011 |
+| Named scenarios that inherit definitions from a parent and override some | WEAP and LEAP; Oracle Strategic Modeling; Bentley SewerCAD |
+| Variants of a model by inheritance and modification | Modelica |
 | Context-dependent variation | Context-oriented programming (Hirschfeld et al. 2008) |
 | Lazy definitions re-evaluated per scenario | Spreadsheets and their scenario managers |
 | Recording what a result was derived from | Database provenance and lineage (Green et al. 2007; Widom 2005) |
 | Reusing results whose inputs did not change | Incremental computation (Adapton 2014; self-adjusting computation; build systems) |
 | Shapley decomposition of a change | Shapley 1953; Shorrocks 2013; SHAP (Lundberg & Lee 2017) |
+| Shapley attribution of the change between two sets of inputs | Budhathoki et al. 2022; Kwon et al. 2024 |
 | do-style intervention | Pearl's do-operator |
 | Effect tracking | Effect systems such as Koka |
 | Content-derived identity | Unison, Git, content-addressed storage |
@@ -26,7 +29,7 @@ Weltra is the first language of its kind.
 | Running alternatives together and explaining their differences | Variational execution (Meinicke et al. 2016, 2018); multiverse analysis (Boba, 2021) |
 | Possible worlds as a data model | Probabilistic databases (MayBMS) |
 | What-if questions answered by replay with provenance | Mahif (Campbell et al. 2022) |
-| Common random numbers when comparing alternatives | Standard simulation practice (e.g. Law) |
+| Common random numbers when comparing alternatives | Standard simulation practice (e.g. Law); a documented setting in @RISK |
 | Query expressions in a general language | LINQ, dplyr, PRQL |
 | Indentation-defined blocks | Landin's off-side rule; Python, Haskell |
 | One-at-a-time sensitivity tables | Decision analysis ("tornado" diagrams) |
@@ -36,12 +39,14 @@ Weltra is the first language of its kind.
 The **combination** in one small language, with these as core statements
 rather than libraries:
 
-1. worlds of lazy definitions + `compare` that reports *changed inputs that
-   the result actually read* (dynamic dependencies), not a textual diff;
+1. `compare` that reports *changed inputs that the result actually read*
+   (dynamic dependencies), not a textual diff. The worlds it compares, named
+   definitions that inherit and override, are prior art (WEAP);
 2. per-world **effect permissions** that make hypothetical evaluation safe by
    default;
-3. Shapley attribution over **world definitions**, with exact/sampled method
-   and the "not causal" disclaimer emitted by the runtime;
+3. Shapley attribution over **world definitions** as a language statement,
+   with exact/sampled method and the "not causal" disclaimer emitted by the
+   runtime. The method is prior art; building it in is what was not found;
 4. evidence that separates **recorded** from **inferred** facts and labels
    checks `runtime_validated`, never `proven`;
 5. a semantic world identity separate from names, execution and cache keys.
@@ -58,13 +63,22 @@ narrower: unit checking **per world** (an override in a child world is
 checked against inherited formulas), with each static warning tested to
 predict the error the program raises.
 
+Scenario inheritance was part of point 1 before the survey of 2026-12-25;
+WEAP, LEAP, Oracle Strategic Modeling and Bentley SewerCAD all document it.
+
 ## Evidence status
 
+- A second documentation survey on 2026-12-25 covered the tools the first one
+  skipped (@RISK, Crystal Ball, Excel scenarios, Modelica, stochastic
+  programming) and found scenario inheritance in tools neither had listed.
+  Both surveys moved claimed points to prior art, so another may do the same.
+  Business planning products (Anaplan, Pigment, Quantrix, IBM Planning
+  Analytics, Cube) remain unexamined and are the likeliest place for it.
 - A documentation-level survey of scenario-modelling and uncertainty tools
   (Analytica, Causal, Vensim, Stella, AIMMS, GAMS, Squiggle) and of related
   research (variational execution, multiverse analysis, Uncertain<T>,
   probabilistic databases, historical what-if queries, provenance calculi)
-  was done on 2026-12-16; see RESEARCH_AND_PRIOR_ART.md §12–17 for what it
+  was done on 2026-12-16; see RESEARCH_AND_PRIOR_ART.md §12–16 for what it
   read and what it did not cover. It moved one claimed point (units with
   uncertainty) to prior art and found close precedents for others. The
   honest claim remains: *Weltra is an integration of known ideas whose
@@ -77,9 +91,8 @@ predict the error the program raises.
 
 - Finding a language or DSL with first-class scenario comparison plus
   attribution → reclassify point 3 as prior art.
-- Finding that Analytica, @RISK or a similar tool derives scenarios from one
-  another and reports which changed inputs a result read → reclassify
-  point 1.
-- Running the tools named in §12 instead of reading their documentation.
+- Finding a tool, a business planning product for example, that reports which
+  changed inputs a result read → reclassify point 1.
+- Running the tools named in §12 and §17 instead of reading their documentation.
 - A formal semantics with mechanised proofs of the invariants in
   WORLD_ALGEBRA.md → those could then be called proven.

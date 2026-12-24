@@ -46,6 +46,11 @@
   arithmetic on a list, record or string beside a value it knows nothing
   about (`p * [1, 1]`), a right side of `and` or `or` that is not true or
   false, and `sum` or `mean` of values that are not numbers.
+- Second literature survey (RESEARCH_AND_PRIOR_ART.md §17). Scenarios that
+  inherit from a parent are prior art (WEAP, LEAP, Oracle Strategic Modeling,
+  Bentley SewerCAD), and so is Shapley attribution between two sets of inputs.
+  The earlier survey said no tool offered the first; it is corrected, and
+  NOVELTY_ASSESSMENT.md and the website claim less.
 - `sum` takes an optional start: `sum(xs, 0 usd)`. The sum of an empty list
   is a plain `0`, so `sum(filter(costs, c => c > 9 usd)) + 1 usd` failed
   with E0210 only when nothing matched, which `weltra check` cannot foresee.
