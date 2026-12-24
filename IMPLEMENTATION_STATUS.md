@@ -52,9 +52,13 @@ sessions: read it first.
 Totals at last run: 175 tests passing, 0 failing; `cargo clippy --all-targets`
 reports no warnings; `cargo fmt` clean; no `unsafe` code.
 
-Platforms: built and tested on Windows only. On 2026-12-25 clippy, which
-type-checks but does not link or run, passed for Linux and macOS on x86-64 and
-ARM64. The CI and release workflows have not been run.
+Platforms: the CI workflow ran once, on 5a5bed9 (run 51599156574). Every test
+passed on Linux and macOS, and with Rust 1.75; the playground built. On Windows
+one golden test failed, because that checkout gave the `.wlt` files CRLF line
+endings and the recorded byte offsets assume LF. `.gitattributes` now fixes
+the line endings; the whole suite passes on Windows in a fresh clone with
+`core.autocrlf=true`. CI has not been run again since. The release workflow has
+not been run.
 
 ## Build
 

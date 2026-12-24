@@ -1,0 +1,3 @@
+# Weltra sources are checked out with LF everywhere: `weltra check --json`
+# reports byte offsets, so CRLF would change the recorded outputs.
+*.wlt text eol=lf
