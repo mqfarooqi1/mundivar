@@ -179,7 +179,8 @@ pub fn binop(op: BinOp, a: &Value, b: &Value, span: Span) -> R<Value> {
                         span,
                     );
                 }
-                if op.is_comparison() {
+                // a floor division says how many times one goes into the other
+                if op.is_comparison() || op == BinOp::FloorDiv {
                     Vec::new()
                 } else {
                     ua

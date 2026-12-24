@@ -292,6 +292,58 @@ pub struct Scope {
 
 pub type Env = Rc<Scope>;
 
+impl Value {
+    /// Equal, or the same written function made in two worlds: that is not a
+    /// changed input, though a name it reads may be.
+    pub fn same_input(&self, other: &Value) -> bool {
+        match (self.plain(), other.plain()) {
+            (Value::Func(a), Value::Func(b)) => Rc::ptr_eq(&a.def, &b.def),
+            (Value::List(a), Value::List(b)) => {
+                a.len() == b.len() && a.iter().zip(b.iter()).all(|(x, y)| x.same_input(y))
+            }
+            (Value::Record(a), Value::Record(b)) => {
+                a.len() == b.len()
+                    && a.iter()
+                        .zip(b.iter())
+                        .all(|((ka, x), (kb, y))| ka == kb && x.same_input(y))
+            }
+            (a, b) => a.equals(b),
+        }
+    }
+
+    /// Does this value hold a function that looks names up in a world?
+    pub fn reads_a_world(&self) -> bool {
+        fn value(v: &Value, seen: &mut Vec<*const Scope>) -> bool {
+            match v {
+                Value::Func(c) => scope(&c.env, seen),
+                Value::List(xs) => xs.iter().any(|x| value(x, seen)),
+                Value::Record(fs) => fs.values().any(|x| value(x, seen)),
+                Value::Tracked(_) => value(v.plain(), seen),
+                _ => false,
+            }
+        }
+        // the root scope belongs to the whole program, not to a world
+        fn scope(env: &Env, seen: &mut Vec<*const Scope>) -> bool {
+            let mut cur = env;
+            while let Some(parent) = &cur.parent {
+                if cur.world.is_some() {
+                    return true;
+                }
+                if seen.contains(&Rc::as_ptr(cur)) {
+                    return false;
+                }
+                seen.push(Rc::as_ptr(cur));
+                if cur.vars.borrow().values().any(|v| value(v, seen)) {
+                    return true;
+                }
+                cur = parent;
+            }
+            false
+        }
+        value(self, &mut Vec::new())
+    }
+}
+
 impl Scope {
     pub fn root() -> Env {
         Rc::new(Scope {

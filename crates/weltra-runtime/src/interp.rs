@@ -1342,7 +1342,9 @@ impl Interp {
     }
 
     /// Re-use an ancestor's cached result when every definition it depended
-    /// on resolves identically from `w`.
+    /// on resolves identically from `w`. A function made in the ancestor
+    /// reads names there when it is called, which its recorded dependencies
+    /// do not show, so a value holding one is made again in `w`.
     fn try_inherit(&self, w: usize, name: &str, def: Option<usize>) -> Option<(Value, Rc<Recorder>)> {
         let wname = self.worlds[w].name();
         let mut p = self.worlds[w].parent;
@@ -1350,6 +1352,7 @@ impl Interp {
             if let Some(e) = self.cache.get(&(pw, name.to_string(), Some(pw))) {
                 let valid = e.def == def
                     && e.rec.is_repeatable()
+                    && !e.value.reads_a_world()
                     && e.rec
                         .deps
                         .iter()
@@ -1649,7 +1652,7 @@ impl Interp {
                 let a = self.world_value(base_w, n, span)?;
                 let b = self.world_value(*w, n, span)?;
                 let differs = match (&a, &b) {
-                    (Some(x), Some(y)) => !x.equals(y),
+                    (Some(x), Some(y)) => !x.same_input(y),
                     (None, None) => false,
                     _ => true,
                 };

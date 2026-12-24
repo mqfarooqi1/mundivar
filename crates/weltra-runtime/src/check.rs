@@ -21,6 +21,13 @@ struct Names {
     clauses: bool,
     defined: HashSet<String>,
     uses: Vec<(String, weltra_syntax::Span)>,
+    /// how many enclosing constructs evaluate the current expression inside a
+    /// world (a world's items, a metric, `e at w`, a compared target)
+    in_world: usize,
+    /// names defined outside every world, so visible everywhere
+    outside: HashSet<String>,
+    /// uses that cannot see a world's names
+    uses_outside: Vec<(String, weltra_syntax::Span)>,
     /// expressions the program evaluates inside a named world:
     /// `e at w`, `w.m`, and the targets of `compare`, `explain … from … to`
     /// and `sensitivity` (the world name may turn out not to be a world)
@@ -28,9 +35,26 @@ struct Names {
 }
 
 impl Names {
+    fn define(&mut self, name: &str) {
+        self.defined.insert(name.to_string());
+        self.outside.insert(name.to_string());
+    }
+
+    /// Visit an expression that is evaluated inside a world.
+    fn world_expr(&mut self, e: &Expr) {
+        self.in_world += 1;
+        self.expr(e);
+        self.in_world -= 1;
+    }
+
     fn expr(&mut self, e: &Expr) {
         match &e.kind {
-            ExprKind::Ident(n) => self.uses.push((n.clone(), e.span)),
+            ExprKind::Ident(n) => {
+                self.uses.push((n.clone(), e.span));
+                if self.in_world == 0 {
+                    self.uses_outside.push((n.clone(), e.span));
+                }
+            }
             ExprKind::List(xs) => xs.iter().for_each(|x| self.expr(x)),
             ExprKind::Record(fs) => fs.iter().for_each(|(_, x)| self.expr(x)),
             ExprKind::Field(a, n) => {
@@ -83,7 +107,7 @@ impl Names {
                 if let ExprKind::Ident(w) = &world.kind {
                     self.reads.push(((**expr).clone(), w.clone()));
                 }
-                self.expr(expr);
+                self.world_expr(expr);
                 self.expr(world);
             }
             ExprKind::Fork { base, items } => {
@@ -96,6 +120,7 @@ impl Names {
     }
 
     fn items(&mut self, items: &[WorldItem]) {
+        self.in_world += 1;
         for it in items {
             match it {
                 WorldItem::Bind { name, expr, .. } | WorldItem::Intervene { name, expr, .. } => {
@@ -106,13 +131,14 @@ impl Names {
                 WorldItem::Allow(..) => {}
             }
         }
+        self.in_world -= 1;
     }
 
     fn func(&mut self, f: &FnDef) {
         if let Some(n) = &f.name {
-            self.defined.insert(n.clone());
+            self.define(n);
         }
-        self.defined.extend(f.params.iter().cloned());
+        f.params.iter().for_each(|p| self.define(p));
         self.block(&f.body);
     }
 
@@ -134,7 +160,7 @@ impl Names {
             }
             StmtKind::ShowIn { value, .. } => self.expr(value),
             StmtKind::Assign { name, value } => {
-                self.defined.insert(name.clone());
+                self.define(name);
                 self.expr(value);
             }
             StmtKind::Fn(f) => self.func(f),
@@ -149,21 +175,21 @@ impl Names {
                 self.block(body);
             }
             StmtKind::For { var, iter, body } => {
-                self.defined.insert(var.clone());
+                self.define(var);
                 self.expr(iter);
                 self.block(body);
             }
             StmtKind::Break | StmtKind::Continue => {}
             StmtKind::World { name, items, .. } => {
-                self.defined.insert(name.clone());
+                self.define(name);
                 self.items(items);
             }
             StmtKind::Metric { name, expr } => {
-                self.defined.insert(name.clone());
-                self.expr(expr);
+                self.define(name);
+                self.world_expr(expr);
             }
             StmtKind::Group { name, .. } => {
-                self.defined.insert(name.clone());
+                self.define(name);
             }
             StmtKind::Compare { target, worlds } => {
                 for w in worlds {
@@ -171,7 +197,7 @@ impl Names {
                         self.reads.push((target.clone(), w.clone()));
                     }
                 }
-                self.expr(target);
+                self.world_expr(target);
                 worlds.iter().for_each(|w| self.expr(w));
             }
             StmtKind::ExplainChange { target, from, to, .. } => {
@@ -180,7 +206,7 @@ impl Names {
                         self.reads.push((target.clone(), w.clone()));
                     }
                 }
-                self.expr(target);
+                self.world_expr(target);
                 self.expr(from);
                 self.expr(to);
             }
@@ -189,7 +215,7 @@ impl Names {
                 if let ExprKind::Ident(w) = &world.kind {
                     self.reads.push((target.clone(), w.clone()));
                 }
-                self.expr(target);
+                self.world_expr(target);
                 self.expr(world);
                 by.iter().for_each(|b| self.expr(b));
             }
@@ -242,7 +268,12 @@ struct WorldInfo {
 
 #[derive(Clone, Default)]
 struct Ctx {
+    /// the world names are looked up in
     world: Option<String>,
+    /// The world a top-level function was called from. Its body does not see
+    /// that world's names (a function reads names where it was written), but
+    /// warnings about the body say which call they come from.
+    called_in: Option<String>,
     /// While evaluating a definition of `name` from world `D`, a reference
     /// to `name` itself reads the definition in `D`'s parent.
     shadow: Option<(String, Option<String>)>,
@@ -254,6 +285,24 @@ impl Ctx {
         Ctx {
             world: w,
             ..Ctx::default()
+        }
+    }
+
+    /// The context a function written at top level runs in when called here.
+    fn top_level_call(&self) -> Ctx {
+        Ctx {
+            called_in: self.called_in.clone().or_else(|| self.world.clone()),
+            ..Ctx::default()
+        }
+    }
+
+    /// The same place with other locals.
+    fn with_locals(&self, locals: HashMap<String, U>) -> Ctx {
+        Ctx {
+            world: self.world.clone(),
+            called_in: self.called_in.clone(),
+            shadow: self.shadow.clone(),
+            locals,
         }
     }
 }
@@ -655,7 +704,7 @@ impl Units {
         if !self.reported.insert((span.start, span.end)) {
             return;
         }
-        let at = match &ctx.world {
+        let at = match ctx.called_in.as_ref().or(ctx.world.as_ref()) {
             Some(w) => format!(" in world `{w}`"),
             None => String::new(),
         };
@@ -677,6 +726,9 @@ impl Units {
             }
         }
         if let Some(m) = self.metrics.get(name).cloned() {
+            if ctx.world.is_none() {
+                return U::Other; // E0302: a metric has a value only in a world
+            }
             return self.memoized((ctx.world.clone(), "#metric".into(), name.into()), |me| {
                 me.infer(&m, &Ctx::in_world(ctx.world.clone()))
             });
@@ -713,19 +765,21 @@ impl Units {
                 Ctx {
                     world: Some(w.to_string()),
                     shadow: Some((name.to_string(), parent)),
-                    locals: HashMap::new(),
+                    ..Ctx::default()
                 }
             };
             me.infer(&expr, &ctx)
         })
     }
 
+    /// Call a function written at top level.
     fn call_fn(&mut self, f: &FnDef, args: Vec<U>, ctx: &Ctx, at: &[Span]) -> U {
-        self.call_fn_with(f, args, ctx, HashMap::new(), at)
+        self.call_fn_with(f, args, &ctx.top_level_call(), HashMap::new(), at)
     }
 
     /// Follow `f`'s body with these argument units; `outer` are the locals a
-    /// lambda written inside a function can see.
+    /// lambda written inside a function can see, and `ctx` is where its names
+    /// are looked up.
     /// `at` holds the span of each argument, for warnings (may be empty).
     fn call_fn_with(&mut self, f: &FnDef, args: Vec<U>, ctx: &Ctx, outer: HashMap<String, U>, at: &[Span]) -> U {
         if self.depth >= 16 || args.len() != f.params.len() {
@@ -787,17 +841,10 @@ impl Units {
         let mut locals = outer;
         locals.extend(f.params.iter().cloned().zip(args));
         let r = match one_line_body(f) {
-            Some(body) => {
-                let inner = Ctx {
-                    world: ctx.world.clone(),
-                    shadow: None,
-                    locals,
-                };
-                self.infer(body, &inner)
-            }
+            Some(body) => self.infer(body, &ctx.with_locals(locals)),
             None => 'body: {
                 let mut returns = Vec::new();
-                self.fn_block(&f.body.stmts, &mut locals, ctx.world.clone(), &mut returns);
+                self.fn_block(&f.body.stmts, &mut locals, ctx, &mut returns);
                 let ends_in_return = matches!(f.body.stmts.last().map(|s| &s.kind), Some(StmtKind::Return(Some(_))));
                 // while inferring, returns that differ only by unit variables
                 // become equations rather than an unknown result
@@ -869,19 +916,9 @@ impl Units {
     /// Abstract execution of a function body. `locals` maps each local to its
     /// unit; a name that may hold different units on different paths becomes
     /// `Other`, and names assigned in a loop are `Other` throughout the loop.
-    fn fn_block(
-        &mut self,
-        stmts: &[Stmt],
-        locals: &mut HashMap<String, U>,
-        world: Option<String>,
-        returns: &mut Vec<U>,
-    ) {
+    fn fn_block(&mut self, stmts: &[Stmt], locals: &mut HashMap<String, U>, base: &Ctx, returns: &mut Vec<U>) {
         for s in stmts {
-            let ctx = Ctx {
-                world: world.clone(),
-                shadow: None,
-                locals: locals.clone(),
-            };
+            let ctx = base.with_locals(locals.clone());
             match &s.kind {
                 StmtKind::Assign { name, value } => {
                     let u = self.infer(value, &ctx);
@@ -905,10 +942,10 @@ impl Units {
                 StmtKind::If { cond, then, els } => {
                     self.condition(cond, &ctx, "a condition must be true or false");
                     let mut a = locals.clone();
-                    self.fn_block(&then.stmts, &mut a, world.clone(), returns);
+                    self.fn_block(&then.stmts, &mut a, base, returns);
                     let mut b = locals.clone();
                     if let Some(e) = els {
-                        self.fn_block(&e.stmts, &mut b, world.clone(), returns);
+                        self.fn_block(&e.stmts, &mut b, base, returns);
                     }
                     let keys: BTreeSet<String> = a.keys().chain(b.keys()).cloned().collect();
                     for k in keys {
@@ -921,21 +958,17 @@ impl Units {
                 }
                 StmtKind::While { cond, body } => {
                     self.widen(&body.stmts, locals);
-                    let ctx = Ctx {
-                        world: world.clone(),
-                        shadow: None,
-                        locals: locals.clone(),
-                    };
+                    let ctx = base.with_locals(locals.clone());
                     self.infer(cond, &ctx);
                     let mut inner = locals.clone();
-                    self.fn_block(&body.stmts, &mut inner, world.clone(), returns);
+                    self.fn_block(&body.stmts, &mut inner, base, returns);
                 }
                 StmtKind::For { var, iter, body } => {
                     self.loop_over(iter, &ctx);
                     locals.insert(var.clone(), U::Other);
                     self.widen(&body.stmts, locals);
                     let mut inner = locals.clone();
-                    self.fn_block(&body.stmts, &mut inner, world.clone(), returns);
+                    self.fn_block(&body.stmts, &mut inner, base, returns);
                 }
                 StmtKind::Fn(f) => {
                     if let Some(n) = &f.name {
@@ -1276,7 +1309,7 @@ impl Units {
             Some(U::List(e)) => (**e).clone(),
             _ => U::Other,
         };
-        let Some((def, outer)) = args.last().and_then(|f| self.fn_value(f, ctx)) else {
+        let Some((def, outer, place)) = args.last().and_then(|f| self.fn_value(f, ctx)) else {
             return if n == "filter" {
                 us.into_iter().next().unwrap_or(U::Other)
             } else {
@@ -1284,7 +1317,7 @@ impl Units {
             };
         };
         let at: Vec<Span> = vec![args[0].span; 3];
-        let call = |me: &mut Self, xs: Vec<U>| me.call_fn_with(&def, xs, ctx, outer.clone(), &at);
+        let call = |me: &mut Self, xs: Vec<U>| me.call_fn_with(&def, xs, &place, outer.clone(), &at);
         match (n, us.as_slice()) {
             ("map", [_, _]) => U::List(Box::new(call(self, vec![elem]))),
             ("filter", [list, _]) => {
@@ -1305,10 +1338,11 @@ impl Units {
     }
 
     /// The function an argument names: an inline lambda (which sees the
-    /// caller's locals), a `fn`, or a lambda assigned once at top level.
-    fn fn_value(&mut self, f: &Expr, ctx: &Ctx) -> Option<(FnDef, HashMap<String, U>)> {
+    /// caller's locals), a `fn`, or a lambda assigned once at top level; with
+    /// the locals it sees and the place its other names are looked up.
+    fn fn_value(&mut self, f: &Expr, ctx: &Ctx) -> Option<(FnDef, HashMap<String, U>, Ctx)> {
         match &f.kind {
-            ExprKind::Lambda(def) => Some(((**def).clone(), ctx.locals.clone())),
+            ExprKind::Lambda(def) => Some(((**def).clone(), ctx.locals.clone(), ctx.with_locals(HashMap::new()))),
             ExprKind::Ident(n) if !ctx.locals.contains_key(n) => {
                 if ctx
                     .world
@@ -1318,10 +1352,10 @@ impl Units {
                     return None;
                 }
                 if let Some(def) = self.fns.get(n) {
-                    return Some(((**def).clone(), HashMap::new()));
+                    return Some(((**def).clone(), HashMap::new(), ctx.top_level_call()));
                 }
                 match self.globals.get(n).map(|g| g.kind.clone()) {
-                    Some(ExprKind::Lambda(def)) => Some(((*def).clone(), HashMap::new())),
+                    Some(ExprKind::Lambda(def)) => Some(((*def).clone(), HashMap::new(), ctx.top_level_call())),
                     _ => None,
                 }
             }
@@ -1342,7 +1376,12 @@ impl Units {
                         if let Some(eqs) = self.inferring.as_mut() {
                             eqs.push((x.clone(), y.clone()));
                         }
-                        return if op.is_comparison() { U::Other } else { ua.clone() };
+                        return match op {
+                            // how many times one goes into the other
+                            BinOp::FloorDiv => U::Num(Vec::new()),
+                            _ if op.is_comparison() => U::Other,
+                            _ => ua.clone(),
+                        };
                     }
                     if x != y {
                         let verb = match op {
@@ -1364,6 +1403,8 @@ impl Units {
                 }
                 if op.is_comparison() {
                     U::Other
+                } else if op == BinOp::FloorDiv && (matches!(ua, U::Num(_)) || matches!(ub, U::Num(_))) {
+                    U::Num(Vec::new())
                 } else if matches!(ua, U::Num(_)) {
                     ua
                 } else {
@@ -1567,8 +1608,9 @@ impl Units {
         // what the parent world reads, so it has the units it has there and
         // any warning was already given (warnings are kept once per place).
         // Checking every inherited definition in every world made a long
-        // chain of worlds quadratic. Function bodies count too, because a
-        // function called from a world reads that world's names.
+        // chain of worlds quadratic. A lambda written in a definition counts
+        // as part of it; the body of a top-level function does not matter,
+        // since it cannot read a world's names.
         let mut readers: HashMap<String, Vec<String>> = HashMap::new();
         {
             let mut note = |reader: &str, names: Names| {
@@ -1592,17 +1634,6 @@ impl Units {
             }
             for (name, e) in &self.metrics {
                 note(name, all(e));
-            }
-            for (name, e) in &self.globals {
-                note(name, all(e));
-            }
-            for (name, f) in &self.fns {
-                let mut names = Names {
-                    clauses: true,
-                    ..Names::default()
-                };
-                names.func(f);
-                note(name, names);
             }
         }
         for w in self.order.clone() {
@@ -2170,6 +2201,27 @@ pub fn check(prog: &Program) -> Vec<Diagnostic> {
                 Some(*span),
             )
             .with_hint("define it, or check the spelling; this will fail when the line runs"),
+        );
+    }
+    // a name that only worlds define, read where no world is in sight: at top
+    // level, or in a function written there
+    for (name, span) in &n.uses_outside {
+        if n.outside.contains(name)
+            || !n.defined.contains(name)
+            || builtins::lookup(name).is_some()
+            || !seen.insert(name.clone())
+        {
+            continue;
+        }
+        out.push(
+            Diagnostic::warning(
+                "W0301",
+                format!("`{name}` is defined only inside worlds, and this line does not run in one"),
+                Some(*span),
+            )
+            .with_hint(format!(
+                "a function reads names where it is written, not where it is called: pass `{name}` as a parameter; elsewhere write `some_world.{name}`; this fails with E0301 when it runs"
+            )),
         );
     }
     out.extend(Units::new(prog).run(prog));

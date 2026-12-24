@@ -2,6 +2,26 @@
 
 ## Unreleased
 
+- **Wrong answers fixed.** A world inherits results from its parent when
+  nothing they read has changed. A function defined inside a world was
+  inherited the same way and kept reading the parent's names, so with
+  `f = p => p + rate` in world `a`, a world derived from it with another
+  `rate` could get `a`'s result: `compare` printed "Change: +0", and the
+  value depended on which world was computed first. Worlds now make their own
+  copy of such functions. Programs that define no functions inside worlds
+  were not affected. On 2,825 generated programs with functions in worlds,
+  the order of evaluation changed a value in 1,397 before the fix and in
+  none after it. `compare` no longer lists such a function as a changed
+  input when only a name it reads changed.
+- `weltra check` now looks names up in functions as the interpreter does. A
+  top-level function does not see the names of the world that calls it, but
+  the checker assumed that it did: it could warn about a unit clash that
+  never happens, and said nothing about the "unknown name" error (E0301)
+  that does. W0301 now covers a name that only worlds define, read outside
+  any world.
+- `a // b` of two quantities is a plain number: `(7 usd) // (2 usd)` is `3`,
+  not `3 usd`.
+
 - Crash and slowness hunt: `crates/weltra-runtime/examples/fuzz.rs` damages
   every example and website sample in small random ways and runs the
   parser, formatter, `weltra check` with its fixes, `weltra doc` and the
@@ -16,18 +36,12 @@
     the chain, and every inherited definition was re-checked in every
     world. It now caches where names are defined and checks each world for
     its own definitions and those that read them, directly or through
-    functions, metrics and other definitions: 20,000 worlds take about 1 s.
+    metrics and other definitions: 20,000 worlds take about 1 s.
     Type inference got the same lookup cache.
   - Running a program with 200,000 worlds did not finish in 300 s: finding a world by
     name scanned every world, and a world's semantic id looked each name
     up again. Worlds are now indexed by name and the id is computed in one
     walk (the ids are unchanged): 200,000 worlds run in about 3 s.
-  The first version of the faster checker missed some unit warnings: it did
-  not notice an override that reaches an inherited definition through a
-  function's body. That is fixed. The old and new checkers were then compared
-  on about 35,000 generated programs: warnings are the same except in some
-  programs with circular definitions, which may now get different unit
-  warnings, and what programs print and record is the same in all of them.
   `weltra check --json`, `--signatures` and `weltra doc` still grow with
   worlds times names, because they list every world's inherited
   definitions.

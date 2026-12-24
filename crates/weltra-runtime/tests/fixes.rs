@@ -94,3 +94,12 @@ fn fixes_are_reported_in_json_with_positions() {
     assert_eq!(e.get("col").and_then(Json::as_i64), Some(6));
     assert_eq!(e.get("text").and_then(Json::as_str), Some("revenue"));
 }
+
+#[test]
+fn a_name_only_worlds_define_is_not_a_typo() {
+    let src = "rates = 1\nworld a:\n    rate = 2\nshow rate + rates\n";
+    let found = weltra_runtime::fix::check_with_fixes(src, &weltra_syntax::parse(src).unwrap());
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert_eq!(found[0].code, "W0301");
+    assert!(found[0].fix.is_none(), "{found:?}");
+}

@@ -573,6 +573,13 @@ fn static_warnings_match_runtime_errors() {
             "E0601",
         ),
         ("show y + 1\n", "W0301", "E0301"),
+        ("world a:\n    rate = 2\nshow rate\n", "W0301", "E0301"),
+        (
+            "fn f(p) = p + rate\nworld a:\n    rate = 1 usd\n    cost = f(2 usd)\nshow a.cost\n",
+            "W0301",
+            "E0301",
+        ),
+        ("show 7 usd // 2 usd + 1 usd\n", "W0210", "E0210"),
         ("world a:\n    p = 1\nk = 3\ncompare p across a, k\n", "W0312", "E0317"),
         ("k = 3\npublish k to \"f.json\"\n", "W0312", "E0317"),
     ];
@@ -910,33 +917,124 @@ fn a_long_chain_of_worlds_is_checked_in_reasonable_time() {
     assert!(codes.contains(&"W0313"), "{codes:?}");
 }
 
+/// A function made inside a world reads that world's names. A derived world
+/// makes its own copy, whatever was computed first.
 #[test]
-fn an_override_is_checked_through_functions_and_inherited_names() {
-    // `total` is inherited and does not read `rate`; it reads `cost`, which
-    // calls a function whose body reads `rate`
+fn functions_defined_in_a_world_follow_its_overrides() {
+    for f in [
+        "    f = p => p + rate\n    cost = f(2)\n",
+        "    f = p => p + rate\n    g = f\n    cost = g(2)\n",
+        "    fs = [p => p + rate]\n    cost = fs[0](2)\n",
+        "    r = {k: p => p + rate}\n    cost = r.k(2)\n",
+        "    f = wrap(p => p + rate)\n    cost = f(2)\n",
+        "    f = p => p + rate\n    cost = sum(map([2], f))\n",
+    ] {
+        let src = format!(
+            "fn wrap(g):\n    h = g\n    return q => h(q)\n\
+             world a:\n    rate = 1\n{f}world b from a:\n    rate = 10\n"
+        );
+        assert_eq!(ok(&format!("{src}show a.cost\nshow b.cost\n")), "3\n12\n", "{src}");
+        assert_eq!(ok(&format!("{src}show b.cost\nshow a.cost\n")), "12\n3\n", "{src}");
+        let compared = ok(&format!("{src}compare cost across a, b\n"));
+        assert!(compared.contains("Change: +9"), "{compared}");
+        // the function itself is not a changed input; the name it reads is
+        assert!(compared.contains("Changed input:\n    rate: 1 -> 10\n"), "{compared}");
+        let explained = ok(&format!("{src}explain cost from a to b\n"));
+        assert!(explained.contains("rate: +9"), "{explained}");
+    }
+}
+
+/// Programs with functions inside worlds, made by a small generator: a value
+/// is the same computed alone or after every other value, in any order.
+#[test]
+fn evaluation_order_never_changes_a_value() {
+    struct Rng(u64);
+    impl Rng {
+        fn below(&mut self, n: usize) -> usize {
+            self.0 ^= self.0 << 13;
+            self.0 ^= self.0 >> 7;
+            self.0 ^= self.0 << 17;
+            (self.0 % n as u64) as usize
+        }
+    }
+    // each definition reads only the ones before it
+    const NAMES: [&str; 6] = ["n0", "f0", "n1", "f1", "n2", "n3"];
+    fn number(r: &mut Rng, upto: usize) -> String {
+        let pick = |r: &mut Rng, kind: char| {
+            let of: Vec<&str> = NAMES[..upto].iter().copied().filter(|n| n.starts_with(kind)).collect();
+            (!of.is_empty()).then(|| of[r.below(of.len())])
+        };
+        let a = pick(r, 'n').map_or_else(|| (1 + r.below(9)).to_string(), str::to_string);
+        let k = 1 + r.below(9);
+        match (r.below(5), pick(r, 'f')) {
+            (0 | 1, Some(f)) => format!("{f}({a}) + {k}"),
+            (2, Some(f)) => format!("sum(map([{k}, {a}], {f}))"),
+            (3, _) => format!("sum(map([1, 2], z => z + {a}))"),
+            _ => format!("{a} * 2 + {k}"),
+        }
+    }
+    fn definition(r: &mut Rng, i: usize) -> String {
+        let body = number(r, i);
+        match (NAMES[i].starts_with('f'), r.below(3)) {
+            (false, _) => body,
+            (true, 0) => format!("wrap(p => p + {body})"),
+            (true, 1) => format!("adder({body})"),
+            (true, _) => format!("p => p + {body}"),
+        }
+    }
+    let mut r = Rng(0x9E37_79B9_7F4A_7C15);
+    for _ in 0..60 {
+        let mut src = String::from("fn adder(k) = p => p + k\nfn wrap(g):\n    h = g\n    return q => h(q) * 2\n");
+        for w in 0..4 {
+            match w {
+                0 => src.push_str("world w0:\n"),
+                _ => src.push_str(&format!("world w{w} from w{}:\n    z = 1\n", r.below(w))),
+            }
+            for (i, name) in NAMES.iter().enumerate() {
+                if w == 0 || r.below(4) == 0 {
+                    src.push_str(&format!("    {name} = {}\n", definition(&mut r, i)));
+                }
+            }
+        }
+        let mut asks: Vec<String> = (0..4)
+            .flat_map(|w| ["n1", "n2", "n3", "f1(3)"].map(|t| format!("show {t} at w{w}\n")))
+            .collect();
+        for i in (1..asks.len()).rev() {
+            asks.swap(i, r.below(i + 1));
+        }
+        let alone: String = asks.iter().map(|a| ok(&format!("{src}{a}"))).collect();
+        assert_eq!(ok(&format!("{src}{}", asks.concat())), alone, "{src}{}", asks.concat());
+    }
+}
+
+/// A top-level function reads names where it is written, so a world's
+/// override of a global does not reach it, and the checker must not say so.
+#[test]
+fn a_function_does_not_see_the_calling_worlds_names() {
     for f in [
         "fn f(p) = p + rate\n",
         "f = p => p + rate\n",
         "fn f(p):\n    q = rate\n    return p + q\n",
-        "fn g(p) = p + rate\nfn f(p) = g(p)\n",
     ] {
-        let src = format!(
-            "{f}world a:\n    rate = 1 usd\n    cost = f(2 usd)\n    total = cost + 3 usd\n\
-             world b from a:\n    other = 1\n\
-             world c from b:\n    rate = 1 eur\n"
-        );
-        let found = weltra_runtime::check::check(&weltra_syntax::parse(&src).unwrap());
-        assert!(
-            found
-                .iter()
-                .any(|d| d.code == "W0210" && d.message.contains("world `c`")),
-            "{src}\n{found:?}"
-        );
+        for call in ["f(2 usd)", "sum(map([2 usd], f))"] {
+            let src = format!("rate = 1 usd\n{f}world a:\n    rate = 1 eur\n    cost = {call}\nshow a.cost\n");
+            assert_eq!(ok(&src), "3 usd\n", "{src}");
+            let found = weltra_runtime::check::check(&weltra_syntax::parse(&src).unwrap());
+            assert!(found.is_empty(), "{src}\n{found:?}");
+        }
     }
-    // the units of `cost` change in `c`, so the sum in `total` is wrong there
-    let src = "fn f(p) = p * rate\nworld a:\n    rate = 1\n    cost = f(2 usd)\n    total = cost + 3 usd\n\
-               world b from a:\n    rate = 1 eur\n";
+    // a unit clash in the body is still tied to the world that called it
+    let src = "fn f(p) = p + 1 usd\nworld a:\n    cost = f(2 eur)\n";
     let found = weltra_runtime::check::check(&weltra_syntax::parse(src).unwrap());
-    let sum = found.iter().find(|d| d.code == "W0210").expect("the sum in `total`");
-    assert_eq!(sum.span.unwrap().line, 5, "{found:?}");
+    assert!(
+        found.len() == 1 && found[0].message.contains("in world `a`"),
+        "{found:?}"
+    );
+}
+
+#[test]
+fn floor_division_counts_so_it_has_no_unit() {
+    let src = "a = 7 usd\nb = 2 usd\nshow a // b\nshow (a // b) * b + a % b\nshow (a // b) + 1\n";
+    assert_eq!(ok(src), "3\n7 usd\n4\n");
+    assert!(weltra_runtime::check::check(&weltra_syntax::parse(src).unwrap()).is_empty());
 }

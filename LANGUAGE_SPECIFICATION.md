@@ -179,6 +179,12 @@ the world's definitions (walking up to the root), then global variables, then
 builtins. A definition that refers to its own name (`price = price * 1.1`)
 reads the definition it overrides in the parent.
 
+A function reads names where it is written, not where it is called. One
+written at top level does not see the names of a world that calls it: pass
+them as parameters. A function written in a world definition reads that
+world's names, and a derived world that inherits the definition gets a
+function that reads the derived world's.
+
 `compare f across ...` where `f` is a global function fills each parameter
 from the world definition of the same name (E0311 if one is missing).
 Otherwise the target is evaluated as an expression in each world.
@@ -189,6 +195,8 @@ A number followed directly by a name is a quantity: `100 usd`, `3 m^2`. A
 compound unit goes in brackets: `9.8 [m/s^2]`, `4 [kg*m/s^2]`.
 
 - `+`, `-`, `%`, `//` and comparisons need equal units (E0210 otherwise).
+  `//` says how many times one goes into the other, so its result is a plain
+  number: `(7 usd) // (2 usd)` is `3`.
   `1 usd + 1` is an error: a plain number is not silently a currency.
 - `*` and `/` combine units; units that cancel disappear: `(6 usd) / (2 usd)` is `3`.
 - `^` needs a plain, whole exponent when the base has a unit (E0211).
@@ -423,7 +431,7 @@ line with a caret, and a hint where one helps.
 | E0217 | an argument or result does not have its declared unit |
 | E0720–E0725 | publishing and loading worlds |
 | E0901, E0902 | `weltra fmt`: the result would not be the same program (the file is left unchanged); a multi-line function inside an expression |
-| W0301 | `weltra check`: a name never defined anywhere |
+| W0301 | `weltra check`: a name never defined anywhere, or one that only worlds define read where no world is (at top level or in a function written there); predicts E0301 |
 | W0210, W0211, W0216, W0217 | `weltra check`: a unit mismatch that fails with E0210, E0211, E0216 or E0217 if that line runs in that world |
 | W0601 | `weltra check`: a world definition reaches an effect (`read_file`, `write_file`, `random`) that the world does not permit; predicts E0601 |
 | W0602 | `weltra check`: a world definition reaches `now()` in a world without `asof`; predicts E0602 |

@@ -64,6 +64,7 @@ show prob(discount.profit < 0 usd)           # probability from a distribution
 - Write uncertainty you know as `x +- e`; decide on it with `prob(...)`.
 - Inputs that move together: `y2 = correlate(x, y, -0.6)` keeps y's values and sets its rank correlation with x; `corr(x, y)` measures it.
 - Keep definitions in worlds and procedures in functions.
+- A top-level function does not see the names of the world that calls it: pass them as parameters (`check` warns with W0301).
 - Ask the questions at the end of the file, as statements.
 - Grant effects in the narrowest world that needs them.
 

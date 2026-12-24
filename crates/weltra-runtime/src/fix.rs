@@ -58,6 +58,9 @@ fn fix_for(src: &str, prog: &Program, names: &[String], d: &Diagnostic) -> Optio
     match d.code {
         "W0301" => {
             let name = src.get(span.start..span.end)?;
+            if names.iter().any(|n| n == name) {
+                return None; // spelled right, but only worlds define it
+            }
             let to = closest(name, names.iter().map(String::as_str).chain(BUILTINS.iter().copied()))?;
             Some(Fix {
                 label: format!("rename `{name}` to `{to}`"),

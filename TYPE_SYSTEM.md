@@ -20,7 +20,8 @@ dimensional analysis over *named* units:
 
 | Operation | Rule |
 |---|---|
-| `a + b`, `a - b`, `a % b`, `a // b`, `a < b` … | units must be equal, else E0210 |
+| `a + b`, `a - b`, `a % b`, `a < b` … | units must be equal, else E0210 |
+| `a // b` | units must be equal, else E0210; the result is a plain number |
 | `a * b` | exponents add |
 | `a / b` | exponents subtract; an empty unit gives a plain number |
 | `a ^ n` | `n` must be a plain whole number if `a` has a unit (E0211) |
