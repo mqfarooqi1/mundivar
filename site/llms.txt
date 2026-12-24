@@ -61,7 +61,7 @@ show prob(discount.profit < 0 usd)           # probability from a distribution
 
 - State the baseline once; derive every alternative from it.
 - Put the unit on the number: `30 usd`, not `30` with a comment.
-- Write uncertainty you know as `x +- e`; decide on it with `prob(...)`.
+- Write uncertainty you know as `x +- e`; decide on it with `prob(...)`: `if x > 5` fails when x is uncertain (`check` warns with W0203), `if prob(x > 5) > 0.95` works.
 - Inputs that move together: `y2 = correlate(x, y, -0.6)` keeps y's values and sets its rank correlation with x; `corr(x, y)` measures it.
 - Keep definitions in worlds and procedures in functions.
 - A top-level function does not see the names of the world that calls it: pass them as parameters (`check` warns with W0301).

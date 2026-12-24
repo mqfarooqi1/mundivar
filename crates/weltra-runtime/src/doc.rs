@@ -620,7 +620,7 @@ mod tests {
     fn functions_questions_and_warnings() {
         let src = "fn roll() uses random = random()\nfn speed(d, t) = d / t\nworld a:\n    x = 1\nworld b from a:\n    x = \"one\"\ncompare x across a, b\nsensitivity x in a\n";
         let page = document(src, "t.wlt").unwrap();
-        assert!(page.contains("| `roll() -> num` | `random` |"), "{page}");
+        assert!(page.contains("| `roll() -> 1` | `random` |"), "{page}");
         assert!(
             page.contains("| `speed(d: 'a, t: 'b) -> ['a/'b]` | not declared |"),
             "{page}"

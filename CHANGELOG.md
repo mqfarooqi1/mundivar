@@ -34,6 +34,12 @@
   W0205. A bool beside a number that may be a distribution is not reported:
   true and false count as 1 and 0 there. Replacing a bool or record with
   another kind of value in a derived world is now W0313.
+- `weltra check` knows which numbers are distributions. It warns when one is
+  used as a condition (`if x > 5` with an uncertain `x`, which fails with
+  E0212 even if it holds in every sample; the hint suggests `prob`), where
+  one plain number is needed (`round(x, 2)`, `normal(x, 1)`), and when `min`,
+  `max` or `sort` would order distributions. It no longer takes the unit of
+  `[1 usd] + [1 eur]` to be that of the second list.
 - `a // b` of two quantities is a plain number: `(7 usd) // (2 usd)` is `3`,
   not `3 usd`.
 

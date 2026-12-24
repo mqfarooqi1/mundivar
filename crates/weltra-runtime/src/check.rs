@@ -234,16 +234,48 @@ impl Names {
 // in that world. Anything uncertain is `Other` and silently accepted.
 // ---------------------------------------------------------------------------
 
+/// Is a number one value or a distribution?
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum D {
+    Point,
+    Dist,
+    /// not known
+    Any,
+}
+
+impl D {
+    /// Of arithmetic on two numbers: a distribution on either side makes one.
+    fn with(self, other: D) -> D {
+        match (self, other) {
+            (D::Dist, _) | (_, D::Dist) => D::Dist,
+            (D::Point, D::Point) => D::Point,
+            _ => D::Any,
+        }
+    }
+
+    /// Of a comparison of such numbers.
+    fn truth(self) -> U {
+        match self {
+            D::Point => U::Bool,
+            D::Dist => U::Chance,
+            D::Any => U::Other,
+        }
+    }
+}
+
 #[derive(Clone, PartialEq, Debug)]
 enum U {
-    Num(Unit),
+    /// a number with this unit
+    Num(Unit, D),
     /// A list whose elements all have this unit (`Other` when unknown or mixed).
     List(Box<U>),
     /// a string, for certain
     Str,
-    /// Plain true or false. A comparison that may involve a distribution has
-    /// an uncertain result, which arithmetic accepts, so it is `Other`.
+    /// plain true or false
     Bool,
+    /// An uncertain comparison such as `normal(5, 1) > 4`: true in some samples.
+    /// It fails as a condition even when it is true in all of them.
+    Chance,
     /// a record with exactly these fields
     Rec(Vec<(String, U)>),
     Other,
@@ -253,12 +285,21 @@ impl U {
     /// The runtime type this abstract value certainly has, if any.
     fn kind(&self) -> Option<&'static str> {
         match self {
-            U::Num(_) => Some("number"),
+            U::Num(_, _) => Some("number"),
             U::List(_) => Some("list"),
             U::Str => Some("string"),
             U::Bool => Some("bool"),
             U::Rec(_) => Some("record"),
-            U::Other => None,
+            U::Chance | U::Other => None,
+        }
+    }
+
+    fn spread(&self) -> D {
+        match self {
+            U::Num(_, d) => *d,
+            U::Chance => D::Dist,
+            U::Bool | U::Str | U::List(_) | U::Rec(_) => D::Point,
+            U::Other => D::Any,
         }
     }
 }
@@ -339,13 +380,15 @@ fn combine(a: &Unit, b: &Unit, sign: i32) -> Unit {
 enum Needs {
     /// a number without a unit
     Plain,
-    /// a number or distribution
+    /// a number, with or without a unit
     Number,
     List,
     /// a list, string or record
     Sized,
     /// a list or a distribution
     ListOrDist,
+    /// a distribution that is not a comparison
+    Uncertain,
     Dist,
     Str,
     Record,
@@ -356,10 +399,11 @@ impl Needs {
     fn text(self) -> &'static str {
         match self {
             Needs::Plain => "a plain number",
-            Needs::Number => "a number",
+            Needs::Number => "a number that is not a distribution",
             Needs::List => "a list",
             Needs::Sized => "a list, string or record",
             Needs::ListOrDist => "a list or a distribution",
+            Needs::Uncertain => "an uncertain number",
             Needs::Dist => "a distribution",
             Needs::Str => "a string",
             Needs::Record => "a record",
@@ -367,15 +411,17 @@ impl Needs {
         }
     }
 
-    /// Is a value like this certainly refused? (`Num` may be a distribution.)
+    /// Is a value like this certainly refused?
     fn refuses(self, u: &U) -> bool {
         match u {
             U::Other => false,
-            U::Num(unit) => match self {
-                Needs::Plain => !unit.is_empty(),
-                Needs::Number | Needs::ListOrDist | Needs::Dist => false,
+            U::Num(unit, d) => match self {
+                Needs::Plain => !unit.is_empty() || *d == D::Dist,
+                Needs::Number => *d == D::Dist,
+                Needs::ListOrDist | Needs::Dist | Needs::Uncertain => *d == D::Point,
                 _ => true,
             },
+            U::Chance => !matches!(self, Needs::Bool | Needs::ListOrDist | Needs::Dist),
             U::Str => !matches!(self, Needs::Str | Needs::Sized),
             U::Bool => self != Needs::Bool,
             U::Rec(_) => !matches!(self, Needs::Record | Needs::Sized),
@@ -391,7 +437,8 @@ fn builtin_needs(n: &str, i: usize, given: usize) -> Option<Needs> {
     Some(match (n, i) {
         ("abs" | "sqrt" | "floor" | "ceil" | "round" | "seed", 0) | ("range", _) => Needs::Plain,
         ("quantile", 1) | ("correlate", 2) => Needs::Plain,
-        ("normal" | "uniform" | "triangular" | "corr", _) => Needs::Number,
+        ("normal" | "uniform" | "triangular" | "lognormal", _) => Needs::Number,
+        ("corr", _) | ("correlate", 0 | 1) => Needs::Uncertain,
         ("sum" | "sort" | "reverse" | "map" | "filter" | "reduce" | "push" | "join", 0) => Needs::List,
         ("min" | "max", 0) if given == 1 => Needs::List,
         ("len" | "contains", 0) => Needs::Sized,
@@ -411,7 +458,7 @@ fn operand_clash(op: BinOp, a: &U, b: &U) -> Option<(&'static str, String, &'sta
     let (x, y) = (a.kind()?, b.kind()?);
     // true and false count as 1 and 0 next to a distribution, and a number may
     // be one; a quantity has a unit that a bool lacks, which `*` and `/` allow
-    if let (U::Bool, U::Num(u)) | (U::Num(u), U::Bool) = (a, b) {
+    if let (U::Bool, U::Num(u, _)) | (U::Num(u, _), U::Bool) = (a, b) {
         if u.is_empty() || matches!(op, BinOp::Mul | BinOp::Div | BinOp::Pow) {
             return None;
         }
@@ -448,24 +495,14 @@ fn operand_clash(op: BinOp, a: &U, b: &U) -> Option<(&'static str, String, &'sta
     Some(("W0205", msg, hint))
 }
 
-/// Is this a number written out in the program, alone or in arithmetic? It is
-/// then certainly not a distribution.
-fn written_number(e: &Expr) -> bool {
-    match &e.kind {
-        ExprKind::Int(_) | ExprKind::Float(_) => true,
-        ExprKind::Quantity(x, _) | ExprKind::Unary(UnOp::Neg, x) => written_number(x),
-        ExprKind::Binary(op, a, b) => !op.is_comparison() && written_number(a) && written_number(b),
-        _ => false,
-    }
-}
-
 /// The type of a known abstract value, for messages.
 fn type_name(u: &U) -> String {
     match u {
-        U::Num(n) => unit_name(n),
+        U::Num(n, _) => unit_name(n),
         U::List(_) => "a list".into(),
         U::Str => "a string".into(),
         U::Bool => "a bool".into(),
+        U::Chance => "an uncertain comparison".into(),
         U::Rec(_) => "a record".into(),
         U::Other => "unknown".into(),
     }
@@ -597,12 +634,19 @@ fn count_assignments(b: &[Stmt], counts: &mut HashMap<String, usize>) {
 
 /// The common unit of several values, or `Other` if any is unknown or they differ.
 fn agree(us: Vec<U>) -> U {
-    let mut it = us.into_iter();
-    let Some(first) = it.next() else { return U::Other };
-    if it.all(|u| u == first) {
-        first
-    } else {
-        U::Other
+    us.into_iter().reduce(join).unwrap_or(U::Other)
+}
+
+/// What is known of a value that is one of two.
+fn join(a: U, b: U) -> U {
+    match (a, b) {
+        (U::Num(x, d), U::Num(y, e)) if x == y => U::Num(x, if d == e { d } else { D::Any }),
+        (U::List(x), U::List(y)) => U::List(Box::new(join(*x, *y))),
+        (U::Rec(x), U::Rec(y)) if x.iter().map(|f| &f.0).eq(y.iter().map(|f| &f.0)) => {
+            U::Rec(x.into_iter().zip(y).map(|((n, u), (_, v))| (n, join(u, v))).collect())
+        }
+        (a, b) if a == b => a,
+        _ => U::Other,
     }
 }
 
@@ -724,7 +768,7 @@ impl Units {
             if let StmtKind::UnitDef { name, value } = &s.kind {
                 if counts.get(&format!("unit {name}")) == Some(&1) {
                     let base = match self.infer(value, &Ctx::default()) {
-                        U::Num(b) if !b.iter().any(|(n, _)| n == name) => Some(b),
+                        U::Num(b, _) if !b.iter().any(|(n, _)| n == name) => Some(b),
                         _ => None,
                     };
                     self.unit_defs.insert(name.clone(), base);
@@ -896,7 +940,7 @@ impl Units {
                 continue;
             };
             match &args[i] {
-                U::Num(have) => {
+                U::Num(have, _) => {
                     pairs.push((want, have.clone()));
                     who.push((i, p.clone(), written.clone(), unit_name(have)));
                 }
@@ -909,7 +953,7 @@ impl Units {
                     let span = at.get(i).copied().unwrap_or(f.span);
                     self.warn("W0217", span, msg, ctx, "this fails with E0217 when it runs");
                 }
-                U::Other => {}
+                U::Chance | U::Other => {}
             }
         }
         let bound = match numeric::match_units(&pairs) {
@@ -931,7 +975,7 @@ impl Units {
         for (i, want) in declared_base.iter().enumerate() {
             if let Some(want) = want {
                 args[i] = match numeric::substitute(want, &bound) {
-                    (u, free) if free.is_empty() => U::Num(u),
+                    (u, free) if free.is_empty() => U::Num(u, args[i].spread()),
                     _ => U::Other,
                 };
             }
@@ -948,10 +992,10 @@ impl Units {
                 // while inferring, returns that differ only by unit variables
                 // become equations rather than an unknown result
                 if self.inferring.is_some() && ends_in_return {
-                    if let Some((U::Num(first), rest)) = returns.split_first() {
-                        if rest.iter().all(|r| matches!(r, U::Num(_))) {
+                    if let Some((U::Num(first, _), rest)) = returns.split_first() {
+                        if rest.iter().all(|r| matches!(r, U::Num(_, _))) {
                             for r in rest {
-                                if let U::Num(x) = r {
+                                if let U::Num(x, _) = r {
                                     if x != first && (has_var(x) || has_var(first)) {
                                         if let Some(eqs) = self.inferring.as_mut() {
                                             eqs.push((first.clone(), x.clone()));
@@ -960,18 +1004,19 @@ impl Units {
                                 }
                             }
                             let all_agree = rest.iter().all(|r| match r {
-                                U::Num(x) => x == first || has_var(x) || has_var(first),
+                                U::Num(x, _) => x == first || has_var(x) || has_var(first),
                                 _ => false,
                             });
                             if all_agree {
-                                break 'body U::Num(first.clone());
+                                break 'body U::Num(first.clone(), D::Any);
                             }
                         }
                     }
                 }
-                match returns.split_first() {
-                    Some((first, rest)) if ends_in_return && rest.iter().all(|r| r == first) => first.clone(),
-                    _ => U::Other,
+                if ends_in_return {
+                    agree(returns)
+                } else {
+                    U::Other
                 }
             }
         };
@@ -984,7 +1029,7 @@ impl Units {
             _ => return r,
         };
         let found = match &r {
-            U::Num(have) if *have != want => Some(unit_name(have)),
+            U::Num(have, _) if *have != want => Some(unit_name(have)),
             U::List(_) | U::Str | U::Bool | U::Rec(_) => Some(type_name(&r)),
             _ => None,
         };
@@ -1009,7 +1054,7 @@ impl Units {
                 "this fails with E0217 when the function is called",
             );
         }
-        U::Num(want)
+        U::Num(want, r.spread())
     }
 
     /// Abstract execution of a function body. `locals` maps each local to its
@@ -1049,7 +1094,7 @@ impl Units {
                     let keys: BTreeSet<String> = a.keys().chain(b.keys()).cloned().collect();
                     for k in keys {
                         let merged = match (a.get(&k), b.get(&k)) {
-                            (Some(x), Some(y)) if x == y => x.clone(),
+                            (Some(x), Some(y)) => join(x.clone(), y.clone()),
                             _ => U::Other,
                         };
                         locals.insert(k, merged);
@@ -1058,7 +1103,7 @@ impl Units {
                 StmtKind::While { cond, body } => {
                     self.widen(&body.stmts, locals);
                     let ctx = base.with_locals(locals.clone());
-                    self.infer(cond, &ctx);
+                    self.condition(cond, &ctx, "a condition must be true or false");
                     let mut inner = locals.clone();
                     self.fn_block(&body.stmts, &mut inner, base, returns);
                 }
@@ -1101,7 +1146,11 @@ impl Units {
     /// Infer a condition: only a bool can be one.
     fn condition(&mut self, e: &Expr, ctx: &Ctx, what: &str) {
         let u = self.infer(e, ctx);
-        if let Some(k) = u.kind().filter(|k| *k != "bool") {
+        if u == U::Chance {
+            let msg = format!("{what}, but this comparison is uncertain");
+            let hint = "ask how likely it is, e.g. `prob(x > 5) > 0.95`, or compare a summary, e.g. `mean(x) > 5`; this fails with E0212 (E0203 after `not`) when it runs";
+            self.type_warn("W0203", e.span, msg, ctx, hint);
+        } else if let Some(k) = u.kind().filter(|k| *k != "bool") {
             let msg = format!("{what}, but this is a {k}");
             let hint = if k == "number" {
                 "compare explicitly, e.g. `x != 0` or `prob(x > 0) > 0.95`; this fails with E0203 (E0212 for an uncertain value) when it runs"
@@ -1115,7 +1164,7 @@ impl Units {
     /// Infer what a `for` loop walks over: not a number or a bool.
     fn loop_over(&mut self, e: &Expr, ctx: &Ctx) {
         let u = self.infer(e, ctx);
-        if let U::Num(_) | U::Bool = u {
+        if let U::Num(_, _) | U::Bool = u {
             self.type_warn(
                 "W0204",
                 e.span,
@@ -1132,7 +1181,7 @@ impl Units {
 
     fn infer(&mut self, e: &Expr, ctx: &Ctx) -> U {
         match &e.kind {
-            ExprKind::Int(_) | ExprKind::Float(_) => U::Num(Vec::new()),
+            ExprKind::Int(_) | ExprKind::Float(_) => U::Num(Vec::new(), D::Point),
             ExprKind::Str(_) => U::Str,
             ExprKind::Bool(_) => U::Bool,
             ExprKind::None | ExprKind::Lambda(_) => U::Other,
@@ -1146,11 +1195,13 @@ impl Units {
             }
             ExprKind::Ident(n) => self.lookup(ctx, n),
             ExprKind::Quantity(x, unit) => match (self.infer(x, ctx), self.normalize(unit)) {
-                (U::Num(u), Some(base)) if u.is_empty() => U::Num(base),
+                (U::Num(u, d), Some(base)) if u.is_empty() => U::Num(base, d),
                 _ => U::Other,
             },
             ExprKind::As(x, unit) => {
-                if let (U::Num(have), Some(want)) = (self.infer(x, ctx), self.normalize(unit)) {
+                let ux = self.infer(x, ctx);
+                let spread = ux.spread();
+                if let (U::Num(have, _), Some(want)) = (ux, self.normalize(unit)) {
                     if have != want {
                         let base = unit_name(&want);
                         let target = format!("`{}`", unit_text(unit));
@@ -1168,18 +1219,22 @@ impl Units {
                         );
                     }
                 }
-                U::Num(Vec::new())
+                U::Num(Vec::new(), spread)
             }
             ExprKind::Uncertain(a, b) => {
                 let (ua, ub) = (self.infer(a, ctx), self.infer(b, ctx));
                 for (u, side) in [(&ua, a), (&ub, b)] {
-                    if let Some(k) = u.kind().filter(|k| *k != "number") {
+                    let wrong = match u {
+                        U::Num(_, D::Dist) | U::Chance => Some("distribution"),
+                        u => u.kind().filter(|k| *k != "number"),
+                    };
+                    if let Some(k) = wrong {
                         let msg = format!("`+-` needs plain numbers, but this is a {k}");
                         self.type_warn("W0207", side.span, msg, ctx, "this fails with E0207 when it runs");
                         return U::Other;
                     }
                 }
-                if let (U::Num(x), U::Num(y)) = (&ua, &ub) {
+                if let (U::Num(x, _), U::Num(y, _)) = (&ua, &ub) {
                     if !y.is_empty() && x != y {
                         let msg = format!(
                             "the spread after `+-` is {} but the value is {}",
@@ -1195,7 +1250,10 @@ impl Units {
                         );
                     }
                 }
-                ua
+                match ua {
+                    U::Num(x, _) => U::Num(x, D::Dist),
+                    _ => U::Other,
+                }
             }
             ExprKind::Unary(UnOp::Neg, a) => {
                 let ua = self.infer(a, ctx);
@@ -1210,7 +1268,10 @@ impl Units {
                     );
                     return U::Other;
                 }
-                ua
+                match ua {
+                    U::Chance => U::Num(Vec::new(), D::Dist),
+                    ua => ua,
+                }
             }
             ExprKind::Track(a) => self.infer(a, ctx),
             ExprKind::Unary(UnOp::Not, a) => {
@@ -1220,8 +1281,8 @@ impl Units {
             ExprKind::Index(a, b) => {
                 let ua = self.infer(a, ctx);
                 let ub = self.infer(b, ctx);
-                if let U::Num(_) | U::Bool = ua {
-                    let msg = format!("a {} cannot be indexed", ua.kind().unwrap_or("value"));
+                if let U::Num(_, _) | U::Bool | U::Chance = ua {
+                    let msg = format!("a {} cannot be indexed", ua.kind().unwrap_or("distribution"));
                     self.type_warn(
                         "W0324",
                         e.span,
@@ -1267,11 +1328,7 @@ impl Units {
             ExprKind::Cond(c, a, b) => {
                 self.condition(c, ctx, "a condition must be true or false");
                 let (ua, ub) = (self.infer(a, ctx), self.infer(b, ctx));
-                if ua == ub {
-                    ua
-                } else {
-                    U::Other
-                }
+                join(ua, ub)
             }
             ExprKind::List(xs) => {
                 let us: Vec<U> = xs.iter().map(|x| self.infer(x, ctx)).collect();
@@ -1316,7 +1373,7 @@ impl Units {
                         let mut unit: Option<Unit> = None;
                         for (u, a) in us.iter().zip(args) {
                             match u {
-                                U::Num(x) if !x.is_empty() => match &unit {
+                                U::Num(x, _) if !x.is_empty() => match &unit {
                                     Some(prev) if prev != x => {
                                         let msg =
                                             format!("`{n}` parameters mix {} and {}", unit_name(prev), unit_name(x));
@@ -1325,23 +1382,35 @@ impl Units {
                                     }
                                     _ => unit = Some(x.clone()),
                                 },
-                                U::Num(_) => {}
+                                U::Num(_, _) => {}
                                 _ => return U::Other,
                             }
                         }
-                        U::Num(unit.unwrap_or_default())
+                        U::Num(unit.unwrap_or_default(), D::Dist)
                     }
-                    "abs" | "round" | "floor" | "ceil" | "sqrt" | "prob" | "int" | "float" => U::Num(Vec::new()),
+                    "abs" | "round" | "floor" | "ceil" | "sqrt" | "prob" | "int" | "float" | "random" => {
+                        U::Num(Vec::new(), D::Point)
+                    }
+                    "magnitude" => match us.first() {
+                        Some(u @ (U::Num(_, _) | U::Chance)) => U::Num(Vec::new(), u.spread()),
+                        _ => U::Other,
+                    },
+                    "samples" => match us.first() {
+                        Some(U::Num(x, _)) => U::List(Box::new(U::Num(x.clone(), D::Point))),
+                        _ => U::Other,
+                    },
                     "contains" => U::Bool,
-                    "range" => U::List(Box::new(U::Num(Vec::new()))),
+                    "range" => U::List(Box::new(U::Num(Vec::new(), D::Point))),
                     "str" | "join" | "type" => U::Str,
                     // a distribution's summaries keep its unit; a list's are its element unit
                     "mean" | "sd" | "quantile" | "sum" | "min" | "max" => match us.as_slice() {
-                        [U::List(elem)] if matches!(**elem, U::Num(_)) => (**elem).clone(),
-                        [u @ U::Num(_)] if n != "sum" => u.clone(),
-                        [u @ U::Num(_), _] if n == "quantile" => u.clone(),
+                        [U::List(elem)] if n != "sd" && matches!(**elem, U::Num(_, _)) => (**elem).clone(),
+                        [U::List(_)] if n == "sd" => U::Num(Vec::new(), D::Point),
+                        [U::Num(x, _)] if n != "sum" => U::Num(x.clone(), D::Point),
+                        [U::Num(x, _), _] if n == "quantile" => U::Num(x.clone(), D::Point),
+                        [U::Chance] | [U::Chance, _] => U::Num(Vec::new(), D::Point),
                         many if many.len() > 1 && matches!(n.as_str(), "min" | "max") => match agree(us.clone()) {
-                            u @ U::Num(_) => u,
+                            U::Num(x, _) => U::Num(x, D::Point),
                             _ => U::Other,
                         },
                         _ => U::Other,
@@ -1350,10 +1419,10 @@ impl Units {
                         Some(l @ U::List(_)) => l,
                         _ => U::Other,
                     },
-                    "len" | "corr" => U::Num(Vec::new()),
+                    "len" | "corr" => U::Num(Vec::new(), D::Point),
                     // the reordered samples keep the unit of the second argument
                     "correlate" => match us.into_iter().nth(1) {
-                        Some(u @ U::Num(_)) => u,
+                        Some(U::Num(x, _)) => U::Num(x, D::Dist),
                         _ => U::Other,
                     },
                     _ => U::Other,
@@ -1448,7 +1517,7 @@ impl Units {
     fn builtin_args_ok(&mut self, n: &str, us: &mut [U], span: Span, ctx: &Ctx) -> bool {
         let given = us.len();
         for (i, u) in us.iter_mut().enumerate() {
-            if n == "sd" && matches!(u, U::List(e) if matches!(&**e, U::Num(x) if !x.is_empty() && !has_var(x))) {
+            if n == "sd" && matches!(u, U::List(e) if matches!(&**e, U::Num(x, _) if !x.is_empty() && !has_var(x))) {
                 let msg = "`sd` of a list needs plain numbers, but these have a unit".to_string();
                 let hint = "take the numbers out first, e.g. `sd(map(xs, x => magnitude(x)))`; this fails with E0207 when it runs";
                 self.type_warn("W0207", span, msg, ctx, hint);
@@ -1471,25 +1540,29 @@ impl Units {
             if !needs.refuses(u) {
                 continue;
             }
-            if let (Some(eqs), U::Num(x)) = (self.inferring.as_mut(), &*u) {
+            if let (Some(eqs), U::Num(x, _)) = (self.inferring.as_mut(), &*u) {
                 if has_var(x) {
                     // a parameter of unknown type is held as a number with an
                     // unknown unit, so it may still be a list or a string
                     if needs == Needs::Plain {
                         eqs.push((x.clone(), Vec::new()));
-                        *u = U::Num(Vec::new());
+                        *u = U::Num(Vec::new(), D::Any);
                     }
                     continue;
                 }
             }
             let found = match &*u {
-                U::Num(x) if !x.is_empty() => format!("a quantity in {}", unit_name(x)),
-                U::Num(_) => "a number".to_string(),
+                U::Num(_, D::Dist) => "a distribution".to_string(),
+                U::Num(x, _) if !x.is_empty() => format!("a quantity in {}", unit_name(x)),
+                U::Num(_, _) => "a number".to_string(),
                 other => type_name(other),
             };
             let msg = format!("`{n}` needs {}, but this is {found}", needs.text());
             let hint = match &*u {
-                U::Num(x) if needs == Needs::Plain && !x.is_empty() => {
+                U::Num(_, D::Dist) | U::Chance if matches!(needs, Needs::Plain | Needs::Number) => {
+                    "take one number from it first, e.g. `mean(x)` or `quantile(x, 0.9)`; this fails with E0207 when it runs"
+                }
+                U::Num(x, _) if needs == Needs::Plain && !x.is_empty() => {
                     "take the number out with `magnitude(x)` and put the unit back after, e.g. `round(magnitude(x), 2) * 1 usd`; this fails with E0207 when it runs"
                 }
                 _ => "this fails with E0207 when it runs",
@@ -1513,11 +1586,12 @@ impl Units {
             [_, _, ..] if matches!(n, "min" | "max") => us.to_vec(),
             _ => return true,
         };
-        let mut known = values.iter().filter(|u| matches!(u, U::Num(_) | U::Str));
+        let mut known = values.iter().filter(|u| matches!(u, U::Num(_, _) | U::Str));
         let Some(first) = known.next() else { return true };
+        let spread = values.iter().any(|u| matches!(u, U::Num(_, D::Dist) | U::Chance));
         for u in known {
             let (code, msg, hint) = match (first, u) {
-                (U::Num(x), U::Num(y)) if x != y => {
+                (U::Num(x, _), U::Num(y, _)) if x != y => {
                     if self.inferring.is_some() && (has_var(x) || has_var(y)) {
                         if let Some(eqs) = self.inferring.as_mut() {
                             eqs.push((x.clone(), y.clone()));
@@ -1540,7 +1614,7 @@ impl Units {
                         )
                     }
                 }
-                (U::Num(_), U::Str) | (U::Str, U::Num(_)) if orders => (
+                (U::Num(_, _), U::Str) | (U::Str, U::Num(_, _)) if orders => (
                     "W0206",
                     format!("`{n}` cannot order a number and a string"),
                     "this fails with E0206 when it runs",
@@ -1548,6 +1622,12 @@ impl Units {
                 _ => continue,
             };
             self.warn(code, span, msg, ctx, hint);
+            return false;
+        }
+        if orders && spread && values.len() > 1 {
+            let msg = format!("`{n}` cannot order distributions");
+            let hint = "order summaries, e.g. `max(mean(x), mean(y))`; this fails with E0206 when it runs";
+            self.type_warn("W0206", span, msg, ctx, hint);
             return false;
         }
         true
@@ -1574,16 +1654,25 @@ impl Units {
         match (n, us.as_slice()) {
             ("map", [_, _]) => U::List(Box::new(call(self, vec![elem]))),
             ("filter", [list, _]) => {
-                call(self, vec![elem]);
+                let r = call(self, vec![elem]);
+                let wrong = match &r {
+                    U::Bool | U::Other => None,
+                    U::Num(_, _) => Some("a number".to_string()),
+                    other => Some(type_name(other)),
+                };
+                if let Some(wrong) = wrong {
+                    let msg = format!("`filter` needs a function returning true or false, but this returns {wrong}");
+                    self.type_warn("W0203", span, msg, ctx, "this fails with E0203 when it runs");
+                }
                 list.clone()
             }
             ("reduce", [_, init, _]) => {
                 // the accumulator's unit must survive a step to be known
                 let r = call(self, vec![init.clone(), elem]);
-                if &r == init {
-                    r
-                } else {
-                    U::Other
+                match (&r, init) {
+                    _ if &r == init => r,
+                    (U::Num(x, _), U::Num(y, _)) if x == y => U::Num(x.clone(), D::Any),
+                    _ => U::Other,
                 }
             }
             _ => U::Other,
@@ -1641,8 +1730,11 @@ impl Units {
                 },
                 _ => U::Other,
             },
-            U::Num(_) | U::Str | U::Bool => {
-                let msg = format!("a {} has no fields, so `.{name}` fails", u.kind().unwrap_or("value"));
+            U::Num(_, _) | U::Str | U::Bool | U::Chance => {
+                let msg = format!(
+                    "a {} has no fields, so `.{name}` fails",
+                    u.kind().unwrap_or("distribution")
+                );
                 self.type_warn("W0323", span, msg, ctx, "this fails with E0323 when it runs");
                 U::Other
             }
@@ -1652,13 +1744,19 @@ impl Units {
 
     fn binary(&mut self, op: BinOp, a: &Expr, b: &Expr, span: Span, ctx: &Ctx) -> U {
         let (ua, ub) = (self.infer(a, ctx), self.infer(b, ctx));
-        // a bool beside a number written out, which is no distribution
-        let bool_and_literal = match (&ua, &ub) {
-            (U::Bool, U::Num(_)) => written_number(b),
-            (U::Num(_), U::Bool) => written_number(a),
-            _ => false,
+        // in arithmetic an uncertain comparison is a distribution of 1s and 0s
+        let number = |u: U| match u {
+            U::Chance => U::Num(Vec::new(), D::Dist),
+            u => u,
         };
-        if bool_and_literal && !matches!(op, BinOp::Eq | BinOp::Ne) {
+        let (ua, ub) = (number(ua), number(ub));
+        let spread = ua.spread().with(ub.spread());
+        // true and false count as 1 and 0 only beside a distribution
+        let bool_and_point = matches!(
+            (&ua, &ub),
+            (U::Bool, U::Num(_, D::Point)) | (U::Num(_, D::Point), U::Bool)
+        );
+        if bool_and_point && !matches!(op, BinOp::Eq | BinOp::Ne) {
             let (code, what) = if op.is_comparison() {
                 ("W0206", "order")
             } else {
@@ -1680,14 +1778,14 @@ impl Units {
         }
         match op {
             BinOp::Add | BinOp::Sub | BinOp::Rem | BinOp::FloorDiv | BinOp::Lt | BinOp::Le | BinOp::Gt | BinOp::Ge => {
-                if let (U::Num(x), U::Num(y)) = (&ua, &ub) {
+                if let (U::Num(x, _), U::Num(y, _)) = (&ua, &ub) {
                     if x != y && self.inferring.is_some() && (has_var(x) || has_var(y)) {
                         if let Some(eqs) = self.inferring.as_mut() {
                             eqs.push((x.clone(), y.clone()));
                         }
                         return match op {
                             // how many times one goes into the other
-                            BinOp::FloorDiv => U::Num(Vec::new()),
+                            BinOp::FloorDiv => U::Num(Vec::new(), spread),
                             _ if op.is_comparison() => U::Other,
                             _ => ua.clone(),
                         };
@@ -1711,43 +1809,48 @@ impl Units {
                     }
                 }
                 if op.is_comparison() {
-                    // two strings, or two numbers written out
-                    match (&ua, &ub) {
+                    return match (&ua, &ub) {
                         (U::Str, U::Str) => U::Bool,
-                        (U::Num(_), U::Num(_)) if written_number(a) && written_number(b) => U::Bool,
-                        _ => U::Other,
+                        _ => spread.truth(),
+                    };
+                }
+                match (ua, ub) {
+                    (U::Num(_, _), _) | (_, U::Num(_, _)) if op == BinOp::FloorDiv => U::Num(Vec::new(), spread),
+                    (U::Num(x, _), _) | (_, U::Num(x, _)) => U::Num(x, spread),
+                    (U::List(x), U::List(y)) => U::List(Box::new(join(*x, *y))),
+                    (U::List(_), _) | (_, U::List(_)) => U::List(Box::new(U::Other)),
+                    (U::Str, _) | (_, U::Str) => U::Str,
+                    _ => U::Other,
+                }
+            }
+            BinOp::Eq | BinOp::Ne => match (&ua, &ub) {
+                (U::Other, _) | (_, U::Other) => U::Other,
+                (U::Num(x, _), U::Num(y, _)) if has_var(x) || has_var(y) => U::Other,
+                // values with different units are unequal, for certain
+                (U::Num(x, _), U::Num(y, _)) if x != y => U::Bool,
+                (U::Num(_, _), U::Num(_, _)) => spread.truth(),
+                (U::Num(x, d), other) | (other, U::Num(x, d)) if x.is_empty() => match (d, other) {
+                    (_, U::Bool) => spread.truth(),
+                    (D::Point, _) => U::Bool,
+                    (D::Any, _) => U::Other,
+                    (D::Dist, _) => {
+                        let msg = format!("`{}` cannot compare a distribution and {}", op.text(), type_name(other));
+                        self.type_warn("W0205", span, msg, ctx, "this fails with E0205 when it runs");
+                        U::Other
                     }
-                } else if op == BinOp::FloorDiv && (matches!(ua, U::Num(_)) || matches!(ub, U::Num(_))) {
-                    U::Num(Vec::new())
-                } else if matches!(ua, U::Num(_)) {
-                    ua
-                } else {
-                    ub
-                }
-            }
-            BinOp::Eq | BinOp::Ne => {
-                // certain unless a side may be a distribution
-                let plain = |u: &U, e: &Expr| match u {
-                    U::Num(_) => written_number(e),
-                    U::Other => false,
-                    _ => true,
-                };
-                if plain(&ua, a) && plain(&ub, b) {
-                    U::Bool
-                } else {
-                    U::Other
-                }
-            }
+                },
+                _ => U::Bool,
+            },
             BinOp::Mul | BinOp::Div => match (ua, ub) {
-                (U::Num(x), U::Num(y)) => U::Num(combine(&x, &y, if op == BinOp::Mul { 1 } else { -1 })),
+                (U::Num(x, _), U::Num(y, _)) => U::Num(combine(&x, &y, if op == BinOp::Mul { 1 } else { -1 }), spread),
                 _ => U::Other,
             },
             BinOp::Pow => match (&ua, &ub) {
-                (U::Num(x), _) if x.is_empty() => match ub {
-                    U::Num(y) if y.is_empty() => U::Num(Vec::new()),
+                (U::Num(x, _), _) if x.is_empty() => match ub {
+                    U::Num(y, _) if y.is_empty() => U::Num(Vec::new(), spread),
                     _ => U::Other,
                 },
-                (U::Num(x), U::Num(y)) if !y.is_empty() => {
+                (U::Num(x, _), U::Num(y, _)) if !y.is_empty() => {
                     let msg = format!(
                         "the exponent of {} is {}, not a plain number",
                         unit_name(x),
@@ -1762,7 +1865,7 @@ impl Units {
                     );
                     U::Other
                 }
-                (U::Num(x), _) => {
+                (U::Num(x, _), _) => {
                     let n = match &b.kind {
                         ExprKind::Int(n) => Some(*n),
                         ExprKind::Unary(UnOp::Neg, inner) => match inner.kind {
@@ -1772,7 +1875,7 @@ impl Units {
                         _ => None,
                     };
                     match n.and_then(|n| i32::try_from(n).ok()) {
-                        Some(n) => U::Num(norm(x, n)),
+                        Some(n) => U::Num(norm(x, n), ua.spread()),
                         None => U::Other,
                     }
                 }
@@ -2076,7 +2179,7 @@ impl Units {
                     continue;
                 };
                 let changed = match (&was, &now) {
-                    (U::Num(a), U::Num(b)) => a != b,
+                    (U::Num(a, _), U::Num(b, _)) => a != b,
                     _ => kw != kn,
                 };
                 if !changed {
@@ -2315,7 +2418,7 @@ impl Units {
                 .units
                 .iter()
                 .map(|u| match u.as_ref().and_then(|u| self.normalize(u)) {
-                    Some(u) => U::Num(u),
+                    Some(u) => U::Num(u, D::Any),
                     None => U::Other,
                 })
                 .collect();
@@ -2391,8 +2494,8 @@ pub fn unit_signatures(prog: &Program) -> Vec<UnitSig> {
             .iter()
             .enumerate()
             .map(|(i, d)| match d {
-                Some(d) => u.normalize(d).map(U::Num).unwrap_or(U::Other),
-                None => U::Num(vec![(format!("'_{i}"), 1)]),
+                Some(d) => u.normalize(d).map(|u| U::Num(u, D::Any)).unwrap_or(U::Other),
+                None => U::Num(vec![(format!("'_{i}"), 1)], D::Any),
             })
             .collect();
         u.inferring = Some(Vec::new());
@@ -2411,19 +2514,19 @@ pub fn unit_signatures(prog: &Program) -> Vec<UnitSig> {
         };
         // name the remaining variables 'a, 'b, … in order of appearance
         let result_unit = match &result {
-            U::Num(r) => Some(subst(r, &sol)),
+            U::Num(r, _) => Some(subst(r, &sol)),
             U::List(e) => match &**e {
-                U::Num(r) => Some(subst(r, &sol)),
+                U::Num(r, _) => Some(subst(r, &sol)),
                 _ => None,
             },
-            U::Str | U::Bool | U::Rec(_) | U::Other => None,
+            U::Str | U::Bool | U::Chance | U::Rec(_) | U::Other => None,
         };
         let used: HashSet<String> = eqs
             .iter()
             .flat_map(|(x, y)| x.iter().chain(y.iter()))
             .chain(result_unit.iter().flatten())
             .chain(match &result {
-                U::Num(r) => r.iter().collect::<Vec<_>>(),
+                U::Num(r, _) => r.iter().collect::<Vec<_>>(),
                 _ => Vec::new(),
             })
             .map(|(n, _)| n.clone())
@@ -2451,7 +2554,7 @@ pub fn unit_signatures(prog: &Program) -> Vec<UnitSig> {
                 continue;
             }
             match a {
-                U::Num(x) if used.contains(&format!("'_{i}")) => {
+                U::Num(x, _) if used.contains(&format!("'_{i}")) => {
                     params.push((p.clone(), Some(show(&subst(x, &sol), &mut rename))));
                 }
                 _ => params.push((p.clone(), None)),
@@ -2562,14 +2665,17 @@ mod tests {
     /// the call runs, whatever the other arguments are.
     #[test]
     fn builtin_needs_match_the_interpreter() {
-        let kinds: [(U, &[&str]); 7] = [
-            (U::Num(Vec::new()), &["2", "0.5", "normal(5, 1)"]),
-            (U::Num(vec![("usd".into(), 1)]), &["(4 usd)", "normal(5 usd, 1 usd)"]),
+        let kinds: [(U, &[&str]); 10] = [
+            (U::Num(Vec::new(), D::Point), &["2", "0.5"]),
+            (U::Num(Vec::new(), D::Dist), &["normal(5, 1)"]),
+            (U::Num(vec![("usd".into(), 1)], D::Point), &["(4 usd)"]),
+            (U::Num(vec![("usd".into(), 1)], D::Dist), &["normal(5 usd, 1 usd)"]),
+            (U::Chance, &["(normal(5, 1) > 5)"]),
             (U::Str, &["\"ab\""]),
             (U::List(Box::new(U::Other)), &["[4, 1]", "[4 usd]", "[\"a\"]", "[]"]),
             (U::Bool, &["true"]),
-            (U::Rec(vec![("k".into(), U::Num(Vec::new()))]), &["{k: 1}"]),
-            (U::Other, &["(p => p)", "(normal(5, 1) > 5)"]),
+            (U::Rec(vec![("k".into(), U::Other)]), &["{k: 1}"]),
+            (U::Other, &["(p => p)"]),
         ];
         let all: Vec<&str> = kinds.iter().flat_map(|(_, v)| v.iter().copied()).collect();
         let mut tried = 0;
@@ -2590,7 +2696,9 @@ mod tests {
                                 // a range or a function checked before it may fail first
                                 let earlier = ["E0214", "E0320", "E0210"];
                                 assert!(
-                                    code == Some("E0207") || (given == 3 && code.is_some_and(|c| earlier.contains(&c))),
+                                    code == Some("E0207")
+                                        || ((given == 3 || *name == "lognormal")
+                                            && code.is_some_and(|c| earlier.contains(&c))),
                                     "{src}{kind:?}: {code:?}"
                                 );
                                 tried += 1;
