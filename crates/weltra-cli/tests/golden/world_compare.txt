@@ -1,6 +1,0 @@
-$ weltra world compare examples/mvp_profit.wlt baseline expansion
---- stdout ---
-Definitions that differ between baseline and expansion:
-    quantity: 20 -> 30
---- stderr ---
---- exit 0 ---

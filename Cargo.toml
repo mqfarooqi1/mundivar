@@ -1,13 +1,13 @@
 [workspace]
 resolver = "2"
-members = ["crates/weltra-syntax", "crates/weltra-runtime", "crates/weltra-cli", "crates/weltra-web"]
+members = ["crates/mundivar-syntax", "crates/mundivar-runtime", "crates/mundivar-cli", "crates/mundivar-web"]
 
 [workspace.package]
 version = "1.0.0-rc.1"
 edition = "2021"
 license = "MIT OR Apache-2.0"
 rust-version = "1.75"
-repository = "https://github.com/mqfarooqi1/weltra"
+repository = "https://github.com/mqfarooqi1/mundivar"
 
 [profile.release]
 debug = false

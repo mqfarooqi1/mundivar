@@ -1,18 +1,18 @@
 // The playground page: an editor over the WebAssembly interpreter (engine.js).
 (function () {
   "use strict";
-  var E = window.WeltraEngine;
+  var E = window.MundivarEngine;
   var $ = function (id) { return document.getElementById(id); };
   var src = $("src"), hl = $("hl"), gutter = $("gutter"), state = $("state");
-  var examples = window.WELTRA_EXAMPLES || [];
+  var examples = window.MUNDIVAR_EXAMPLES || [];
   var esc = function (s) { return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); };
   var marks = {};          // line -> "bad" | "warn"
   var lastCheck = null;
-  var DRAFT = "weltra-playground-draft";
+  var DRAFT = "mundivar-playground-draft";
 
   // ---- editor ------------------------------------------------------------
   function paint() {
-    hl.innerHTML = window.weltraHighlight(src.value) + "\n";
+    hl.innerHTML = window.mundivarHighlight(src.value) + "\n";
     var n = src.value.split("\n").length, rows = [];
     for (var i = 1; i <= n; i++) rows.push(marks[i] ? '<span class="' + marks[i] + '">' + i + "</span>" : String(i));
     gutter.innerHTML = rows.join("\n");
@@ -81,7 +81,7 @@
   // ---- engine calls ------------------------------------------------------
   function seed() { return parseInt($("seed").value, 10) || 0; }
   function failed(a) {
-    if (a.stopped) return "Stopped after " + E.LIMIT_MS / 1000 + " s, before Weltra's own limit of 10,000,000 steps. A loop that never ends?";
+    if (a.stopped) return "Stopped after " + E.LIMIT_MS / 1000 + " s, before Mundivar's own limit of 10,000,000 steps. A loop that never ends?";
     if (a.crash) return "The interpreter stopped unexpectedly: " + a.crash + ". Please report the program that caused it.";
     return null;
   }
@@ -100,7 +100,7 @@
       var count = $("n-problems");
       count.textContent = ds.length ? " " + ds.length : "";
       count.className = "count" + (ds.some(function (d) { return !d.warning; }) ? " bad" : "");
-      list.innerHTML = ds.length ? "" : '<p class="empty">No problems found by <code>weltra check</code>.</p>';
+      list.innerHTML = ds.length ? "" : '<p class="empty">No problems found by <code>mundivar check</code>.</p>';
       if (ds.length) {
         var ul = document.createElement("ul");
         ul.className = "problems";
@@ -197,7 +197,7 @@
       var why = failed(a);
       view.innerHTML = why ? '<span class="err">' + esc(why) + "</span>" :
         a.error ? '<span class="err">' + esc(a.error.rendered) + "</span>" :
-        esc(a.text) + '\n<span class="empty">This is the Markdown that weltra doc writes.</span>';
+        esc(a.text) + '\n<span class="empty">This is the Markdown that mundivar doc writes.</span>';
     });
   }
 
@@ -209,7 +209,7 @@
     });
   });
   $("share").addEventListener("click", function () {
-    var url = location.href.split("#")[0] + "#code=" + window.weltraLink.encode(src.value);
+    var url = location.href.split("#")[0] + "#code=" + window.mundivarLink.encode(src.value);
     history.replaceState(null, "", url);
     var done = function () { state.textContent = "Link copied. It holds the whole program, so nothing is stored anywhere."; };
     if (navigator.clipboard) navigator.clipboard.writeText(url).then(done, function () { state.textContent = "Link is in the address bar"; });
@@ -239,7 +239,7 @@
 
   var start = "";
   var m = location.hash.match(/code=([^&]+)/);
-  if (m) { try { start = window.weltraLink.decode(m[1]); pick.value = ""; } catch (err) { start = ""; } }
+  if (m) { try { start = window.mundivarLink.decode(m[1]); pick.value = ""; } catch (err) { start = ""; } }
   if (!start) { try { start = localStorage.getItem(DRAFT) || ""; if (start) pick.value = ""; } catch (err) { start = ""; } }
   if (!start && examples.length) { start = examples[0][1]; pick.value = "0"; }
   src.value = start;

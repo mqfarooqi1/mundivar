@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>The Weltra writing style</title>
+<title>The Mundivar writing style</title>
 <link rel="icon" href="mark.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <a class="skip" href="#main">Skip to the content</a>
 <header class="top">
-  <a class="brand" href="index.html"><img src="mark.svg" alt="" width="30" height="30"><span>Weltra</span></a>
+  <a class="brand" href="index.html"><img src="mark.svg" alt="" width="30" height="30"><span>Mundivar</span></a>
   <nav id="site-nav" aria-label="Site">
     <a href="index.html">Overview</a>
     <a href="learn.html">Learn</a>
@@ -24,8 +24,8 @@
   <button class="menu" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="Menu"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
 </header>
 <main id="main" class="wide">
-  <h1>The Weltra writing style</h1>
-  <p class="lede">A Weltra program reads top to bottom like a short argument: what we
+  <h1>The Mundivar writing style</h1>
+  <p class="lede">A Mundivar program reads top to bottom like a short argument: what we
   measure in, what we know, what we might do, and what we want to find out. These are the
   habits that keep it that way.</p>
 
@@ -41,7 +41,7 @@
       <tr><td>Questions</td><td><code>compare</code>, <code>explain</code>, <code>sensitivity</code>, <code>show</code>, <code>verify</code></td><td><code>compare cost across today, hire_two</code></td></tr>
     </tbody>
   </table></div>
-<pre class="wlt" data-run>fn weekly(hourly, hours) = hourly * hours
+<pre class="mdv" data-run>fn weekly(hourly, hours) = hourly * hours
 
 world today:
     hourly = 30 usd
@@ -83,7 +83,7 @@ Changed input:
   <p>An alternative is a difference, so write it as one. Copying a world hides what changed
   and lets the copies drift apart.</p>
   <div class="pair">
-    <div><pre class="wlt">world today:
+    <div><pre class="mdv">world today:
     price = 20
     volume = 900
     revenue = price * volume
@@ -91,7 +91,7 @@ Changed input:
 world promo from today:
     price = 17</pre><p class="verdict">Write this: the change is one line, and
     <code>compare</code> can name it.</p></div>
-    <div class="no"><pre class="wlt">world today:
+    <div class="no"><pre class="mdv">world today:
     price = 20
     volume = 900
     revenue = price * volume
@@ -112,11 +112,11 @@ world promo:
   <p>The unit belongs to the value, where the language can check it, not to the variable
   name, where only a reader can.</p>
   <div class="pair">
-    <div><pre class="wlt">rent = 1_200 usd
+    <div><pre class="mdv">rent = 1_200 usd
 area = 85 m^2
 show rent / area</pre><p class="verdict">Write this: the result is <code>usd/m^2</code>,
     and adding euros to it is refused.</p></div>
-    <div class="no"><pre class="wlt">rent_usd = 1200
+    <div class="no"><pre class="mdv">rent_usd = 1200
 area_m2 = 85
 show rent_usd / area_m2</pre><p class="verdict">Not this: a plain number that only the
     name says is a currency.</p></div>
@@ -126,10 +126,10 @@ show rent_usd / area_m2</pre><p class="verdict">Not this: a plain number that on
   <p>If a number is an estimate, say how good an estimate it is. One wrong-but-precise
   number hides the risk that the decision is about.</p>
   <div class="pair">
-    <div><pre class="wlt">demand = 20_000 +- 3_000
+    <div><pre class="mdv">demand = 20_000 +- 3_000
 lead_time = triangular(5, 7, 14)</pre><p class="verdict">Write this: the spread
     travels into every result.</p></div>
-    <div class="no"><pre class="wlt">demand = 20_000   # roughly
+    <div class="no"><pre class="mdv">demand = 20_000   # roughly
 lead_time = 7     # could be 14</pre><p class="verdict">Not this: the doubt lives in a
     comment, where no calculation sees it.</p></div>
   </div>
@@ -137,11 +137,11 @@ lead_time = 7     # could be 14</pre><p class="verdict">Not this: the doubt live
   <h3 id="decide-on-uncertain-values-out-loud">Decide on uncertain values out loud</h3>
   <p>An uncertain value is not true or false. Say which risk you accept.</p>
   <div class="pair">
-    <div><pre class="wlt">profit = (20_000 +- 3_000) * 4 - 60_000
+    <div><pre class="mdv">profit = (20_000 +- 3_000) * 4 - 60_000
 if prob(profit > 0) > 0.95:
     show "go"</pre><p class="verdict">Write this: "go if we are 95% sure of a
     profit".</p></div>
-    <div class="no"><pre class="wlt">profit = (20_000 +- 3_000) * 4 - 60_000
+    <div class="no"><pre class="mdv">profit = (20_000 +- 3_000) * 4 - 60_000
 if mean(profit) > 0:
     show "go"</pre><p class="verdict">Allowed, but it only says "go if the average is
     positive". Choose this on purpose, not by habit.</p></div>
@@ -152,7 +152,7 @@ if mean(profit) > 0:
   name as a function and call it from the world. The world then still reads as a list of
   facts.</p>
   <div class="pair">
-    <div><pre class="wlt">fn tax(income):
+    <div><pre class="mdv">fn tax(income):
     if income &lt;= 18_000:
         return 0
     return (income - 18_000) * 19%
@@ -160,7 +160,7 @@ if mean(profit) > 0:
 world current:
     income = 52_000
     owed = tax(income)</pre><p class="verdict">Write this.</p></div>
-    <div class="no"><pre class="wlt">world current:
+    <div class="no"><pre class="mdv">world current:
     income = 52_000
     owed = if income &lt;= 18_000 then 0 else if income &lt;= 45_000 then (income - 18_000) * 19% else 6_270 + (income - 45_000) * 32.5%</pre><p class="verdict">Not this: a procedure squeezed
     into one formula.</p></div>
@@ -174,7 +174,7 @@ world current:
   <h3 id="declare-units-where-a-function-is-shared">Declare units where a function is shared</h3>
   <p>A function used by several worlds is a boundary. Declaring its units,
   <code>fn travel(v: [km/h], t: h) -> km</code>, turns a wrong call into an error at that
-  call, and lets <code>weltra check</code> find it before running. Use a unit variable,
+  call, and lets <code>mundivar check</code> find it before running. Use a unit variable,
   <code>fn total(a: 'u, b: 'u) -> 'u</code>, when the function works for any unit as long as
   they match.</p>
 
@@ -204,36 +204,36 @@ world current:
   </table></div>
   <h2 id="comments-that-become-documentation">Comments that become documentation</h2>
   <p>Put a comment directly above a world, a definition or a function, or at the end of its line,
-  and <code>weltra doc file.wlt</code> uses it as that item's description. The comment block that
+  and <code>mundivar doc file.mdv</code> uses it as that item's description. The comment block that
   opens the file becomes the page's introduction. The page also lists what each world changes
   from its parent, each function's units as inferred from its body, and the questions the program
   asks, all without running it.</p>
 
   <h2 id="letting-the-tool-do-it">Letting the tool do it</h2>
-  <p><code>weltra fmt file.wlt</code> rewrites a file in this layout, in place:
+  <p><code>mundivar fmt file.mdv</code> rewrites a file in this layout, in place:
   four-space blocks, one statement per line, single spaces around operators and after commas,
   a blank line around every top-level block, at most one blank line in a row, and a query
   written over several lines (or longer than 88 characters) laid out a clause per line.
   Comments stay where they were; a comment at the end of a line sits two spaces after the code.
   Numbers and strings are kept as you wrote them, so grouping digits and writing rates as
   percentages stay your choice.</p>
-<pre class="shell">$ weltra fmt --check examples/*.wlt
-would reformat examples/draft.wlt
-$ weltra fmt examples/draft.wlt
-formatted examples/draft.wlt</pre>
+<pre class="shell">$ mundivar fmt --check examples/*.mdv
+would reformat examples/draft.mdv
+$ mundivar fmt examples/draft.mdv
+formatted examples/draft.mdv</pre>
   <p>Formatting never changes what a program does: the result is parsed again and compared with
   the original, and if anything but the layout differs the file is left untouched. Every example
   and every sample on this site is formatted, formatted again (nothing changes the second time)
   and run before and after, with identical output.</p>
 </main>
 <footer>
-  <p>Weltra 1.0 release candidate; see the <a href="https://github.com/mqfarooqi1/weltra/blob/master/COMPATIBILITY.md">compatibility promise</a>. Dual-licensed under MIT or Apache-2.0. Every runnable
+  <p>Mundivar 1.0 release candidate; see the <a href="https://github.com/mqfarooqi1/mundivar/blob/master/COMPATIBILITY.md">compatibility promise</a>. Dual-licensed under MIT or Apache-2.0. Every runnable
   sample on this site is checked against the interpreter by the test-suite.</p>
   <nav aria-label="More">
     <a href="playground.html">Playground</a>
     <a href="ai.html">For AI agents</a>
     <a href="llms.txt">llms.txt</a>
-    <a href="https://github.com/mqfarooqi1/weltra">Source</a>
+    <a href="https://github.com/mqfarooqi1/mundivar">Source</a>
   </nav>
 </footer>
 <script src="generated.js"></script>

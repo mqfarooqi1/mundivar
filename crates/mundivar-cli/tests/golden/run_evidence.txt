@@ -1,0 +1,19 @@
+$ mundivar run examples/evidence.mdv
+--- stdout ---
+r = 13608 usd
+  computed by: q2.revenue (line 12)
+  world: (top level, no world)
+  read: visitors = 12000 [input, defined in q1, world q2]
+  read: conversion = 0.027 [input, defined in q2, world q2]
+  read: order_value = 42 usd [input, defined in q1, world q2]
+  read: revenue = 13608 usd [metric, defined in metric, world q2]
+Change in revenue from q1 to q3: 15624 -> 17550 (+1926)
+Method: exact Shapley attribution over 3 factors (8 world evaluations)
+    visitors: +3715.5 (alone: +3906)
+    conversion: -2940 (alone: -2520)
+    order_value: +1150.5 (alone: +1116)
+Interaction (total minus one-at-a-time effects): -576
+Note: this attributes a computed change to changed definitions in the program.
+      It is not an estimate of real-world causal effects.
+--- stderr ---
+--- exit 0 ---

@@ -1,6 +1,6 @@
-# Weltra
+# Mundivar
 
-Weltra is an experimental programming language for "what if" computation.
+Mundivar is an experimental programming language for "what if" computation.
 Programs declare **worlds** (named sets of definitions), derive new worlds
 from old ones, evaluate the same code in each, and report **what changed and
 why**, with a machine-readable record of the evidence behind each result.
@@ -31,7 +31,7 @@ The implementation is a tree-walking interpreter in Rust with no third-party
 dependencies, and has not yet had users outside the project. See
 [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) for exactly what works.
 
-The name is from German *Welt* (world) and *trace*; see
+The name is from Latin *mundi* (of the world) and *vary*; see
 [RESEARCH_AND_PRIOR_ART.md](RESEARCH_AND_PRIOR_ART.md#naming) for the checks
 done before choosing it.
 
@@ -52,7 +52,7 @@ compare profit across baseline, expansion
 ```
 
 ```
-$ weltra run examples/mvp_profit.wlt
+$ mundivar run examples/mvp_profit.mdv
 World: baseline
 Profit: 800
 
@@ -79,7 +79,7 @@ The comparison lists only inputs the result actually read.
   number is an error; `*` and `/` combine units; `unit km = 1000 m` relates
   units, `d as km` converts and `show d in km` displays;
   `fn speed(d: km, t: h) -> [km/h]` declares the units a function takes and
-  returns, and `fn add(a: 'u, b: 'u) -> 'u` relates them without fixing them. `weltra check` looks for unit mismatches
+  returns, and `fn add(a: 'u, b: 'u) -> 'u` relates them without fixing them. `mundivar check` looks for unit mismatches
   in every world before the program runs (values read from files are checked
   only when the program runs).
 - **Uncertainty**: `20_000 +- 3_000`, `uniform(1, 2)`, … propagate through
@@ -91,7 +91,7 @@ The comparison lists only inputs the result actually read.
   splits a change into Shapley contributions; `sensitivity` ranks inputs by
   swing, or with `by variance` by their share of an uncertain result's spread. Attribution is over the program, **not** causal inference.
 - **Evidence**: `track`, `explain`, `--evidence out.json`, and
-  `weltra replay` to check a run is reproduced exactly.
+  `mundivar replay` to check a run is reproduced exactly.
 - **Publishing**: `publish plan to "plan.json"` writes a world and its
   ancestors; `load_world("plan.json")` rebuilds them in another program,
   checks every semantic id, and gives identical results, samples included.
@@ -105,8 +105,8 @@ The comparison lists only inputs the result actually read.
 With Rust 1.75 or later:
 
 ```
-cargo install --git https://github.com/mqfarooqi1/weltra weltra-cli
-weltra run examples/units_and_uncertainty.wlt
+cargo install --git https://github.com/mqfarooqi1/mundivar mundivar-cli
+mundivar run examples/units_and_uncertainty.mdv
 ```
 
 or from a checkout:
@@ -114,10 +114,10 @@ or from a checkout:
 ```
 cargo build --release
 cargo test
-target/release/weltra run examples/units_and_uncertainty.wlt
+target/release/mundivar run examples/units_and_uncertainty.mdv
 ```
 
-A release archive holds the `weltra` program, the licences and the examples;
+A release archive holds the `mundivar` program, the licences and the examples;
 unpack it and run the program from any folder. No release is published yet.
 
 | System | Needs |
@@ -128,44 +128,44 @@ unpack it and run the program from any folder. No release is published yet.
 | macOS, Intel | macOS 10.12 or later |
 
 The macOS programs are not notarised by Apple, so macOS may refuse to open a
-downloaded one; `xattr -d com.apple.quarantine weltra` allows it. On an older
+downloaded one; `xattr -d com.apple.quarantine mundivar` allows it. On an older
 Linux, build from source.
 
 | Command | Purpose |
 |---|---|
-| `weltra run <file> [--evidence out.json] [--stats] [--seed n]` | run a program |
-| `weltra mcp [--allow-read] [--allow-write]` | Model Context Protocol server for AI agents on standard input and output: tools to read the language guide, check, fix, run, format and document a program; file access is off unless allowed (E0605) |
-| `weltra lsp` | language server for editors on standard input and output: errors and warnings as you type, hover with each world's definition and value, go to definition, outline, formatting; setup for VS Code, Neovim and Helix in [`editors/`](editors/README.md) |
-| `weltra doc <file> [-o <out.md>]` | a Markdown page describing the program without running it: its worlds and what each changes, functions with inferred units and effects, the questions it asks, and what `check` finds; comments above a definition become its description |
-| `weltra fmt [--check] <file>...` | lay files out in the Weltra style, in place, keeping comments; `--check` only lists files that would change |
-| `weltra check <file> [--signatures] [--json] [--fix]` | static checks without executing: undefined names, world names, argument counts, unit mismatches and effects per world; `--fix` applies the fixes offered for typos, missing `allow`/`seed`/`uses` entries and dropped units; `--signatures` prints each function's inferred types and units (`fn largest(xs: list[T]) -> T`, `fn speed(d: 'a, t: 'b) -> ['a/'b]`) |
-| `weltra explain <file>` | run, print the evidence log as JSON |
-| `weltra replay <file> <evidence.json>` | re-run and check the evidence is reproduced |
-| `weltra world list <file> [--json]` | list declared worlds with parent and semantic id; `--json` adds origin, line and each world's own definitions |
-| `weltra world compare <file> <a> <b>` | show differing definitions |
-| `weltra repl` | interactive session |
+| `mundivar run <file> [--evidence out.json] [--stats] [--seed n]` | run a program |
+| `mundivar mcp [--allow-read] [--allow-write]` | Model Context Protocol server for AI agents on standard input and output: tools to read the language guide, check, fix, run, format and document a program; file access is off unless allowed (E0605) |
+| `mundivar lsp` | language server for editors on standard input and output: errors and warnings as you type, hover with each world's definition and value, go to definition, outline, formatting; setup for VS Code, Neovim and Helix in [`editors/`](editors/README.md) |
+| `mundivar doc <file> [-o <out.md>]` | a Markdown page describing the program without running it: its worlds and what each changes, functions with inferred units and effects, the questions it asks, and what `check` finds; comments above a definition become its description |
+| `mundivar fmt [--check] <file>...` | lay files out in the Mundivar style, in place, keeping comments; `--check` only lists files that would change |
+| `mundivar check <file> [--signatures] [--json] [--fix]` | static checks without executing: undefined names, world names, argument counts, unit mismatches and effects per world; `--fix` applies the fixes offered for typos, missing `allow`/`seed`/`uses` entries and dropped units; `--signatures` prints each function's inferred types and units (`fn largest(xs: list[T]) -> T`, `fn speed(d: 'a, t: 'b) -> ['a/'b]`) |
+| `mundivar explain <file>` | run, print the evidence log as JSON |
+| `mundivar replay <file> <evidence.json>` | re-run and check the evidence is reproduced |
+| `mundivar world list <file> [--json]` | list declared worlds with parent and semantic id; `--json` adds origin, line and each world's own definitions |
+| `mundivar world compare <file> <a> <b>` | show differing definitions |
+| `mundivar repl` | interactive session |
 
 ## Examples
 
 | File | Shows |
 |---|---|
-| `examples/mvp_profit.wlt` | the acceptance example |
-| `examples/units_and_uncertainty.wlt` | units, `+-`, probabilities, `sensitivity` |
-| `examples/queries.wlt` | SQL-style queries over CSV data, `group by` |
-| `examples/unread_input.wlt` | a changed input that the result does not read |
-| `examples/merge_worlds.wlt` | combining independent changes with `merge` |
-| `examples/counterfactual_tax.wlt` | `with`, derived values, `do`, interpolation |
-| `examples/dashboard_metric.wlt` | CSV input, metrics, bundles, Shapley attribution |
-| `examples/contracts.wlt` | assumptions, `verify`, `require`; ends in a deliberate failure |
-| `examples/effects_isolation.wlt` | seeded randomness; a refused file write |
-| `examples/evidence.wlt` | `track`, `explain`, attribution with units |
+| `examples/mvp_profit.mdv` | the acceptance example |
+| `examples/units_and_uncertainty.mdv` | units, `+-`, probabilities, `sensitivity` |
+| `examples/queries.mdv` | SQL-style queries over CSV data, `group by` |
+| `examples/unread_input.mdv` | a changed input that the result does not read |
+| `examples/merge_worlds.mdv` | combining independent changes with `merge` |
+| `examples/counterfactual_tax.mdv` | `with`, derived values, `do`, interpolation |
+| `examples/dashboard_metric.mdv` | CSV input, metrics, bundles, Shapley attribution |
+| `examples/contracts.mdv` | assumptions, `verify`, `require`; ends in a deliberate failure |
+| `examples/effects_isolation.mdv` | seeded randomness; a refused file write |
+| `examples/evidence.mdv` | `track`, `explain`, attribution with units |
 
 All data in the examples is synthetic.
 
 ## Guide website
 
 `site/` is a static website: an overview whose example reruns as you change
-it, a fourteen-chapter tutorial, a playground, the Weltra writing style, a
+it, a fourteen-chapter tutorial, a playground, the Mundivar writing style, a
 reference, a page for AI agents (with `site/llms.txt`) and the roadmap. Search
 any page with Ctrl K. Serve it with
 
@@ -176,12 +176,12 @@ python -m http.server 8417 --directory site
 and open <http://127.0.0.1:8417>. The text pages also read opened straight
 from disk; the playground is tested only when served.
 
-The playground runs the real interpreter: `crates/weltra-web` compiled to
+The playground runs the real interpreter: `crates/mundivar-web` compiled to
 WebAssembly, in a worker that stops a run after 5 seconds. Rebuild it with
 `scripts/build-playground.sh` after changing the runtime (it needs
 `rustup target add wasm32-unknown-unknown`).
 
-`crates/weltra-runtime/tests/site.rs` runs every sample that shows an output
+`crates/mundivar-runtime/tests/site.rs` runs every sample that shows an output
 and parses every other one, checks every link between pages, and checks that
 `site/generated.js` (the search index and the playground's examples) is
 current.

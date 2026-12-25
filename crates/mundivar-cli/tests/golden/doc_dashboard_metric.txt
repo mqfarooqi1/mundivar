@@ -1,0 +1,48 @@
+$ mundivar doc examples/dashboard_metric.mdv
+--- stdout ---
+# dashboard_metric.mdv
+
+Why did net revenue move? Data comes from a synthetic CSV; scenarios change one lever each, and attribution splits the total change.
+
+## Worlds
+
+2 in all: `actual`, `promo` (from `actual`).
+
+### `actual`
+
+| Name | Definition |
+|---|---|
+| `rows` | `load_csv("examples/data/orders_synthetic.csv")` |
+| `orders` | `sum(rows.orders)` |
+| `avg_value` | `mean(rows.avg_value)` |
+| `return_rate` | `sum(rows.returns) / orders` |
+
+Permits `fs_read`.
+
+### `promo`, from `actual`
+
+| Name | Definition | Was, in `actual` |
+|---|---|---|
+| `orders` | `4800` | `sum(rows.orders)` |
+| `avg_value` | `37.5` | `mean(rows.avg_value)` |
+| `return_rate` | `4%` | `sum(rows.returns) / orders` |
+
+Inherits 1 other definition from `actual` unchanged.
+
+## Metrics
+
+- `net_revenue` = `round(orders * avg_value * (1 - return_rate), 2)`
+
+## Bundles
+
+- `volume` attributes `orders` together
+- `basket` attributes `avg_value`, `return_rate` together
+
+## Questions asked
+
+- How does `net_revenue` differ across `actual`, `promo`?
+- Why does `net_revenue` change from `actual` to `promo`, attributed to `volume`, `basket`?
+
+`mundivar check` finds nothing to report.
+--- stderr ---
+--- exit 0 ---

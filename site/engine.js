@@ -1,10 +1,10 @@
-// The Weltra interpreter in the page: the Rust runtime compiled to
-// WebAssembly (crates/weltra-web), run in a worker so that a program that
-// never ends can be stopped. weltra-wasm.js carries the module as base64, so
+// The Mundivar interpreter in the page: the Rust runtime compiled to
+// WebAssembly (crates/mundivar-web), run in a worker so that a program that
+// never ends can be stopped. mundivar-wasm.js carries the module as base64, so
 // the site also works opened straight from disk.
 //
-//   WeltraEngine.call(op, source, seed) -> Promise of the JSON answer
-//   ops: 0 run, 1 check, 2 format, 3 doc (see crates/weltra-web/src/lib.rs)
+//   MundivarEngine.call(op, source, seed) -> Promise of the JSON answer
+//   ops: 0 run, 1 check, 2 format, 3 doc (see crates/mundivar-web/src/lib.rs)
 (function () {
   "use strict";
   var LIMIT_MS = 5000;
@@ -12,14 +12,14 @@
     "var inst;",
     "function bytesOf(b64){var s=atob(b64),u=new Uint8Array(s.length);for(var i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u;}",
     "onmessage=function(e){var d=e.data;",
-    " if(d.wasm){WebAssembly.instantiate(bytesOf(d.wasm),{weltra_host:{weltra_host_now_seconds:function(){return Date.now()/1000;}}})",
+    " if(d.wasm){WebAssembly.instantiate(bytesOf(d.wasm),{mundivar_host:{mundivar_host_now_seconds:function(){return Date.now()/1000;}}})",
     "  .then(function(r){inst=r.instance;postMessage({ready:true});},function(err){postMessage({ready:false,error:String(err)});});return;}",
     " var x=inst.exports,t0=performance.now();",
-    " try{var enc=new TextEncoder().encode(d.src),p=x.weltra_alloc(enc.length);",
+    " try{var enc=new TextEncoder().encode(d.src),p=x.mundivar_alloc(enc.length);",
     "  new Uint8Array(x.memory.buffer,p,enc.length).set(enc);",
-    "  var r=x.weltra_call(d.op,p,enc.length,BigInt(d.seed)),n=x.weltra_answer_len();",
+    "  var r=x.mundivar_call(d.op,p,enc.length,BigInt(d.seed)),n=x.mundivar_answer_len();",
     "  var text=new TextDecoder().decode(new Uint8Array(x.memory.buffer,r,n).slice());",
-    "  x.weltra_free(p,enc.length);",
+    "  x.mundivar_free(p,enc.length);",
     "  postMessage({id:d.id,answer:JSON.parse(text),ms:performance.now()-t0});",
     " }catch(err){postMessage({id:d.id,crash:String(err),ms:performance.now()-t0});}",
     "};"
@@ -28,12 +28,12 @@
   var worker = null, ready = null, waiting = {}, nextId = 1, queue = Promise.resolve();
 
   function wasmSource() {
-    if (window.WELTRA_WASM) return Promise.resolve(window.WELTRA_WASM);
+    if (window.MUNDIVAR_WASM) return Promise.resolve(window.MUNDIVAR_WASM);
     return new Promise(function (ok, fail) {
       var s = document.createElement("script");
-      s.src = "weltra-wasm.js";
-      s.onload = function () { ok(window.WELTRA_WASM); };
-      s.onerror = function () { fail(new Error("weltra-wasm.js could not be loaded")); };
+      s.src = "mundivar-wasm.js";
+      s.onload = function () { ok(window.MUNDIVAR_WASM); };
+      s.onerror = function () { fail(new Error("mundivar-wasm.js could not be loaded")); };
       document.head.appendChild(s);
     });
   }
@@ -93,5 +93,5 @@
     return p;
   }
 
-  window.WeltraEngine = { call: call, load: start, LIMIT_MS: LIMIT_MS, RUN: 0, CHECK: 1, FORMAT: 2, DOC: 3 };
+  window.MundivarEngine = { call: call, load: start, LIMIT_MS: LIMIT_MS, RUN: 0, CHECK: 1, FORMAT: 2, DOC: 3 };
 })();

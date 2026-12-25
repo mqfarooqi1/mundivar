@@ -1,6 +1,6 @@
 // The site's behaviour. Every page reads correctly without it: samples are
 // plain text, the menu is a list of links. With it:
-//  - Weltra code samples are coloured (keywords, units after numbers,
+//  - Mundivar code samples are coloured (keywords, units after numbers,
 //    strings, comments); output blocks stay as printed;
 //  - the menu button opens the page list on narrow screens;
 //  - Ctrl+K, or "/", or the search button, finds any page or section of the
@@ -16,7 +16,7 @@
   };
   var token = /(#[^\n]*)|("(?:[^"\\\n]|\\.)*")|(\d[\d_]*(?:\.\d+)?(?:e-?\d+)?%?)([ \t]*)(\[[^\]\n]+\]|[A-Za-z_][A-Za-z0-9_]*(?:\^\d+)?)?|([A-Za-z_][A-Za-z0-9_]*)/g;
 
-  // Weltra source as coloured HTML.
+  // Mundivar source as coloured HTML.
   function highlight(text) {
     var out = "";
     var last = 0;
@@ -33,9 +33,9 @@
     });
     return out + esc(text.slice(last));
   }
-  window.weltraHighlight = highlight;
+  window.mundivarHighlight = highlight;
 
-  document.querySelectorAll("pre.wlt").forEach(function (pre) {
+  document.querySelectorAll("pre.mdv").forEach(function (pre) {
     var text = pre.textContent;
     pre.innerHTML = highlight(text);
     // runnable samples open in the playground
@@ -62,7 +62,7 @@
     for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
     return new TextDecoder().decode(bytes);
   }
-  window.weltraLink = { encode: encodeSource, decode: decodeSource };
+  window.mundivarLink = { encode: encodeSource, decode: decodeSource };
 
   // Narrow screens: the menu button shows and hides the page list.
   var menu = document.querySelector(".menu");
@@ -75,7 +75,7 @@
   }
 
   // Search over the index of pages and sections.
-  var index = window.WELTRA_INDEX || [];
+  var index = window.MUNDIVAR_INDEX || [];
   var dialog, input, list, hits = [], at = 0;
   function build() {
     dialog = document.createElement("dialog");

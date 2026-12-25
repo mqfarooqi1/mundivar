@@ -1,0 +1,49 @@
+$ mundivar doc examples/contracts.mdv
+--- stdout ---
+# contracts.mdv
+
+Assumptions are checked whenever a world is used; failures are explicit.
+
+## Worlds
+
+2 in all: `plan`, `overrun` (from `plan`).
+
+### `plan`
+
+| Name | Definition |
+|---|---|
+| `budget` | `5000` |
+| `spend` | `4200` |
+
+Assumes `spend <= budget`.
+
+### `overrun`, from `plan`
+
+| Name | Definition | Was, in `plan` |
+|---|---|---|
+| `spend` | `6100` | `4200` |
+
+Inherits 1 other definition from `plan` unchanged.
+
+## Functions
+
+Types and units are inferred from each body: `T` and `U` stand for any type, `'a` and `'b` for any unit, and `1` for a plain number; a parameter shown without a type can be anything.
+
+| Function and units | Effects |
+|---|---|
+| `headroom(budget: 'a, spend: 'a) -> 'a` | not declared |
+
+## Questions asked
+
+- What is `headroom` in `plan`?
+- How does `headroom` differ across `plan`, `overrun`?
+
+## Checks
+
+- verifies `headroom(10, 4) == 6`
+- requires `plan.budget > 0`
+- requires `plan.spend > 0`
+
+`mundivar check` finds nothing to report.
+--- stderr ---
+--- exit 0 ---

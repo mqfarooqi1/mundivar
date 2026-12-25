@@ -1,0 +1,5 @@
+$ mundivar world compare examples/mvp_profit.mdv baseline nowhere
+--- stdout ---
+--- stderr ---
+error: `examples/mvp_profit.mdv` does not declare both `baseline` and `nowhere`
+--- exit 1 ---

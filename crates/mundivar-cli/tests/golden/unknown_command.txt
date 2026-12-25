@@ -1,0 +1,39 @@
+$ mundivar frobnicate
+--- stdout ---
+--- stderr ---
+error: unknown command `frobnicate`
+
+mundivar — a world-aware, evidence-native programming language (1.0 release candidate)
+
+USAGE:
+    mundivar run <file.mdv> [--evidence <out.json>] [--stats] [--seed <n>] [--max-steps <n>]
+    mundivar check <file.mdv> [--signatures] [--json] [--fix]
+                                         find mistakes without running; --signatures
+                                         also prints each function's inferred types and units;
+                                         --json prints findings, signatures and types as JSON
+                                         --fix applies the fixes it offers, in place
+    mundivar fmt [--check] <file.mdv>...   lay files out in the one Mundivar style, in place;
+                                         --check lists the files that would change
+    mundivar lsp                           language server on standard input and output,
+                                         for editors (diagnostics, hover, go to
+                                         definition, outline, formatting)
+    mundivar mcp [--allow-read] [--allow-write]
+                                         Model Context Protocol server on standard input
+                                         and output, for AI agents (run, check, format,
+                                         doc); file access is off unless allowed
+    mundivar doc <file.mdv> [-o <out.md>]  describe the program's worlds, functions and
+                                         questions as Markdown, without running it
+    mundivar explain <file.mdv>            run, then print the evidence log as JSON
+    mundivar world list <file.mdv> [--json]
+                                         run, then list the worlds it declared
+    mundivar world compare <file.mdv> <a> <b>
+                                         run, then show how two worlds' definitions differ
+    mundivar replay <file.mdv> <evidence.json>
+                                         re-run with the recorded seed and check the
+                                         evidence is reproduced exactly
+    mundivar repl
+    mundivar version
+    mundivar help
+
+Exit status: 0 success, 1 program error or failed check, 2 usage error.
+--- exit 2 ---

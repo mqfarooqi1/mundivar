@@ -1,6 +1,6 @@
-# Compatibility promise for Weltra 1.x
+# Compatibility promise for Mundivar 1.x
 
-This page says what a program, a script or a tool written against Weltra 1.0
+This page says what a program, a script or a tool written against Mundivar 1.0
 can rely on for every later 1.x release. It takes effect with 1.0.0. The
 current version, 1.0.0-rc.1, is the candidate: the language is frozen, but
 a problem found before 1.0.0 may still change it, and any such change will
@@ -29,12 +29,12 @@ The exceptions are bug fixes: when 1.x behaves differently from
 LANGUAGE_SPECIFICATION.md, the specification wins, and the fix is listed in
 CHANGELOG.md with the programs it affects.
 
-## `weltra check`
+## `mundivar check`
 
 - A code keeps its meaning: E0210 is always a unit mismatch, W0301 always an
   undefined name. New codes may be added.
 - New warnings may be added, so the number of warnings for a program can
-  grow. `weltra check` will not start reporting an **error** for a program
+  grow. `mundivar check` will not start reporting an **error** for a program
   that runs without one.
 - The wording of messages and hints, and which fixes are offered, may
   change. Read findings by `code`, not by message text.
@@ -45,9 +45,9 @@ Each format carries a version number:
 
 | Format | Field | 1.0 value |
 |---|---|---|
-| evidence log (`--evidence`, `weltra explain`) | `weltra_evidence_version` | 2 |
-| check report (`weltra check --json`) | `weltra_check_version` | 1 |
-| published world (`publish w to "f.json"`) | `weltra_world_version` | 1 |
+| evidence log (`--evidence`, `mundivar explain`) | `mundivar_evidence_version` | 2 |
+| check report (`mundivar check --json`) | `mundivar_check_version` | 1 |
+| published world (`publish w to "f.json"`) | `mundivar_world_version` | 1 |
 
 Within one version number, fields may be added but are not removed,
 renamed or given a different meaning. A change that breaks a reader raises
@@ -55,25 +55,25 @@ the number, and 1.x keeps reading every world-file version it has written.
 
 ## Command line and MCP server
 
-- The commands and options in `weltra --help` keep their meaning; new ones
+- The commands and options in `mundivar --help` keep their meaning; new ones
   may be added. Exit status stays 0 for success, 1 for a program or check
   error and 2 for a usage error.
-- The MCP tools (`weltra_guide`, `weltra_check`, `weltra_run`, `weltra_fix`,
-  `weltra_format`, `weltra_doc`) keep their names and input fields; new
+- The MCP tools (`mundivar_guide`, `mundivar_check`, `mundivar_run`, `mundivar_fix`,
+  `mundivar_format`, `mundivar_doc`) keep their names and input fields; new
   optional fields and new tools may be added.
-- `weltra fmt` may change how it lays a program out, but never what the
+- `mundivar fmt` may change how it lays a program out, but never what the
   program means.
 
 ## Not covered
 
-- The Rust crates (`weltra-syntax`, `weltra-runtime`, `weltra-web`) as
+- The Rust crates (`mundivar-syntax`, `mundivar-runtime`, `mundivar-web`) as
   libraries: their APIs are internal and may change in any release.
 - Speed and memory use.
 - The website and the playground.
 
 ## How the promise is tested
 
-The golden outputs of every example (`crates/weltra-cli/tests/golden/`) and
-every runnable sample on the website (`crates/weltra-runtime/tests/site.rs`)
+The golden outputs of every example (`crates/mundivar-cli/tests/golden/`) and
+every runnable sample on the website (`crates/mundivar-runtime/tests/site.rs`)
 are the record of 1.0 behaviour. A 1.x change that alters one of them must
 be a listed bug fix.

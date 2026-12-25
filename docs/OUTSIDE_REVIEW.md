@@ -1,6 +1,6 @@
 # Guide for an outside reviewer
 
-Weltra claims very little novelty, and those claims rest on reading
+Mundivar claims very little novelty, and those claims rest on reading
 documentation. This guide helps someone outside the project try to prove them
 wrong. A review that finds prior art is as useful as one that does not.
 
@@ -26,7 +26,7 @@ of the tool.
 
 ### The model
 
-[examples/unread_input.wlt](../examples/unread_input.wlt):
+[examples/unread_input.mdv](../examples/unread_input.mdv):
 
 | Name | Unit | Base | Plan |
 |---|---|---|---|
@@ -41,9 +41,9 @@ of the tool.
 `staff` changes, but `profit` does not depend on it. That is the point of the
 model.
 
-### What Weltra prints
+### What Mundivar prints
 
-    weltra run examples/unread_input.wlt
+    mundivar run examples/unread_input.mdv
 
 - Profit is 200 usd in `base` and 340 usd in `plan`, a change of +140 usd.
 - Changed inputs: `price` and `volume`. Changed but not used by this result:

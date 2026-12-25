@@ -1,0 +1,48 @@
+$ mundivar doc examples/evidence.mdv
+--- stdout ---
+# evidence.mdv
+
+`track` keeps a record of how a value was computed.
+
+## Worlds
+
+3 in all: `q1`, `q2` (from `q1`), `q3` (from `q1`).
+
+### `q1`
+
+| Name | Definition |
+|---|---|
+| `visitors` | `12_000` |
+| `conversion` | `3.1%` |
+| `order_value` | `42 usd` |
+
+### `q2`, from `q1`
+
+| Name | Definition | Was, in `q1` |
+|---|---|---|
+| `conversion` | `2.7%` | `3.1%` |
+
+Inherits 2 other definitions from `q1` unchanged.
+
+### `q3`, from `q1`
+
+Decompose the change into contributions (Shapley values over definitions).
+
+| Name | Definition | Was, in `q1` |
+|---|---|---|
+| `visitors` | `15_000` | `12_000` |
+| `conversion` | `2.6%` | `3.1%` |
+| `order_value` | `45 usd` | `42 usd` |
+
+## Metrics
+
+- `revenue` = `visitors * conversion * order_value`
+
+## Questions asked
+
+- Where does `r` come from?
+- Why does `revenue` change from `q1` to `q3`?
+
+`mundivar check` finds nothing to report.
+--- stderr ---
+--- exit 0 ---

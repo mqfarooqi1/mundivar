@@ -1,5 +1,0 @@
-$ weltra check examples/dashboard_metric.wlt
---- stdout ---
-examples/dashboard_metric.wlt: 0 error(s), 0 warning(s)
---- stderr ---
---- exit 0 ---

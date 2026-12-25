@@ -1,16 +1,16 @@
-// Starts `weltra lsp` for .wlt files. Highlighting works without it.
+// Starts `mundivar lsp` for .mdv files. Highlighting works without it.
 const vscode = require("vscode");
 const { LanguageClient } = require("vscode-languageclient/node");
 
 let client;
 
 function activate(context) {
-  const command = vscode.workspace.getConfiguration("weltra").get("serverPath", "weltra");
+  const command = vscode.workspace.getConfiguration("mundivar").get("serverPath", "mundivar");
   client = new LanguageClient(
-    "weltra",
-    "Weltra",
+    "mundivar",
+    "Mundivar",
     { command, args: ["lsp"] },
-    { documentSelector: [{ language: "weltra" }] }
+    { documentSelector: [{ language: "mundivar" }] }
   );
   client.start();
   context.subscriptions.push({ dispose: () => client && client.stop() });

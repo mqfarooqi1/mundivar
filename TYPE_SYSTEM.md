@@ -2,7 +2,7 @@
 
 ## Current state (1.0): dynamic, checked at run time
 
-Weltra is dynamically typed. Every value carries its type (specification
+Mundivar is dynamically typed. Every value carries its type (specification
 section 3) and every operator and builtin checks the types it receives,
 failing with a coded error rather than coercing:
 
@@ -41,9 +41,9 @@ Defined units (`unit km = 1000 m`) are converted to base units when a
 quantity is written, so `km` and `m` mix freely once related; `e as km`
 converts back out (E0216 across dimensions).
 
-### Static units in `weltra check` (v0.2, unreleased)
+### Static units in `mundivar check` (v0.2, unreleased)
 
-`weltra check` infers units without running the program. It is an abstract
+`mundivar check` infers units without running the program. It is an abstract
 interpretation over two values: *a number with a known unit* (empty for
 plain numbers) and *unknown*. Literals, quantities, `+-`, arithmetic,
 powers with literal exponents, `if … then … else` with agreeing branches,
@@ -92,7 +92,7 @@ error the runtime raises if the line runs (W0210 → E0210, W0211 → E0211,
 W0216 → E0216). A test runs each warned program and checks for the
 predicted runtime error; this is evidence for the design, not a proof.
 
-`weltra check` also reports names never defined anywhere (W0301), unknown
+`mundivar check` also reports names never defined anywhere (W0301), unknown
 and duplicate parent worlds, compared functions whose parameters a world
 lacks (W0311), and non-worlds used as worlds (W0312).
 
@@ -100,9 +100,9 @@ Tracked values are a wrapper, not a separate type: `type(track 3)` is `"int"`.
 
 ### Static types (v0.2, unreleased)
 
-`weltra check --signatures`, hover in `weltra lsp` and `weltra doc` show
-types inferred without running the program (`crates/weltra-runtime/src/types.rs`).
-It is Hindley–Milner inference made *gradual*, because Weltra is dynamic:
+`mundivar check --signatures`, hover in `mundivar lsp` and `mundivar doc` show
+types inferred without running the program (`crates/mundivar-runtime/src/types.rs`).
+It is Hindley–Milner inference made *gradual*, because Mundivar is dynamic:
 
 | Type | Values it covers at run time |
 |---|---|
@@ -135,7 +135,7 @@ It is Hindley–Milner inference made *gradual*, because Weltra is dynamic:
   nothing because it may be a list or a string.
 
 Every stated type is a claim about every value the expression can produce.
-A test (`crates/weltra-runtime/tests/types.rs`) checks the claims for every
+A test (`crates/mundivar-runtime/tests/types.rs`) checks the claims for every
 world and top-level definition of every example, CLI fixture and site
 sample against `type()` at run time, and every element of every list it
 claims a type for: at the last run, 192 definitions and 27 list elements,
@@ -152,12 +152,12 @@ test-suite.
 
 ## Planned design (not implemented)
 
-1. **Inferred unit signatures.** *Done for display:* `weltra check
+1. **Inferred unit signatures.** *Done for display:* `mundivar check
    --signatures` infers each function's units by solving the equations its
    body demands, in the spirit of F# units of measure (Kennedy, see
    RESEARCH_AND_PRIOR_ART.md). Calls are still checked by following the body
    with each call's units, which is at least as precise. Still to do: using
-   inferred signatures in hover and `weltra doc`.
+   inferred signatures in hover and `mundivar doc`.
 2. **Base types and inference** for `int float bool str none list[T]
    record{…} fn(T…) -> U`, Hindley–Milner style with records as rows.
    *First slice done:* the checker's abstract values now know "certainly a
@@ -167,20 +167,20 @@ test-suite.
    predicts by the static/runtime agreement test. Values of unknown type are
    still accepted silently. *Inference done:* gradual Hindley–Milner
    inference with type variables and row records (see "Static types"
-   above), shown in signatures, hover and `weltra doc`. Still to do:
+   above), shown in signatures, hover and `mundivar doc`. Still to do:
    warnings from inferred types, and telling `int` from `float`.
 3. **World types.** A world's type is the record of its definitions' types;
    an override must keep the overridden type and unit.
-   *Done as a warning:* `weltra check` compares each override with the
+   *Done as a warning:* `mundivar check` compares each override with the
    definition it replaces, in the parent world, and reports a change of type
    or unit (W0313). Another unit of the same dimension keeps the type. It is
    a warning, not an error, while the rule meets real programs.
 4. **Effect rows.** *Declarations done:* `fn f() uses random, fs_read`
-   limits a function to those effects at run time (E0604) and `weltra
+   limits a function to those effects at run time (E0604) and `mundivar
    check` verifies the body against them (W0604). Functions carry the effects they may perform, in the
    spirit of Koka, so that "this world may not write files" becomes a
    check-time error rather than E0601 at run time. *First step done:*
-   `weltra check` computes the effects a world definition reaches through
+   `mundivar check` computes the effects a world definition reaches through
    named functions and warns (W0601, W0602; LANGUAGE_SPECIFICATION.md §11).
    It also follows functions held in world definitions, metrics, and the
    expressions the top level evaluates in a world (`e at w`, `compare`,

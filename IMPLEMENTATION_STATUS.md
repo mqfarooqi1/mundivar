@@ -15,37 +15,37 @@ sessions: read it first.
 | Uncertainty: `+-`, `normal/uniform/triangular/lognormal`, `prob sd quantile samples`, common random numbers, E0212 | done | semantics + unit tests |
 | Queries: where, select, group by, order by, limit | done | semantics tests |
 | `compare` (incl. uncertain change with P(increase)), `explain`, `explain … from … to … by`, `sensitivity` | done | MVP exact-output test, sensitivity test |
-| Evidence v2 (seed, source hash), `weltra replay` | done | CLI test |
+| Evidence v2 (seed, source hash), `mundivar replay` | done | CLI test |
 | Contracts labelled `runtime_validated` | done | semantics tests |
 | Effect permissions per world | done | semantics tests |
 | Reuse of ancestor results; function-result cache | done | semantics tests via `stats` |
-| Static check (`weltra check`): names, world names, compared-function parameters | done | unit tests + CLI test |
+| Static check (`mundivar check`): names, world names, compared-function parameters | done | unit tests + CLI test |
 | Static unit inference per world (W0210/W0211/W0216) | done | 4 unit tests; a test runs each warned program and checks the predicted runtime error; every example must pass with no findings |
 | Unit definitions (`unit km = 1000 m`), `as` conversion, `show … in km` | done | semantics + parser tests |
 | `publish w to "f"` / `load_world(path[, trust])` with per-world semantic id check (E0720–E0725) | done | round-trip test (identical results and samples), refusal tests; JSON parser unit test; span re-parse test; every example expression must round-trip through the printer |
 | Unit inference through block functions and top-level lambdas | done | check unit test; static/runtime agreement test |
 | Unit inference through lists and `map`/`filter`/`reduce` | done | check unit test; static/runtime agreement cases |
-| Declared function units `fn f(d: km) -> [km/h]` (E0217, W0217) | done | parser, semantics and check tests; static/runtime agreement cases; used in `units_and_uncertainty.wlt` |
+| Declared function units `fn f(d: km) -> [km/h]` (E0217, W0217) | done | parser, semantics and check tests; static/runtime agreement cases; used in `units_and_uncertainty.mdv` |
 | Unit variables `fn add(a: 'u, b: 'u) -> 'u` (E0111, E0217, W0217) | done | solver unit test; parser, semantics and check tests; static/runtime agreement cases |
 | Unit-variable bodies checked once for all units (W0219) | done | check unit test |
 | Static effect check of world definitions through functions, world-held functions, metrics, and top-level `e at w`, `w.m`, `compare`, `explain`, `sensitivity` (W0601, W0602) | done | check unit test; static/runtime agreement cases; example with `# expect-check` |
 | Static check of certain type errors: conditions, loops, operators on numbers, strings and lists (W0203–W0206) | done | check unit test; static/runtime agreement cases |
 | World types: an override keeps the type and unit it replaces (W0313) | done | check unit tests |
 | Effect declarations on functions: `uses`, enforced at run time (E0604) and checked statically (W0604) | done | parser test; check unit test; static/runtime agreement cases |
-| `weltra fmt`: canonical layout keeping comments and literals, re-parsed to the same program before writing | done | formatter unit tests; every example, fixture and site sample formats idempotently and prints the same; examples must stay formatted |
-| `weltra doc`: Markdown page per program (worlds and their changes, functions with inferred units and effects, metrics, questions, checks, warnings), comments as descriptions; nothing is run | done | doc unit tests; golden page for every example |
-| `weltra lsp`: language server (full sync; diagnostics from parse and check, hover with values computed with file access off, definition, document symbols, formatting; UTF-16 positions) and a TextMate grammar | done | scripted LSP sessions in-process, position and grammar-keyword tests; binary checked over a pipe; VS Code wrapper not run inside VS Code |
-| Static types: gradual Hindley–Milner inference with type variables and row records, in signatures, hover and `weltra doc` | done (no warnings from it yet) | type unit tests; every example, fixture and site-sample definition checked against `type()` at run time (192 definitions, 27 list elements) |
+| `mundivar fmt`: canonical layout keeping comments and literals, re-parsed to the same program before writing | done | formatter unit tests; every example, fixture and site sample formats idempotently and prints the same; examples must stay formatted |
+| `mundivar doc`: Markdown page per program (worlds and their changes, functions with inferred units and effects, metrics, questions, checks, warnings), comments as descriptions; nothing is run | done | doc unit tests; golden page for every example |
+| `mundivar lsp`: language server (full sync; diagnostics from parse and check, hover with values computed with file access off, definition, document symbols, formatting; UTF-16 positions) and a TextMate grammar | done | scripted LSP sessions in-process, position and grammar-keyword tests; binary checked over a pipe; VS Code wrapper not run inside VS Code |
+| Static types: gradual Hindley–Milner inference with type variables and row records, in signatures, hover and `mundivar doc` | done (no warnings from it yet) | type unit tests; every example, fixture and site-sample definition checked against `type()` at run time (192 definitions, 27 list elements) |
 | Static arity check of calls to named functions and builtins (W0321) | done | check unit test; static/runtime agreement cases; table-versus-runtime test for every builtin |
-| Unit signatures inferred for functions (`weltra check --signatures`) | done | check unit tests (signatures, equation solver) |
+| Unit signatures inferred for functions (`mundivar check --signatures`) | done | check unit tests (signatures, equation solver) |
 | Guide website `site/` (overview, tutorial, playground, writing style, reference, AI agents page, roadmap, `llms.txt`, search) | done | `tests/site.rs` runs every sample with an output and parses every other, checks links between pages and that `generated.js` is current |
-| Playground: `crates/weltra-web`, the runtime as WebAssembly (run, check with types, format, doc) | done | unit tests on the host; checked by hand in a browser (run, live checks, 5 s stop, format, document) |
-| Fixes in findings (`check --fix`, JSON, LSP quick fixes, `weltra_fix`, playground) | done | each fix clears its finding and the program still runs; ties and other units get no fix; JSON positions; LSP code actions by line |
-| `weltra mcp` (MCP server; host-denied effects, E0605) | done | protocol tests (initialize, notifications, tools/list, every tool, errors, file denial, step limit) and a process test of the binary |
+| Playground: `crates/mundivar-web`, the runtime as WebAssembly (run, check with types, format, doc) | done | unit tests on the host; checked by hand in a browser (run, live checks, 5 s stop, format, document) |
+| Fixes in findings (`check --fix`, JSON, LSP quick fixes, `mundivar_fix`, playground) | done | each fix clears its finding and the program still runs; ties and other units get no fix; JSON positions; LSP code actions by line |
+| `mundivar mcp` (MCP server; host-denied effects, E0605) | done | protocol tests (initialize, notifications, tools/list, every tool, errors, file denial, step limit) and a process test of the binary |
 | Variance-based sensitivity (`by variance`, E0506) | done | semantics tests against known indices (sum: 20%/80%; product: 0%), source selection, `correlate` inputs, E0506 |
 | Correlated inputs (`correlate`, `corr`) | done | semantics tests: values kept, rank correlation within 0.05 of the target for six targets, units, errors; a check/run agreement case |
-| Step limit (E0331, `--max-steps`), `weltra check --json`, `load_json` | done | semantics tests for the limit and `load_json`; golden CLI outputs for `--json` and `--max-steps` |
-| CLI: run, check, explain, replay, world list (text and `--json`)/compare, repl | done | 6 CLI integration tests; golden test recording stdout, stderr and exit code of every command on every example (`WELTRA_BLESS=1` to accept changes) |
+| Step limit (E0331, `--max-steps`), `mundivar check --json`, `load_json` | done | semantics tests for the limit and `load_json`; golden CLI outputs for `--json` and `--max-steps` |
+| CLI: run, check, explain, replay, world list (text and `--json`)/compare, repl | done | 6 CLI integration tests; golden test recording stdout, stderr and exit code of every command on every example (`MUNDIVAR_BLESS=1` to accept changes) |
 | Examples (10) | run in tests | `tests/examples.rs` |
 | Benchmarks | measured | BENCHMARKS.md |
 
@@ -56,15 +56,16 @@ Platforms: the CI workflow passed on 1ca7df0 (run 51599972496, 2026-12-25):
 every test on Linux, macOS and Windows, every test with Rust 1.75, and the
 playground build. The release workflow
 passed when started by hand on a5303c7 (run 51695312714, nothing published):
-five archives, `weltra.exe` needs only DLLs that Windows includes, and it runs
+five archives, `mundivar.exe` needs only DLLs that Windows includes, and it runs
 every example as expected. The step that drafts a release runs only on a tag
-and has not been run.
+and has not been run. Both workflows last ran before the rename to Mundivar
+(ADR 0008).
 
 ## Build
 
     cargo test
-    cargo run -p weltra-cli -- run examples/mvp_profit.wlt
-    cargo run --release -p weltra-runtime --example bench
+    cargo run -p mundivar-cli -- run examples/mvp_profit.mdv
+    cargo run --release -p mundivar-runtime --example bench
 
 Toolchain: rustup stable (rustc 1.100.1 at the last run; 1.75.0, the declared
 minimum, also builds it and passes every test), with rustfmt and

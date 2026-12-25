@@ -1,0 +1,5 @@
+$ mundivar check examples/queries.mdv
+--- stdout ---
+examples/queries.mdv: 0 error(s), 0 warning(s)
+--- stderr ---
+--- exit 0 ---

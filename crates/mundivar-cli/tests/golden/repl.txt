@@ -1,0 +1,12 @@
+$ mundivar repl
+--- stdout ---
+mundivar 1.0.0-rc.1 repl — enter statements; :quit to leave
+> > 6 usd
+> . . > 2
+> > --- stderr ---
+error[E0301]: unknown name `y`
+  --> <repl>:1:6
+   |
+ 1 | show y
+   |      ^
+--- exit 0 ---

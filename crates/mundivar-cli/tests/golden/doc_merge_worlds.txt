@@ -1,0 +1,46 @@
+$ mundivar doc examples/merge_worlds.mdv
+--- stdout ---
+# merge_worlds.mdv
+
+Two teams change different things; `merge` combines them, and refuses if they changed the same definition differently.
+
+## Worlds
+
+4 in all: `plan`, `engineering` (from `plan`), `it_team` (from `plan`), `combined` (merging `engineering` and `it_team`).
+
+### `plan`
+
+| Name | Definition |
+|---|---|
+| `hires` | `4` |
+| `salary` | `90_000` |
+| `tools` | `20_000` |
+| `budget` | `hires * salary + tools` |
+
+### `engineering`, from `plan`
+
+| Name | Definition | Was, in `plan` |
+|---|---|---|
+| `hires` | `6` | `4` |
+
+Inherits 3 other definitions from `plan` unchanged.
+
+### `it_team`, from `plan`
+
+| Name | Definition | Was, in `plan` |
+|---|---|---|
+| `tools` | `35_000` | `20_000` |
+
+Inherits 3 other definitions from `plan` unchanged.
+
+### `combined`, merging `engineering` and `it_team`
+
+Takes the changes of each world it merges; refused if two of them change the same definition differently.
+
+## Questions asked
+
+- How does `budget` differ across `plan`, `engineering`, `it_team`, `combined`?
+
+`mundivar check` finds nothing to report.
+--- stderr ---
+--- exit 0 ---

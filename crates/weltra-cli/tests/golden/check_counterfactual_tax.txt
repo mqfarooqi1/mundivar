@@ -1,5 +1,0 @@
-$ weltra check examples/counterfactual_tax.wlt
---- stdout ---
-examples/counterfactual_tax.wlt: 0 error(s), 0 warning(s)
---- stderr ---
---- exit 0 ---

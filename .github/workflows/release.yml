@@ -1,4 +1,4 @@
-# Builds the `weltra` binary for Windows, macOS and Linux and attaches the
+# Builds the `mundivar` binary for Windows, macOS and Linux and attaches the
 # archives, with SHA-256 checksums, to a DRAFT GitHub release. A draft is
 # seen only by people with write access until someone publishes it.
 #
@@ -32,25 +32,25 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.target }}
-      # On Windows the C runtime is linked in; otherwise weltra.exe needs
+      # On Windows the C runtime is linked in; otherwise mundivar.exe needs
       # VCRUNTIME140.dll, which a clean Windows does not have.
-      - run: cargo build --release --locked -p weltra-cli --target ${{ matrix.target }}
+      - run: cargo build --release --locked -p mundivar-cli --target ${{ matrix.target }}
         env:
           CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: -C target-feature=+crt-static
-      - name: weltra.exe needs no C runtime installed
+      - name: mundivar.exe needs no C runtime installed
         if: runner.os == 'Windows'
         shell: bash
         run: |
-          if grep -qiao 'vcruntime140[_0-9]*\.dll' "target/${{ matrix.target }}/release/weltra.exe"; then
-            echo "weltra.exe still loads VCRUNTIME140.dll"; exit 1
+          if grep -qiao 'vcruntime140[_0-9]*\.dll' "target/${{ matrix.target }}/release/mundivar.exe"; then
+            echo "mundivar.exe still loads VCRUNTIME140.dll"; exit 1
           fi
       - name: package
         shell: bash
         run: |
           version="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
-          name="weltra-${version}-${{ matrix.target }}"
+          name="mundivar-${version}-${{ matrix.target }}"
           mkdir "$name"
-          exe=weltra; [ "${{ runner.os }}" = Windows ] && exe=weltra.exe
+          exe=mundivar; [ "${{ runner.os }}" = Windows ] && exe=mundivar.exe
           cp "target/${{ matrix.target }}/release/$exe" "$name/"
           cp README.md COMPATIBILITY.md CHANGELOG.md LICENSE-MIT LICENSE-APACHE "$name/"
           cp -r examples "$name/"
@@ -66,8 +66,8 @@ jobs:
         if: matrix.target != 'x86_64-apple-darwin'
         shell: bash
         run: |
-          exe=weltra; [ "${{ runner.os }}" = Windows ] && exe=weltra.exe
-          "target/${{ matrix.target }}/release/$exe" run examples/mvp_profit.wlt | grep -q "Change: +1000"
+          exe=mundivar; [ "${{ runner.os }}" = Windows ] && exe=mundivar.exe
+          "target/${{ matrix.target }}/release/$exe" run examples/mvp_profit.mdv | grep -q "Change: +1000"
       - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.target }}

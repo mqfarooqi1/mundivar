@@ -1,0 +1,27 @@
+$ mundivar run examples/units_and_uncertainty.mdv
+--- stdout ---
+World: baseline
+Profit: (298100 ± 130000 [90%: 79400 … 523000]) usd
+
+World: discount
+Profit: (242600 ± 140000 [90%: 9414 … 464400]) usd
+
+Change: -55520 usd ± 190000 (P(increase) = 0.379)
+
+Changed inputs:
+    price: 100 usd -> 90 usd
+    demand: 19960 ± 3000 [90%: 15100 … 24950] -> 24070 ± 4000 [90%: 17410 … 30410]
+P(discount loses money) = 0.0435
+
+Sensitivity of Profit in baseline (each input moved -10% and +10%, one at a time)
+Base: 298077
+    price       98504.4 .. 497650   swing 399145
+    unit_cost   407842 .. 188312   swing 219530
+    demand      208269 .. 387885   swing 179615
+    fixed_cost  358077 .. 238077   swing 120000
+Note: one input at a time; interactions between inputs are not shown.
+300 km
+186.4 miles
+186.411357671 mile
+--- stderr ---
+--- exit 0 ---

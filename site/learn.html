@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Learn Weltra</title>
+<title>Learn Mundivar</title>
 <link rel="icon" href="mark.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <a class="skip" href="#main">Skip to the content</a>
 <header class="top">
-  <a class="brand" href="index.html"><img src="mark.svg" alt="" width="30" height="30"><span>Weltra</span></a>
+  <a class="brand" href="index.html"><img src="mark.svg" alt="" width="30" height="30"><span>Mundivar</span></a>
   <nav id="site-nav" aria-label="Site">
     <a href="index.html">Overview</a>
     <a href="learn.html" aria-current="page">Learn</a>
@@ -43,28 +43,28 @@
   </ol>
 </nav>
 <main id="main">
-  <h1>Learn Weltra</h1>
+  <h1>Learn Mundivar</h1>
   <p class="lede">Fourteen short chapters, in order. Each one adds one idea and shows the
   output the current interpreter prints for it.</p>
 
   <h2 id="install">1. Install and run</h2>
-  <p>Weltra is built from source with Rust (stable, 1.75 or later). It has no other
+  <p>Mundivar is built from source with Rust (stable, 1.75 or later). It has no other
   dependencies.</p>
-<pre class="shell">cargo install --git https://github.com/mqfarooqi1/weltra weltra-cli</pre>
-  <p>That puts <code>weltra</code> on your path. To build from a checkout instead:</p>
-<pre class="shell">git clone https://github.com/mqfarooqi1/weltra
-cd weltra
+<pre class="shell">cargo install --git https://github.com/mqfarooqi1/mundivar mundivar-cli</pre>
+  <p>That puts <code>mundivar</code> on your path. To build from a checkout instead:</p>
+<pre class="shell">git clone https://github.com/mqfarooqi1/mundivar
+cd mundivar
 cargo build --release
 cargo test</pre>
-  <p>The binary is then <code>target/release/weltra</code>. Source files end in <code>.wlt</code>.
-  Save a program as <code>hello.wlt</code> and run it:</p>
-<pre class="shell">weltra run hello.wlt
-weltra check hello.wlt      # find mistakes without running
-weltra repl                 # try lines interactively</pre>
-<pre class="wlt" data-run>show "hello from Weltra"
+  <p>The binary is then <code>target/release/mundivar</code>. Source files end in <code>.mdv</code>.
+  Save a program as <code>hello.mdv</code> and run it:</p>
+<pre class="shell">mundivar run hello.mdv
+mundivar check hello.mdv      # find mistakes without running
+mundivar repl                 # try lines interactively</pre>
+<pre class="mdv" data-run>show "hello from Mundivar"
 show 2 + 3 * 4
 </pre>
-<pre class="out">hello from Weltra
+<pre class="out">hello from Mundivar
 14
 </pre>
   <p>Blocks are made by indentation after a colon, as in Python. There are no braces and no
@@ -73,7 +73,7 @@ show 2 + 3 * 4
   <h2 id="first">2. Your first world</h2>
   <p>A world is a named set of definitions. Each definition is a formula, not a step: it is
   evaluated when something reads it, in the world that reads it.</p>
-<pre class="wlt" data-run>world shop:
+<pre class="mdv" data-run>world shop:
     price = 12
     cups_per_day = 140
     revenue = price * cups_per_day
@@ -88,7 +88,7 @@ show shop.revenue
   <h2 id="derive">3. Deriving worlds</h2>
   <p>A derived world states only what differs. Everything else, formulas included, is
   inherited, and recomputed against the new inputs.</p>
-<pre class="wlt" data-run>world shop:
+<pre class="mdv" data-run>world shop:
     price = 12
     cups_per_day = 140
     revenue = price * cups_per_day
@@ -110,7 +110,7 @@ show shop.revenue
   takes that name. <code>shop</code> itself never changes.</p>
   <p>A definition that reads its own name reads the parent's version, so a change can be
   stated relative to the original:</p>
-<pre class="wlt" data-run>world shop:
+<pre class="mdv" data-run>world shop:
     price = 12
     revenue = price * 140
 
@@ -126,7 +126,7 @@ show rise.revenue
   <p><code>do name = expr</code> is an intervention: the expression is evaluated once, in the
   parent world, and pins the value, so later formulas that would have changed it no longer
   do.</p>
-<pre class="wlt" data-run>world plan:
+<pre class="mdv" data-run>world plan:
     staff = 4
     wage = 900
     payroll = staff * wage
@@ -150,7 +150,7 @@ show frozen.budget
   <p><code>compare</code> evaluates one target in several worlds and reports the change and
   the inputs that caused it. The target can be a function, whose parameters are filled from
   each world's definitions of the same names, or any expression.</p>
-<pre class="wlt" data-run>world baseline:
+<pre class="mdv" data-run>world baseline:
     price = 100
     quantity = 20
     cost = 1200
@@ -175,7 +175,7 @@ Changed input:
 </pre>
   <p>Two worlds changed independently can be combined with <code>merge</code>. If both
   changed the same name differently, that is an error (E0350) rather than a silent choice.</p>
-<pre class="wlt" data-run>world base:
+<pre class="mdv" data-run>world base:
     price = 10
     volume = 100
     revenue = price * volume
@@ -206,7 +206,7 @@ Changed inputs:
   <p>A number followed by a name has a unit: <code>100 usd</code>, <code>3 m^2</code>.
   Compound units go in brackets: <code>9.8 [m/s^2]</code>. Adding different units, or a unit
   and a plain number, is an error. Multiplying and dividing combine units.</p>
-<pre class="wlt" data-run>speed = 120 [km/h]
+<pre class="mdv" data-run>speed = 120 [km/h]
 time = 2.5 h
 show speed * time
 show (6 usd) / (2 usd)
@@ -216,7 +216,7 @@ show (6 usd) / (2 usd)
 </pre>
   <p>Relate units with <code>unit</code>, convert with <code>as</code> (a plain number), or
   display in a unit with <code>show … in</code>:</p>
-<pre class="wlt" data-run>unit km = 1000 m
+<pre class="mdv" data-run>unit km = 1000 m
 unit h = 3600 s
 distance = 42 km + 195 m
 show distance
@@ -230,7 +230,7 @@ show distance / (2 h + 1500 s) as [km/h]
 17.46
 </pre>
   <p>Mixing units stops the program with a clear message:</p>
-<pre class="wlt" data-run>rent = 1200 usd
+<pre class="mdv" data-run>rent = 1200 usd
 deposit = 500 eur
 show rent + deposit
 </pre>
@@ -238,7 +238,7 @@ show rent + deposit
 </pre>
   <p>An empty list has no unit, so its <code>sum</code> is a plain <code>0</code>. When a list
   may be empty, for example after <code>filter</code>, give <code>sum</code> a start:</p>
-<pre class="wlt" data-run>costs = [5 usd, 2 usd]
+<pre class="mdv" data-run>costs = [5 usd, 2 usd]
 large = filter(costs, c =&gt; c &gt; 9 usd)
 show sum(large, 0 usd) + 1 usd
 </pre>
@@ -249,7 +249,7 @@ show sum(large, 0 usd) + 1 usd
   <p><code>mean +- sd</code> is a normal distribution of 2,000 samples. <code>uniform</code>,
   <code>triangular</code> and <code>lognormal</code> are also built in. Arithmetic works
   sample by sample, and a comparison gives a probability.</p>
-<pre class="wlt" data-run>visitors = 5_000 +- 800
+<pre class="mdv" data-run>visitors = 5_000 +- 800
 conversion = uniform(2%, 4%)
 orders = visitors * conversion
 show orders
@@ -262,7 +262,7 @@ show round(mean(orders))
 </pre>
   <p>An uncertain value cannot be used as a condition directly, because it is not one
   answer. Decide on a probability or a summary:</p>
-<pre class="wlt" data-run>orders = (5_000 +- 800) * 3%
+<pre class="mdv" data-run>orders = (5_000 +- 800) * 3%
 if prob(orders > 120) > 0.9:
     show "order the bigger stock"
 else:
@@ -275,7 +275,7 @@ else:
   <code>x</code> so their rank correlation is close to <code>rho</code>, without changing
   any value of <code>y</code>. Ignoring a link like this is a common way for a model to
   misjudge risk.</p>
-<pre class="wlt" data-run>demand = 10_000 +- 2_000
+<pre class="mdv" data-run>demand = 10_000 +- 2_000
 price = uniform(8, 12)
 # a busy season brings discounts: high demand, lower price
 linked = correlate(demand, price, -0.8)
@@ -295,7 +295,7 @@ show round(corr(demand, linked), 2)
   <p><code>explain target from a to b</code> splits a change into contributions from each
   changed definition, using Shapley values; they always add up to the total. It explains
   the program's arithmetic, not real-world causes.</p>
-<pre class="wlt" data-run>world last_year:
+<pre class="mdv" data-run>world last_year:
     price = 20
     customers = 1_000
     churn = 10%
@@ -319,7 +319,7 @@ Note: this attributes a computed change to changed definitions in the program.
 </pre>
   <p><code>sensitivity</code> moves each input one at a time and ranks them by how far the
   target swings:</p>
-<pre class="wlt" data-run>world plan:
+<pre class="mdv" data-run>world plan:
     price = 20
     customers = 1_000
     churn = 10%
@@ -337,7 +337,7 @@ Note: one input at a time; interactions between inputs are not shown.
   <p>When the inputs are uncertain, a fixed 10% says little about which uncertainty
   matters. <code>by variance</code> asks instead how much of the result's spread each
   uncertain input explains on its own:</p>
-<pre class="wlt" data-run>world launch:
+<pre class="mdv" data-run>world launch:
     visitors = 50_000 +- 5_000
     conversion = uniform(1%, 5%)
     basket = 40 +- 4
@@ -360,7 +360,7 @@ Note: first-order indices estimated from the 2000 samples; small shares are with
   <h2 id="functions">8. Functions</h2>
   <p>One-line functions use <code>=</code>; longer ones use a block and <code>return</code>.
   Short lambdas are written <code>x => x * 2</code>.</p>
-<pre class="wlt" data-run>fn margin(price, cost) = (price - cost) / price
+<pre class="mdv" data-run>fn margin(price, cost) = (price - cost) / price
 
 fn grade(m):
     if m > 40%:
@@ -381,7 +381,7 @@ thin
 </pre>
   <p>A function can declare the units it takes and returns. A unit variable such as
   <code>'u</code> stands for whatever unit the call supplies:</p>
-<pre class="wlt" data-run>unit km = 1000 m
+<pre class="mdv" data-run>unit km = 1000 m
 unit h = 3600 s
 fn travel(v: [km/h], t: h) -> km = v * t
 fn total(a: 'u, b: 'u) -> 'u = a + b
@@ -401,7 +401,7 @@ error[E0217]: argument `b` of `total` is `s`, declared `'u`
   <h2 id="queries">9. Data and queries</h2>
   <p>A query is an ordinary expression over a list of records, written like SQL. Inside the
   clauses, each row's fields are plain names.</p>
-<pre class="wlt" data-run>sales = [
+<pre class="mdv" data-run>sales = [
     {region: "north", orders: 40, price: 12},
     {region: "south", orders: 25, price: 15},
     {region: "north", orders: 30, price: 11},
@@ -433,7 +433,7 @@ show by_region
   <p><code>assume</code> states an assumption, <code>verify</code> checks a result, and
   <code>require:</code> lists conditions. They are checked when they run, and the log says
   <code>runtime_validated</code>, never "proven".</p>
-<pre class="wlt" data-run>world plan:
+<pre class="mdv" data-run>world plan:
     staff = 5
     budget = 6_000
     payroll = staff * 1_000
@@ -456,7 +456,7 @@ error[E0403]: verification failed: `hiring.payroll &lt;= hiring.budget` is false
   <h2 id="evidence">11. Evidence</h2>
   <p><code>track</code> attaches evidence to a value: the definitions it read, from which
   world, and the checks and data behind it. <code>explain</code> prints it.</p>
-<pre class="wlt" data-run>world plan:
+<pre class="mdv" data-run>world plan:
     price = 25
     units = 300
     revenue = price * units
@@ -471,14 +471,14 @@ explain r
   read: units = 300 [input, defined in plan, world plan]
   read: revenue = 7500 [derived, defined in plan, world plan]
 </pre>
-  <p><code>weltra run file.wlt --evidence out.json</code> writes every record to a file, and
-  <code>weltra replay file.wlt out.json</code> re-runs the program and reports whether every
+  <p><code>mundivar run file.mdv --evidence out.json</code> writes every record to a file, and
+  <code>mundivar replay file.mdv out.json</code> re-runs the program and reports whether every
   line is reproduced.</p>
 
   <h2 id="effects">12. Effects</h2>
   <p>Code that runs inside a world cannot read or write files, use <code>random()</code> or
   read the clock unless the world says so. Top-level code can.</p>
-<pre class="wlt" data-run>world draw:
+<pre class="mdv" data-run>world draw:
     seed 7
     pick = random()
 
@@ -503,7 +503,7 @@ error[E0601]: effect `fs_write` is not permitted inside world `leaky`
   <code>uses random</code>, <code>uses fs_read, fs_write</code>, or <code>uses none</code> for a
   function that performs none. The declaration holds through every function it calls, so
   a helper cannot smuggle an effect in:</p>
-<pre class="wlt" data-run>fn double(x) uses none = x * 2
+<pre class="mdv" data-run>fn double(x) uses none = x * 2
 fn roll() uses random = random()
 fn jitter(x) uses none = x + roll()
 
@@ -518,13 +518,13 @@ show sim.b
 error[E0604]: `jitter` performs `random` but declares `uses none`
 </pre>
   <p>The world allows <code>random</code>; the function forbade it. Both rules apply, and
-  <code>weltra check</code> reports this one before the program runs (W0604).</p>
+  <code>mundivar check</code> reports this one before the program runs (W0604).</p>
 
   <h2 id="check">13. Checking before running</h2>
-  <p><code>weltra check</code> reads a program without running it. It finds undefined names,
+  <p><code>mundivar check</code> reads a program without running it. It finds undefined names,
   calls with the wrong number of arguments, unit mistakes in every world, and effects a
   world does not permit, including through functions. Each warning names the error the program would raise if that line ran.</p>
-<pre class="wlt">world b:
+<pre class="mdv">world b:
     p = 100 usd
     c = 55 usd
     m = p - c
@@ -536,70 +536,70 @@ fn noisy(x) = x + random()
 
 world sim:
     x = noisy(1)</pre>
-<pre class="shell">$ weltra check plan.wlt
+<pre class="shell">$ mundivar check plan.mdv
 warning[W0210]: `-` would subtract `usd` and `eur` in world `eu`
-  --&gt; plan.wlt:4:9
+  --&gt; plan.mdv:4:9
    |
  4 |     m = p - c
    |         ^^^^^
   = hint: give both sides the same unit (a plain number is not silently a quantity); this fails with E0210 when it runs
 warning[W0601]: `noisy` (through `random`) uses effect `random` without a seed in world `sim`
-  --&gt; plan.wlt:12:9
+  --&gt; plan.mdv:12:9
     |
  12 |     x = noisy(1)
     |         ^^^^^
   = hint: add a line `seed 42` under `world sim:` so results are reproducible; this fails when the line runs
-plan.wlt: 0 error(s), 2 warning(s)</pre>
+plan.mdv: 0 error(s), 2 warning(s)</pre>
   <p>The world <code>b</code> is fine on its own; the mistake only exists in
   <code>eu</code>, and the checker says so.</p>
   <p><code>--signatures</code> also prints the types and units each function works with,
   inferred from its body. A number is shown by its unit: <code>'a</code> and <code>'b</code>
   stand for any unit and <code>1</code> for a plain number. Other values are shown by their
   type, where <code>T</code> stands for any type, the same wherever it appears:</p>
-<pre class="wlt">fn speed(d, t) = d / t
+<pre class="mdv">fn speed(d, t) = d / t
 fn add(x, y) = x + y
 fn pay(hours) = hours * 30 usd
 fn greet(name) = "hello " + name
 fn largest(xs) = max(xs)
 fn twice(f, x) = f(f(x))</pre>
-<pre class="shell">$ weltra check --signatures funcs.wlt
+<pre class="shell">$ mundivar check --signatures funcs.mdv
 fn speed(d: 'a, t: 'b) -&gt; ['a/'b]
 fn add(x: T, y: T) -&gt; T
 fn pay(hours: 'a) -&gt; ['a*usd]
 fn greet(name: str) -&gt; str
 fn largest(xs: list[T]) -&gt; T
 fn twice(f: fn(T) -&gt; T, x: T) -&gt; T
-funcs.wlt: 0 error(s), 0 warning(s)</pre>
+funcs.mdv: 0 error(s), 0 warning(s)</pre>
   <p><code>add</code> works on any two values of the same type, because <code>+</code> also
   joins strings and lists. Where a program is dynamic, a value that could hold different
   types is shown as <code>any</code> (or a parameter with no type at all) rather than
   reported as a mistake.</p>
-  <p><code>weltra check --json</code> prints the same findings, signatures and the type of
+  <p><code>mundivar check --json</code> prints the same findings, signatures and the type of
   every definition as one JSON object, for editors, scripts and AI agents.</p>
   <p>A world derived with <code>from</code> keeps the type and unit of every definition
   it overrides, so all worlds answer the same question in the same terms. Forgetting
   the unit in an intervention is the usual slip:</p>
-<pre class="wlt">world home:
+<pre class="mdv">world home:
     price = 10 usd
     qty = 3
     revenue = price * qty
 world sale from home:
     do price = 8</pre>
-<pre class="shell">$ weltra check sale.wlt
+<pre class="shell">$ mundivar check sale.mdv
 warning[W0313]: `price` is `usd` in `home` but a plain number here in world `sale`
-  --&gt; sale.wlt:6:16
+  --&gt; sale.mdv:6:16
    |
  6 |     do price = 8
    |                ^
   = hint: an override keeps the type and unit of the definition it replaces, so the worlds stay comparable; keep the unit (e.g. `do price = 12 usd`) or give the new value a new name
-sale.wlt: 0 error(s), 1 warning(s)</pre>
+sale.mdv: 0 error(s), 1 warning(s)</pre>
 
   <h2 id="publish">14. Publishing a world</h2>
   <p><code>publish w to "plan.json"</code> writes a world and its ancestors to a file, with a
   content hash for each. <code>load_world("plan.json")</code> rebuilds them in another
   program, refuses the file if any hash differs, and gives identical results, uncertain
   samples included.</p>
-<pre class="wlt">world plan:
+<pre class="mdv">world plan:
     price = 100 usd
     demand = 20_000 +- 3_000
     revenue = price * demand
@@ -611,18 +611,18 @@ world plan = load_world("plan.json")
 show mean(plan.revenue)</pre>
   <p>A world that grants file access is only loaded with <code>load_world(path, true)</code>,
   because its definitions would gain that access.</p>
-  <p>Next: <a href="style.html">the Weltra writing style</a>, or the
+  <p>Next: <a href="style.html">the Mundivar writing style</a>, or the
   <a href="reference.html">reference</a>.</p>
 </main>
 </div>
 <footer>
-  <p>Weltra 1.0 release candidate; see the <a href="https://github.com/mqfarooqi1/weltra/blob/master/COMPATIBILITY.md">compatibility promise</a>. Dual-licensed under MIT or Apache-2.0. Every runnable
+  <p>Mundivar 1.0 release candidate; see the <a href="https://github.com/mqfarooqi1/mundivar/blob/master/COMPATIBILITY.md">compatibility promise</a>. Dual-licensed under MIT or Apache-2.0. Every runnable
   sample on this site is checked against the interpreter by the test-suite.</p>
   <nav aria-label="More">
     <a href="playground.html">Playground</a>
     <a href="ai.html">For AI agents</a>
     <a href="llms.txt">llms.txt</a>
-    <a href="https://github.com/mqfarooqi1/weltra">Source</a>
+    <a href="https://github.com/mqfarooqi1/mundivar">Source</a>
   </nav>
 </footer>
 <script src="generated.js"></script>

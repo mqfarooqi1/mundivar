@@ -17,15 +17,15 @@ Effects." ECOOP 2011, LNCS 6813, pp. 179–203. DOI 10.1007/978-3-642-22655-7_9.
 Worlds/JS and Worlds/Squeak make the program state a first-class value:
 `sprout` creates a child world whose reads fall through to the parent and
 whose writes stay local, and `commit` propagates them back. This is the most
-direct ancestor of Weltra's worlds. Differences:
+direct ancestor of Mundivar's worlds. Differences:
 
 - Warth et al. scope **mutable state** (side effects in imperative code);
-  Weltra's worlds are immutable sets of **lazy definitions**, re-evaluated per
+  Mundivar's worlds are immutable sets of **lazy definitions**, re-evaluated per
   world (spreadsheet semantics), and have no `commit`.
-- Weltra adds comparison, recorded dependencies, change attribution, per-world
+- Mundivar adds comparison, recorded dependencies, change attribution, per-world
   effect permissions and contracts as language constructs.
 
-Anyone describing Weltra should cite this paper.
+Anyone describing Mundivar should cite this paper.
 
 ## 2. Context-oriented programming
 
@@ -33,7 +33,7 @@ Anyone describing Weltra should cite this paper.
 Journal of Object Technology 7(3):125–151, 2008. DOI 10.5381/jot.2008.7.3.a4.**
 [verified]
 
-Layers activate variations of behaviour depending on context. Weltra's worlds
+Layers activate variations of behaviour depending on context. Mundivar's worlds
 are similar in spirit (variation selected by a context) but vary *data
 definitions* and are compared side by side rather than activated dynamically.
 
@@ -46,7 +46,7 @@ DOI 10.1145/1265530.1265535.** [verified]
 Lineage." CIDR 2005, pp. 262–276.** [verified]
 
 Database provenance records how query results derive from input tuples.
-Weltra's evidence records are a much simpler, operational form of
+Mundivar's evidence records are a much simpler, operational form of
 why-provenance for program values (which definitions and sources were read),
 not an algebraic provenance semiring.
 
@@ -58,7 +58,7 @@ Incremental Computation." PLDI 2014, pp. 156–166. DOI 10.1145/2594291.2594324.
 
 Related: Acar's line of work on self-adjusting computation [known]; the Salsa
 framework used by rust-analyzer [known]; build systems with recorded
-dependencies. Weltra's reuse is a narrow case: a child world reuses an
+dependencies. Mundivar's reuse is a narrow case: a child world reuses an
 ancestor's cached result when the recorded dependencies resolve to the same
 definitions. It does not do change propagation through a dependency graph.
 
@@ -75,26 +75,26 @@ Games II, Annals of Mathematics Studies 28, Princeton University Press, 1953.**
 **Lundberg, Lee. "A Unified Approach to Interpreting Model Predictions."
 NeurIPS 2017.** [known]
 
-Weltra's `explain change` is the Shapley/Shorrocks decomposition of a
+Mundivar's `explain change` is the Shapley/Shorrocks decomposition of a
 difference in a deterministic function's output over changed inputs. It is
-standard; Weltra's contribution is only exposing it as a language statement
+standard; Mundivar's contribution is only exposing it as a language statement
 over world definitions.
 
-## 6. Causal inference (what Weltra does *not* do)
+## 6. Causal inference (what Mundivar does *not* do)
 
 **Pearl. Causality: Models, Reasoning, and Inference. 2nd ed., Cambridge
 University Press, 2009.** [known]
 
 `do x = e` borrows the *shape* of the do-operator (replace a definition by a
-fixed value, cutting it off from its own causes) within the program. Weltra
+fixed value, cutting it off from its own causes) within the program. Mundivar
 does not identify causal effects from data, does not estimate anything, and
 its attribution output states that it makes no causal claim.
 
 ## 7. Effects
 
 **Leijen. "Koka: Programming with Row-Polymorphic Effect Types." MSFP 2014.**
-[known] Effect systems that track what a function may do. Weltra enforces
-effects dynamically per world, and `weltra check` infers the effects a world
+[known] Effect systems that track what a function may do. Mundivar enforces
+effects dynamically per world, and `mundivar check` infers the effects a world
 definition reaches through named functions (W0601, W0602). There are no
 effect types or row polymorphism yet.
 
@@ -103,7 +103,7 @@ effect types or row polymorphism yet.
 Datomic (database values with as-of queries) [known]; Dolt (a SQL database
 with Git-style branches) [known]; Unison (content-addressed code) [known];
 spreadsheets with scenario managers [known]. These version or address data
-or code by content; Weltra's semantic world id is a lightweight analogue for
+or code by content; Mundivar's semantic world id is a lightweight analogue for
 sets of definitions.
 
 ## 9. Units of measure
@@ -112,8 +112,8 @@ sets of definitions.
 Functional Programming School (CEFP 2009), Revised Selected Papers, LNCS 6299,
 Springer, 2010, pp. 268–305. DOI 10.1007/978-3-642-17685-2_8.** [indexed]
 The design behind F#'s units of measure: units checked statically, with
-inference and unit polymorphism. Weltra applies the same dimensional rules
-(equal units for `+`, exponents add under `*`) at run time, and `weltra
+inference and unit polymorphism. Mundivar applies the same dimensional rules
+(equal units for `+`, exponents add under `*`) at run time, and `mundivar
 check` infers units per world without running the program. Its unit
 variables (`fn add(a: 'u, b: 'u) -> 'u`) follow Kennedy's idea that units
 form a free abelian group, but are solved per call rather than by
@@ -128,11 +128,11 @@ precedent for checking units in a spreadsheet-like, definition-based model.
 popularity and suitability." Software: Practice and Experience 51(4), 2021.
 DOI 10.1002/spe.2926.** [indexed] A survey of 38 open-source unit libraries
 and 91 practitioners; it argues that units see little use unless the
-language or IDE supports them, which is the case Weltra makes by building
+language or IDE supports them, which is the case Mundivar makes by building
 them in.
 
 The Frink language and the Python library Pint [known] attach units to
-values at run time and convert between them, as Weltra's `unit` definitions
+values at run time and convert between them, as Mundivar's `unit` definitions
 and `as` do.
 
 ## 10. Uncertain values
@@ -140,18 +140,18 @@ and `as` do.
 Monte Carlo spreadsheets and estimation tools such as Guesstimate and the
 Squiggle language [known] let users write `5 to 10`-style uncertain inputs and
 propagate them by sampling. Probabilistic programming languages such as Stan
-and Church [known] go further (inference, conditioning), which Weltra does
-not attempt: Weltra only propagates samples forward.
+and Church [known] go further (inference, conditioning), which Mundivar does
+not attempt: Mundivar only propagates samples forward.
 
 **Common random numbers** — reusing the same random draws when comparing
 alternatives, to reduce the variance of the difference — is a standard
 technique in simulation output analysis (e.g. Law, *Simulation Modeling and
-Analysis*, McGraw-Hill) [known]. Weltra gets it from its world semantics: an
+Analysis*, McGraw-Hill) [known]. Mundivar gets it from its world semantics: an
 inherited definition is the same expression, so it gets the same samples.
 
 One-at-a-time sensitivity ("tornado") tables are standard in decision
 analysis; variance-based (Sobol) indices are the usual global alternative
-[known]. Weltra implements only the former.
+[known]. Mundivar implements only the former.
 
 ## 11. Surface syntax
 
@@ -159,7 +159,7 @@ analysis; variance-based (Sobol) indices are the usual global alternative
   Programming Languages", CACM 1966) [known] as popularised by Python and
   Haskell.
 - Query expressions inside a general language: C#'s LINQ query syntax, R's
-  dplyr verbs and PRQL's pipelined queries [known]. Weltra's
+  dplyr verbs and PRQL's pipelined queries [known]. Mundivar's
   `from … where … select` order (source first) is closest to LINQ and PRQL.
 
 ## 12. Scenario and decision-modelling tools (survey, 2026-12-16)
@@ -170,7 +170,7 @@ definitions; uncertain inputs are propagated by Monte Carlo, Latin hypercube
 or Sobol sampling; it offers parametric analysis, range sensitivity
 (tornado) and *importance analysis* (how much output uncertainty each input
 explains); each variable has a units attribute. This is the closest existing
-tool to Weltra's mix of definitions, uncertainty and sensitivity. Whether
+tool to Mundivar's mix of definitions, uncertainty and sensitivity. Whether
 Analytica *checks* units for consistency was not established.
 
 **Causal** (causal.app) [indexed: vendor documentation]. A financial
@@ -195,7 +195,7 @@ results per scenario.
 **Squiggle** (Quantified Uncertainty Research Institute) [indexed: project
 repository and announcements] is an estimation language ("Guesstimate as a
 programming language") for writing and combining distributions, explicitly
-not an inference language — the same niche as Weltra's `+-` and
+not an inference language — the same niche as Mundivar's `+-` and
 distribution builtins.
 
 What none of these was found to offer, from the documentation read: a
@@ -220,14 +220,14 @@ Complexity: Measuring Interactions in Highly-Configurable Systems." ASE
 Differences among Executions with Variational Traces." arXiv 1807.03837,
 2018.** [indexed] *Variational execution* runs many configurations at once,
 sharing the common work, and explains how executions differ. This is close to
-two Weltra ideas — reuse across variants and explaining a difference between
+two Mundivar ideas — reuse across variants and explaining a difference between
 runs — at the level of program configurations rather than model definitions.
 
 **Liu, Kale, Althoff, Heer. "Boba: Authoring and Visualizing Multiverse
 Analyses." IEEE TVCG, 2021 (IEEE VIS 2020). DOI
 10.1109/TVCG.2020.3028985.** [indexed] A DSL in which an analysis is written
 once with local alternatives; every combination is run and the results are
-viewed together. Comparable to Weltra's worlds as named alternatives, though
+viewed together. Comparable to Mundivar's worlds as named alternatives, though
 Boba enumerates combinations of decisions rather than deriving scenarios from
 one another.
 
@@ -237,19 +237,19 @@ one another.
 Uncertain Data." ASPLOS 2014, pp. 51–65. DOI 10.1145/2541940.2541958.**
 [indexed] A type for probability distributions in an ordinary language,
 evaluated lazily by sampling, with hypothesis tests deciding conditionals.
-The closest precedent for Weltra's uncertain values as ordinary values;
-Weltra uses a fixed sample count and does not test hypotheses.
+The closest precedent for Mundivar's uncertain values as ordinary values;
+Mundivar uses a fixed sample count and does not test hypotheses.
 
 **Goodman, Mansinghka, Roy, Bonawitz, Tenenbaum. "Church: a language for
 generative models." UAI 2008, pp. 220–229.** [indexed] A probabilistic
-programming language with inference (`query`), which Weltra does not attempt.
+programming language with inference (`query`), which Mundivar does not attempt.
 
 ## 15. Possible worlds and what-if in databases
 
 **Huang, Antova, Koch, Olteanu. "MayBMS: a probabilistic database management
 system." SIGMOD 2009 (demo), pp. 1071–1074.** [indexed] A probabilistic
 database is a weighted set of possible worlds over one schema, stored
-compactly. The word "world" is shared with Weltra; the meaning differs
+compactly. The word "world" is shared with Mundivar; the meaning differs
 (MayBMS's worlds are alternatives with probabilities, queried together).
 
 **Campbell, Arab, Glavic. "Efficient Answering of Historical What-if
@@ -263,14 +263,14 @@ question as `compare` asked of a transaction log.
 **Acar, Ahmed, Cheney, Perera. "A Core Calculus for Provenance." Journal of
 Computer Security 21:919–969, 2013 (earlier version at POST 2012).**
 [indexed] Traces for a higher-order functional language that can be replayed
-and sliced. Weltra's evidence is a much shallower record (which definitions
+and sliced. Mundivar's evidence is a much shallower record (which definitions
 and sources were read), without traces or slicing.
 
 **Murta, Braganholo, Chirigati, Koop, Freire. "noWorkflow: Capturing and
 Analyzing Provenance of Scripts." IPAW 2014, LNCS, Springer. DOI
 10.1007/978-3-319-16462-5_6.** [indexed] Collects provenance of Python
 scripts without changing them, and diffs provenance between runs; compare
-`weltra replay` and the evidence log.
+`mundivar replay` and the evidence log.
 
 ## 17. Scenario inheritance and the tools first skipped (survey, 2026-12-25)
 
@@ -285,7 +285,7 @@ to the parent reaches the child:
   Inheritance", weap.sei.org]. A scenario inherits default *expressions* from
   its parent and overrides them for chosen branches and variables, to any
   number of levels; editing the parent edits the family. This is very close to
-  Weltra's worlds of definitions. **LEAP**, from the same institute, describes
+  Mundivar's worlds of definitions. **LEAP**, from the same institute, describes
   a search order for inherited expressions that includes several parents
   [read: "Understanding Expression Inheritance", LEAP help].
 - **Oracle Strategic Modeling** [read: "Performing What-If Analysis with
@@ -356,7 +356,7 @@ one bar, as one bar each, or left out. The model check warns when a node's
 unit differs from the unit its formula gives, and adding different units
 fails. So **splitting a scenario difference by changed assumption, built into
 a modelling tool that also checks units, is prior art.** What differs in
-Weltra: `explain change` uses Shapley values, so interactions are shared among
+Mundivar: `explain change` uses Shapley values, so interactions are shared among
 the inputs and the parts add up to the whole change.
 
 **Bentley HAMMER** [read: "Scenario Comparison"] compares the input values of
@@ -387,12 +387,17 @@ was installed or run.
 
 ## Naming
 
+The project has been called **Mundivar** (Latin *mundi*, of the world, and
+*vary*) since 2026-12-26. It was Aevora until 2026-12-16 and Weltra after that.
+This section keeps the checks in the order they were made; the ones for
+Mundivar are under "Candidates for a new name".
+
 The project was first called **Aevora**. Searches in December 2026 found USPTO
 marks for **AEVORA** (serial 99086835 / registration 8038647, class 26;
 registration 8102880, class 8; a pending application, serial 99738527)
 [verified via USPTO search results], so the name was dropped.
 
-The project is now **Weltra** (German *Welt*, world, plus *trace*). Checks
+The project was then called **Weltra** (German *Welt*, world, plus *trace*). Checks
 done on 2026-12-16:
 
 - crates.io, PyPI and npm: no package named `weltra` (each registry returned
@@ -452,11 +457,12 @@ is a legal judgement that this search does not make.
 About fifty coined or rare words were screened: crates.io, PyPI, npm and
 GitHub account names, then address records for .com, .org, .dev and .io. The
 survivors were searched in TMview for similar live marks in classes 9 and 42.
-None has been adopted.
+The owner chose Mundivar on
+2026-12-26.
 
 | Name | From | Similar live marks in classes 9 and 42 |
 |---|---|---|
-| **Mundivar** (preferred) | Latin *mundi*, of the world, and *vary* | MUNDIAR (Brazil, class 9) |
+| **Mundivar** (chosen) | Latin *mundi*, of the world, and *vary* | MUNDIAR (Brazil, class 9) |
 | Plurimund | Latin *plures* and *mundus*, many worlds | none found |
 | Leibnar | Leibniz, who wrote of possible worlds | none found |
 | Varldic | Swedish *värld*, world | none found |

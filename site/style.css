@@ -1,4 +1,4 @@
-/* Weltra site. Three colours carry meaning everywhere, never decoration:
+/* Mundivar site. Three colours carry meaning everywhere, never decoration:
    --base     a world as written
    --derived  a world derived from it
    --changed  what a derived world changes
@@ -42,7 +42,7 @@
 }
 * { box-sizing: border-box; }
 html { font-size: 112.5%; scroll-padding-top: calc(var(--head-h) + 1rem); }
-body { margin: 0; background: var(--paper); color: var(--ink); font-family: var(--serif); line-height: 1.6; }
+body { margin: 0; background: var(--paper); color: var(--ink); font-family: var(--serif); line-height: 1.6; overflow-wrap: break-word; }
 a { color: var(--derived); text-underline-offset: 0.15em; }
 :focus-visible { outline: 3px solid var(--changed); outline-offset: 2px; }
 .skip { position: absolute; left: -999px; top: 0.5rem; z-index: 30; background: var(--sheet); padding: 0.4rem 0.8rem; }
@@ -78,7 +78,7 @@ a { color: var(--derived); text-underline-offset: 0.15em; }
 kbd { font-family: var(--mono); font-size: 0.75rem; border: 1px solid var(--rule); border-bottom-width: 2px; border-radius: 4px; padding: 0 0.3rem; background: var(--sheet); }
 .menu { display: none; background: none; border: 0; color: var(--ink); padding: 0.3rem; cursor: pointer; }
 .menu svg { display: block; }
-@media (max-width: 1140px) {
+@media (max-width: 1200px) {
   .top { flex-wrap: wrap; }
   .menu { display: block; order: 3; }
   .find { order: 2; }
@@ -87,6 +87,12 @@ kbd { font-family: var(--mono); font-size: 0.75rem; border: 1px solid var(--rule
   .top nav.open { display: flex; }
   .top nav a { padding: 0.45rem 0; border-bottom: 1px solid var(--rule); }
   .top nav a[aria-current="page"] { border-bottom-color: var(--rule); border-left: 3px solid var(--base); padding-left: 0.6rem; }
+}
+@media (max-width: 380px) {
+  .top { column-gap: 0.4rem; }
+  .brand { gap: 0.35rem; }
+  .brand img { width: 24px; height: 24px; }
+  .brand span { font-size: 1.15rem; }
 }
 
 /* Search: every page and section of the site, from any page. */
@@ -119,8 +125,8 @@ code { font-family: var(--mono); font-size: 0.86em; background: var(--code-bg); 
 
 /* Code and its real output: the output block always follows its sample. */
 pre { font-family: var(--mono); font-size: 0.84rem; line-height: 1.5; overflow-x: auto; margin: 1rem 0 0; padding: 0.9rem 1.1rem; tab-size: 4; }
-pre.wlt { background: var(--code-bg); border-left: 4px solid var(--base); border-radius: 0 6px 0 0; }
-pre.wlt:not([data-run]) { margin-bottom: 1.4rem; border-radius: 0 6px 6px 0; }
+pre.mdv { background: var(--code-bg); border-left: 4px solid var(--base); border-radius: 0 6px 0 0; }
+pre.mdv:not([data-run]) { margin-bottom: 1.4rem; border-radius: 0 6px 6px 0; }
 pre.out { background: var(--out-bg); color: var(--out-ink); margin: 0 0 1.4rem; border-left: 4px solid var(--muted); border-radius: 0 0 6px 0; }
 pre.out::before { content: "output"; display: block; font-family: var(--serif); font-style: italic; font-size: 0.8rem; color: #8d9aa6; margin-bottom: 0.3rem; }
 pre.shell { background: var(--code-bg); border-left: 4px solid var(--rule); margin-bottom: 1.4rem; }

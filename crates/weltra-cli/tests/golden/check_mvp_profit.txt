@@ -1,5 +1,0 @@
-$ weltra check examples/mvp_profit.wlt
---- stdout ---
-examples/mvp_profit.wlt: 0 error(s), 0 warning(s)
---- stderr ---
---- exit 0 ---

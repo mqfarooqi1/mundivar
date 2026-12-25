@@ -1,0 +1,5 @@
+$ mundivar check examples/contracts.mdv
+--- stdout ---
+examples/contracts.mdv: 0 error(s), 0 warning(s)
+--- stderr ---
+--- exit 0 ---

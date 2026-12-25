@@ -8,10 +8,10 @@ elsewhere.
 ## How to reproduce
 
 ```
-cargo run --release -p weltra-runtime --example bench
+cargo run --release -p mundivar-runtime --example bench
 ```
 
-The harness (`crates/weltra-runtime/examples/bench.rs`) runs each case 15
+The harness (`crates/mundivar-runtime/examples/bench.rs`) runs each case 15
 times on a fresh interpreter (`run_source`) and prints the median and minimum
 wall-clock time, which includes parsing and starting the interpreter thread,
 plus the interpreter's own counters from the last run.

@@ -1,5 +1,0 @@
-$ weltra replay examples/mvp_profit.wlt <tmp>/mvp_evidence.json
---- stdout ---
-reproduced: 105 evidence lines identical (seed 0)
---- stderr ---
---- exit 0 ---

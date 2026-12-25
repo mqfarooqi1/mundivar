@@ -1,0 +1,9 @@
+$ mundivar run crates/mundivar-cli/tests/fixtures/unit_mistakes.mdv
+--- stdout ---
+--- stderr ---
+error[E0317]: expected a world, found a float
+  --> crates/mundivar-cli/tests/fixtures/unit_mistakes.mdv:17:34
+    |
+ 17 | compare net across home, abroad, margin
+    |                                  ^^^^^^
+--- exit 1 ---

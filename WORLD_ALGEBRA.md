@@ -1,9 +1,9 @@
 # Computational world algebra
 
-This note defines the world operations of Weltra precisely enough to test
-against. It describes the implementation in `crates/weltra-runtime/src/interp.rs`.
+This note defines the world operations of Mundivar precisely enough to test
+against. It describes the implementation in `crates/mundivar-runtime/src/interp.rs`.
 Statements are labelled **(tested)** where an automated test in
-`crates/weltra-runtime/tests/semantics.rs` exercises them. Nothing here is
+`crates/mundivar-runtime/tests/semantics.rs` exercises them. Nothing here is
 machine-proven.
 
 ## 1. Objects
@@ -55,7 +55,7 @@ reference) is an error E0310. **(tested)**
 | explain | `explain t from A to B [by …]` | Shapley decomposition of `⟦t⟧B − ⟦t⟧A` over `Δdefs(A, B)` |
 | sensitivity | `sensitivity t in W by δ` | for each input `x` that `t` read in `W`: `⟦t⟧` in `W` with `x` fixed to `(1−δ)⟦x⟧W` and to `(1+δ)⟦x⟧W` |
 | verify | `verify e` / `require:` | evaluate; error if false |
-| replay | `weltra replay` | same source + same seed ⇒ same evidence (see §6) |
+| replay | `mundivar replay` | same source + same seed ⇒ same evidence (see §6) |
 
 **Invariant 1 (parent immutability).** For every program, after
 `world C from P:` or `P with …`, `⟦x⟧P` is unchanged for all `x`.
@@ -75,7 +75,7 @@ branch not taken in either world is not reported.
 
 ## 6. Identity
 
-Weltra separates four identities:
+Mundivar separates four identities:
 
 | Identity | What it is | Where |
 |---|---|---|

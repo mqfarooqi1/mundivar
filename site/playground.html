@@ -3,15 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Weltra playground: run, check and document a program in the browser</title>
-<meta name="description" content="Write Weltra in the browser. The real interpreter, compiled to WebAssembly, runs the program, checks it, infers its types and units, and shows the evidence behind every answer.">
+<title>Mundivar playground: run, check and document a program in the browser</title>
+<meta name="description" content="Write Mundivar in the browser. The real interpreter, compiled to WebAssembly, runs the program, checks it, infers its types and units, and shows the evidence behind every answer.">
 <link rel="icon" href="mark.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
 </head>
 <body data-page="playground">
 <a class="skip" href="#main">Skip to the content</a>
 <header class="top">
-  <a class="brand" href="index.html"><img src="mark.svg" alt="" width="30" height="30"><span>Weltra</span></a>
+  <a class="brand" href="index.html"><img src="mark.svg" alt="" width="30" height="30"><span>Mundivar</span></a>
   <nav id="site-nav" aria-label="Site">
     <a href="index.html">Overview</a>
     <a href="learn.html">Learn</a>
@@ -26,7 +26,7 @@
 </header>
 <main id="main" class="play-main">
   <h1>Playground</h1>
-  <p class="lede">The same interpreter as the <code>weltra</code> command, compiled to
+  <p class="lede">The same interpreter as the <code>mundivar</code> command, compiled to
   WebAssembly and running on this page. Nothing is sent anywhere. Checks and types update as
   you type; press <kbd>Ctrl Enter</kbd> to run. Programs that read or write files cannot run
   here, because a page has none.</p>
@@ -46,7 +46,7 @@
       <div class="editor">
         <div class="gutter" id="gutter" aria-hidden="true">1</div>
         <pre id="hl" aria-hidden="true"></pre>
-        <textarea id="src" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Weltra program"></textarea>
+        <textarea id="src" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Mundivar program"></textarea>
       </div>
     </section>
     <section class="panel" aria-label="Results">
@@ -61,7 +61,7 @@
       <pre class="view" id="v-out" role="tabpanel" aria-labelledby="t-out"><span class="empty">Run the program to see what it prints.</span></pre>
       <div class="view" id="v-problems" role="tabpanel" aria-labelledby="t-problems" hidden></div>
       <div class="view" id="v-types" role="tabpanel" aria-labelledby="t-types" hidden></div>
-      <pre class="view" id="v-evidence" role="tabpanel" aria-labelledby="t-evidence" hidden><span class="empty">Run the program; its evidence log appears here, as <code>weltra explain</code> prints it.</span></pre>
+      <pre class="view" id="v-evidence" role="tabpanel" aria-labelledby="t-evidence" hidden><span class="empty">Run the program; its evidence log appears here, as <code>mundivar explain</code> prints it.</span></pre>
       <pre class="view" id="v-doc" role="tabpanel" aria-labelledby="t-doc" hidden></pre>
     </section>
   </div>
@@ -69,13 +69,13 @@
   else on this site reads without them.</p></noscript>
 </main>
 <footer>
-  <p>Weltra 1.0 release candidate; see the <a href="https://github.com/mqfarooqi1/weltra/blob/master/COMPATIBILITY.md">compatibility promise</a>. Dual-licensed under MIT or Apache-2.0. Every runnable
+  <p>Mundivar 1.0 release candidate; see the <a href="https://github.com/mqfarooqi1/mundivar/blob/master/COMPATIBILITY.md">compatibility promise</a>. Dual-licensed under MIT or Apache-2.0. Every runnable
   sample on this site is checked against the interpreter by the test-suite.</p>
   <nav aria-label="More">
     <a href="playground.html">Playground</a>
     <a href="ai.html">For AI agents</a>
     <a href="llms.txt">llms.txt</a>
-    <a href="https://github.com/mqfarooqi1/weltra">Source</a>
+    <a href="https://github.com/mqfarooqi1/mundivar">Source</a>
   </nav>
 </footer>
 <script src="generated.js"></script>

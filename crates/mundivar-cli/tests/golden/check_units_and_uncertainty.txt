@@ -1,0 +1,5 @@
+$ mundivar check examples/units_and_uncertainty.mdv
+--- stdout ---
+examples/units_and_uncertainty.mdv: 0 error(s), 0 warning(s)
+--- stderr ---
+--- exit 0 ---

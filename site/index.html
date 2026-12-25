@@ -3,15 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Weltra: a language for what-if questions</title>
-<meta name="description" content="Weltra is an experimental programming language where alternatives are worlds, units and uncertainty are part of arithmetic, and every comparison says what changed and why.">
+<title>Mundivar: a language for what-if questions</title>
+<meta name="description" content="Mundivar is an experimental programming language where alternatives are worlds, units and uncertainty are part of arithmetic, and every comparison says what changed and why.">
 <link rel="icon" href="mark.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <a class="skip" href="#main">Skip to the content</a>
 <header class="top">
-  <a class="brand" href="index.html"><img src="mark.svg" alt="" width="30" height="30"><span>Weltra</span></a>
+  <a class="brand" href="index.html"><img src="mark.svg" alt="" width="30" height="30"><span>Mundivar</span></a>
   <nav id="site-nav" aria-label="Site">
     <a href="index.html" aria-current="page">Overview</a>
     <a href="learn.html">Learn</a>
@@ -26,7 +26,7 @@
 </header>
 <main id="main" class="wide hero">
   <h1>Write the plan once. Change one thing. See what moved, and why.</h1>
-  <p class="lede">Weltra is a small programming language for what-if questions. You write a
+  <p class="lede">Mundivar is a small programming language for what-if questions. You write a
   baseline as a <em>world</em>, derive alternatives that state only what differs, and ask
   the question in one line. The answer names the inputs that changed, and carries the
   evidence for it.</p>
@@ -47,7 +47,7 @@ fn profit(price, quantity, cost) = price * quantity - cost
 compare profit across baseline, expansion</pre>
     </div>
     <div class="side">
-      <p class="label">What <code>weltra run</code> prints</p>
+      <p class="label">What <code>mundivar run</code> prints</p>
 <pre class="result" id="hero-out" aria-live="polite">World: baseline
 Profit: 800
 
@@ -74,7 +74,7 @@ Changed input:
   <code>baseline</code> never changes. The report lists only inputs the result actually
   read, so a change to something <code>profit</code> never uses would not appear.</p>
 
-  <h2 id="what-writing-weltra-feels-like">What writing Weltra feels like</h2>
+  <h2 id="what-writing-mundivar-feels-like">What writing Mundivar feels like</h2>
   <ul class="ideas">
     <li><strong>Alternatives are values.</strong> A world is a named, immutable set of
       definitions. <code>world cheaper from baseline:</code> states exactly what differs,
@@ -82,14 +82,14 @@ Changed input:
     <li><strong>Definitions recompute, like a spreadsheet.</strong> <code>profit = (price - cost) * demand</code>
       is re-evaluated in each world against that world's inputs.</li>
     <li><strong>Units are part of the number.</strong> <code>100 usd + 5 eur</code> is an
-      error, <code>120 [km/h] * 2.5 h</code> is <code>300 km</code>, and <code>weltra check</code>
+      error, <code>120 [km/h] * 2.5 h</code> is <code>300 km</code>, and <code>mundivar check</code>
       looks for unit mistakes in every world before the program runs.</li>
     <li><strong>Uncertainty is a literal.</strong> <code>20_000 +- 3_000</code> is a
       distribution; arithmetic carries it through, and comparisons give probabilities.</li>
     <li><strong>Questions are statements.</strong> <code>compare</code>, <code>explain … from a to b</code>
       and <code>sensitivity</code> are one line each, and they say what they measured.</li>
     <li><strong>Results carry evidence.</strong> A tracked value knows which definitions,
-      worlds, files and checks produced it, and <code>weltra replay</code> checks a run is
+      worlds, files and checks produced it, and <code>mundivar replay</code> checks a run is
       reproduced exactly.</li>
     <li><strong>Hypotheticals are safe.</strong> Code running in a world cannot touch files,
       randomness or the clock unless the world grants it.</li>
@@ -98,7 +98,7 @@ Changed input:
   <h2 id="a-second-taste-units-and-uncertainty">A second taste: units and uncertainty</h2>
   <p>This sample, like every sample marked with an output on this site, is run by the
   test-suite, so the output you see is what the current version prints.</p>
-<pre class="wlt" data-run>world baseline:
+<pre class="mdv" data-run>world baseline:
     price = 100 usd
     unit_cost = 55 usd
     demand = 20_000 +- 3_000          # uncertain: we know it roughly
@@ -128,52 +128,52 @@ P(discount loses money) = 0.048
 
   <h2 id="built-for-ai">Built for code that machines write and people check</h2>
   <p>More programs are now drafted by AI models, and someone still has to decide whether to
-  trust the answer. Weltra keeps that decision small. Assumptions sit in named worlds instead
+  trust the answer. Mundivar keeps that decision small. Assumptions sit in named worlds instead
   of scattered constants, so a reviewer reads only what changed. Every comparison prints the
-  inputs that moved. <code>weltra check</code> finds unit, type and effect mistakes without
+  inputs that moved. <code>mundivar check</code> finds unit, type and effect mistakes without
   running, and the test-suite holds it to the interpreter: each warning it is tested on
   matches the error that program then hits. A run can be replayed from its evidence log and
   must give the same answer.</p>
-  <p><a href="ai.html">How an AI agent writes, checks and explains Weltra</a>, and the
+  <p><a href="ai.html">How an AI agent writes, checks and explains Mundivar</a>, and the
   <a href="llms.txt">llms.txt</a> summary a model can read in one pass.</p>
 
   <h2 id="where-it-stands">Where it stands</h2>
-  <p class="note">Weltra is at 1.0.0-rc.1, a release candidate: the language is frozen under a
-  <a href="https://github.com/mqfarooqi1/weltra/blob/master/COMPATIBILITY.md">compatibility promise</a>.
+  <p class="note">Mundivar is at 1.0.0-rc.1, a release candidate: the language is frozen under a
+  <a href="https://github.com/mqfarooqi1/mundivar/blob/master/COMPATIBILITY.md">compatibility promise</a>.
   The implementation is a tree-walking interpreter in Rust with no third-party dependencies,
   and it has not yet had users outside the project.</p>
   <p>None of the ideas above is new on its own. Scenario tools, unit checkers, Monte Carlo
   estimators and provenance systems all exist, and the
-  <a href="https://github.com/mqfarooqi1/weltra/blob/master/RESEARCH_AND_PRIOR_ART.md">prior-art survey</a>
+  <a href="https://github.com/mqfarooqi1/mundivar/blob/master/RESEARCH_AND_PRIOR_ART.md">prior-art survey</a>
   lists them. Scenarios that inherit from each other are not new either: water and
-  energy planning tools already have them. What Weltra tries is putting all of this in one
+  energy planning tools already have them. What Mundivar tries is putting all of this in one
   small language, where every answer names the inputs behind it. We have not found that
   combination elsewhere, which is a narrower claim than "first".</p>
 
   <h2 id="start-here">Start here</h2>
   <ul class="ideas">
-    <li><strong><a href="learn.html">Learn Weltra</a></strong> Fourteen short chapters, from installing
+    <li><strong><a href="learn.html">Learn Mundivar</a></strong> Fourteen short chapters, from installing
       to publishing a world, each with code you can run.</li>
-    <li><strong><a href="playground.html">Playground</a></strong> Write and run Weltra in this
+    <li><strong><a href="playground.html">Playground</a></strong> Write and run Mundivar in this
       browser, with live checks, inferred types and the evidence log.</li>
-    <li><strong><a href="style.html">The Weltra writing style</a></strong> How a Weltra program is
+    <li><strong><a href="style.html">The Mundivar writing style</a></strong> How a Mundivar program is
       laid out, and the habits that make it read well.</li>
     <li><strong><a href="reference.html">Reference</a></strong> Syntax, commands, builtins and every
       error code on one page.</li>
     <li><strong><a href="ai.html">For AI agents</a></strong> The loop an agent follows, and what
-      Weltra gives it to show its work.</li>
+      Mundivar gives it to show its work.</li>
     <li><strong><a href="roadmap.html">Roadmap</a></strong> What is done, what comes next, and what
       1.0 will mean.</li>
   </ul>
 </main>
 <footer>
-  <p>Weltra 1.0 release candidate; see the <a href="https://github.com/mqfarooqi1/weltra/blob/master/COMPATIBILITY.md">compatibility promise</a>. Dual-licensed under MIT or Apache-2.0. Every runnable
+  <p>Mundivar 1.0 release candidate; see the <a href="https://github.com/mqfarooqi1/mundivar/blob/master/COMPATIBILITY.md">compatibility promise</a>. Dual-licensed under MIT or Apache-2.0. Every runnable
   sample on this site is checked against the interpreter by the test-suite.</p>
   <nav aria-label="More">
     <a href="playground.html">Playground</a>
     <a href="ai.html">For AI agents</a>
     <a href="llms.txt">llms.txt</a>
-    <a href="https://github.com/mqfarooqi1/weltra">Source</a>
+    <a href="https://github.com/mqfarooqi1/mundivar">Source</a>
   </nav>
 </footer>
 <script src="generated.js"></script>
@@ -197,7 +197,7 @@ P(discount loses money) = 0.048
   function go(q) {
     if (busy) { pending = q; return; }
     busy = true;
-    window.WeltraEngine.call(0, program(q), 0).then(function (a) {
+    window.MundivarEngine.call(0, program(q), 0).then(function (a) {
       busy = false;
       if (a.stdout != null) {
         out.innerHTML = a.stdout.replace(/\n$/, "").split("\n").map(function (l) {

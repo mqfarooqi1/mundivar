@@ -3,28 +3,28 @@
 version = 3
 
 [[package]]
-name = "weltra-cli"
+name = "mundivar-cli"
 version = "1.0.0-rc.1"
 dependencies = [
- "weltra-runtime",
- "weltra-syntax",
+ "mundivar-runtime",
+ "mundivar-syntax",
 ]
 
 [[package]]
-name = "weltra-runtime"
+name = "mundivar-runtime"
 version = "1.0.0-rc.1"
 dependencies = [
- "weltra-syntax",
+ "mundivar-syntax",
 ]
 
 [[package]]
-name = "weltra-syntax"
+name = "mundivar-syntax"
 version = "1.0.0-rc.1"
 
 [[package]]
-name = "weltra-web"
+name = "mundivar-web"
 version = "1.0.0-rc.1"
 dependencies = [
- "weltra-runtime",
- "weltra-syntax",
+ "mundivar-runtime",
+ "mundivar-syntax",
 ]

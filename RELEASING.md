@@ -1,4 +1,4 @@
-# Releasing Weltra
+# Releasing Mundivar
 
 Releases are built by `.github/workflows/release.yml`. Nothing is published
 automatically: the workflow makes a **draft** release, which only people
@@ -6,8 +6,8 @@ with write access can see until someone presses Publish.
 
 ## Before a release
 
-1. The trademark search on the name is done (RESEARCH_AND_PRIOR_ART.md,
-   Naming). Until then, do not publish a release.
+1. The owner has agreed to publish under the name. The register searches in
+   RESEARCH_AND_PRIOR_ART.md, Naming, are not legal clearance.
 2. Run CI by hand: Actions, CI, Run workflow. It tests on Windows, macOS and
    Linux, checks Rust 1.75 (the declared minimum), lints, builds the
    playground and checks the acceptance example. While the repository is
@@ -16,16 +16,16 @@ with write access can see until someone presses Publish.
    `ci.yml`.
 3. Set the version in `Cargo.toml` (`[workspace.package] version`), run
    `cargo build` so `Cargo.lock` follows, and re-record the goldens that
-   print it (`WELTRA_BLESS=1 cargo test -p weltra-cli --test golden`).
+   print it (`MUNDIVAR_BLESS=1 cargo test -p mundivar-cli --test golden`).
 4. Move the `Unreleased` notes in CHANGELOG.md under the new version and
    date.
 
 ## Making the release
 
-    git tag -a v1.0.0 -m "Weltra 1.0.0"
+    git tag -a v1.0.0 -m "Mundivar 1.0.0"
     git push origin v1.0.0
 
-The tag starts the workflow. It builds `weltra` for:
+The tag starts the workflow. It builds `mundivar` for:
 
 | Target | Runner | Archive |
 |---|---|---|

@@ -1,5 +1,0 @@
-$ weltra world compare examples/mvp_profit.wlt baseline nowhere
---- stdout ---
---- stderr ---
-error: `examples/mvp_profit.wlt` does not declare both `baseline` and `nowhere`
---- exit 1 ---

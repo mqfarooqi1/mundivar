@@ -6,7 +6,7 @@ languages the alternatives are copies — duplicated spreadsheet tabs, edited
 config files, re-run notebooks — and the explanation of a difference is
 reconstructed by hand afterwards.
 
-Weltra makes the alternatives and the explanation part of the program:
+Mundivar makes the alternatives and the explanation part of the program:
 
 1. **Alternatives are values.** A world is a named, immutable set of
    definitions. Deriving one from another states exactly what differs.

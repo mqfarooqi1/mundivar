@@ -2,9 +2,9 @@
 
 ```
 crates/
-  weltra-syntax/    lexer → parser → AST, canonical printer, diagnostics
-  weltra-runtime/   interpreter, worlds, evidence, attribution, builtins, static check
-  weltra-cli/       the `weltra` binary
+  mundivar-syntax/    lexer → parser → AST, canonical printer, diagnostics
+  mundivar-runtime/   interpreter, worlds, evidence, attribution, builtins, static check
+  mundivar-cli/       the `mundivar` binary
 examples/           runnable programs (+ synthetic data)
 ```
 
@@ -40,7 +40,7 @@ No third-party crates are used.
 | `evidence.rs` | the `Recorder` stack and `Evidence` records |
 | `attribution.rs` | exact and sampled Shapley values over a coalition function |
 | `builtins.rs` | builtin functions and the effect policy |
-| `check.rs` | static checks for `weltra check`: undefined names, world names, compared-function parameters, and unit inference (an abstract interpretation of world definitions with per-world memoisation) |
+| `check.rs` | static checks for `mundivar check`: undefined names, world names, compared-function parameters, and unit inference (an abstract interpretation of world definitions with per-world memoisation) |
 | `json.rs` | a small JSON value, printer and parser |
 | `publish.rs` | `publish` and `load_world`: world chains to and from JSON, with spans kept so reloaded samples match, and per-world semantic id checks |
 | `hash.rs` | FNV-1a 64-bit hashing for semantic ids and source fingerprints |

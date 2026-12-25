@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Weltra reference</title>
+<title>Mundivar reference</title>
 <link rel="icon" href="mark.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <a class="skip" href="#main">Skip to the content</a>
 <header class="top">
-  <a class="brand" href="index.html"><img src="mark.svg" alt="" width="30" height="30"><span>Weltra</span></a>
+  <a class="brand" href="index.html"><img src="mark.svg" alt="" width="30" height="30"><span>Mundivar</span></a>
   <nav id="site-nav" aria-label="Site">
     <a href="index.html">Overview</a>
     <a href="learn.html">Learn</a>
@@ -26,7 +26,7 @@
 <main id="main" class="wide">
   <h1>Reference</h1>
   <p class="lede">Everything on one page, for version 1.0 (frozen; see the compatibility promise). The full rules are in the
-  <a href="https://github.com/mqfarooqi1/weltra/blob/master/LANGUAGE_SPECIFICATION.md">language specification</a>;
+  <a href="https://github.com/mqfarooqi1/mundivar/blob/master/LANGUAGE_SPECIFICATION.md">language specification</a>;
   where the two differ, the specification wins.</p>
   <nav class="legend" aria-label="On this page"><a href="#commands">Commands</a>
   <a href="#values">Values</a> <a href="#expressions">Expressions</a>
@@ -38,17 +38,17 @@
   <div class="table-wrap"><table>
     <thead><tr><th>Command</th><th>What it does</th></tr></thead>
     <tbody>
-      <tr><td><code>weltra run file.wlt [--evidence out.json] [--stats] [--seed n] [--max-steps n]</code></td><td>Run a program. <code>--evidence</code> writes the evidence log; <code>--seed</code> changes the random stream; <code>--max-steps</code> changes the step limit (10,000,000 loop iterations and function calls; 0 removes it).</td></tr>
-      <tr><td><code>weltra mcp [--allow-read] [--allow-write]</code></td><td>Model Context Protocol server for AI agents, on standard input and output. Tools: <code>weltra_guide</code>, <code>weltra_check</code>, <code>weltra_run</code>, <code>weltra_format</code>, <code>weltra_doc</code>; each returns text and structured JSON. Programs are passed as text and cannot read or write files unless the server was started with <code>--allow-read</code> or <code>--allow-write</code> (E0605). See <a href="ai.html#mcp">For AI agents</a>.</td></tr>
-      <tr><td><code>weltra lsp</code></td><td>Language server for editors, on standard input and output: parse errors and <code>weltra check</code> warnings as you type, hover (how a name is defined in each world and the value it takes there, or a function's inferred units and effects; values are computed with file access off), go to definition, an outline of worlds and functions, and formatting, and the fixes <code>weltra check</code> offers as quick fixes. Highlighting and setup for VS Code, Neovim and Helix are in the repository's <code>editors/</code> folder.</td></tr>
-      <tr><td><code>weltra doc file.wlt [-o out.md]</code></td><td>Write a Markdown page describing the program without running it: each world and what it changes from its parent, functions with their inferred units and declared effects, the questions it asks and what <code>weltra check</code> finds. A comment directly above a world, definition or function becomes its description.</td></tr>
-      <tr><td><code>weltra fmt [--check] file.wlt …</code></td><td>Lay files out in the Weltra style, in place, keeping comments. <code>--check</code> lists the files that would change and exits with status 1 if any would.</td></tr>
-      <tr><td><code>weltra check file.wlt [--signatures] [--json] [--fix]</code></td><td>Find mistakes without running: undefined names, world names, argument counts, unit mismatches and effects in every world. Some findings come with a fix: a misspelt name (the one defined name a typo away), a file effect a world does not permit (<code>allow</code>), <code>random</code> without a seed (<code>seed 42</code>), an effect missing from a <code>uses</code> list, and an override that drops its unit. <code>--fix</code> applies them in place and checks again. <code>--signatures</code> prints each function's inferred types and units. <code>--json</code> prints the findings (code, message, hint, line, column, byte range), the signatures and the type of every definition as one JSON object, for tools and AI agents.</td></tr>
-      <tr><td><code>weltra explain file.wlt</code></td><td>Run and print the evidence log as JSON.</td></tr>
-      <tr><td><code>weltra replay file.wlt out.json</code></td><td>Re-run with the recorded seed and report whether every evidence line is reproduced.</td></tr>
-      <tr><td><code>weltra world list file.wlt [--json]</code></td><td>List worlds with parent and semantic id.</td></tr>
-      <tr><td><code>weltra world compare file.wlt a b</code></td><td>Show the definitions that differ between two worlds.</td></tr>
-      <tr><td><code>weltra repl</code></td><td>Interactive session.</td></tr>
+      <tr><td><code>mundivar run file.mdv [--evidence out.json] [--stats] [--seed n] [--max-steps n]</code></td><td>Run a program. <code>--evidence</code> writes the evidence log; <code>--seed</code> changes the random stream; <code>--max-steps</code> changes the step limit (10,000,000 loop iterations and function calls; 0 removes it).</td></tr>
+      <tr><td><code>mundivar mcp [--allow-read] [--allow-write]</code></td><td>Model Context Protocol server for AI agents, on standard input and output. Tools: <code>mundivar_guide</code>, <code>mundivar_check</code>, <code>mundivar_run</code>, <code>mundivar_format</code>, <code>mundivar_doc</code>; each returns text and structured JSON. Programs are passed as text and cannot read or write files unless the server was started with <code>--allow-read</code> or <code>--allow-write</code> (E0605). See <a href="ai.html#mcp">For AI agents</a>.</td></tr>
+      <tr><td><code>mundivar lsp</code></td><td>Language server for editors, on standard input and output: parse errors and <code>mundivar check</code> warnings as you type, hover (how a name is defined in each world and the value it takes there, or a function's inferred units and effects; values are computed with file access off), go to definition, an outline of worlds and functions, and formatting, and the fixes <code>mundivar check</code> offers as quick fixes. Highlighting and setup for VS Code, Neovim and Helix are in the repository's <code>editors/</code> folder.</td></tr>
+      <tr><td><code>mundivar doc file.mdv [-o out.md]</code></td><td>Write a Markdown page describing the program without running it: each world and what it changes from its parent, functions with their inferred units and declared effects, the questions it asks and what <code>mundivar check</code> finds. A comment directly above a world, definition or function becomes its description.</td></tr>
+      <tr><td><code>mundivar fmt [--check] file.mdv …</code></td><td>Lay files out in the Mundivar style, in place, keeping comments. <code>--check</code> lists the files that would change and exits with status 1 if any would.</td></tr>
+      <tr><td><code>mundivar check file.mdv [--signatures] [--json] [--fix]</code></td><td>Find mistakes without running: undefined names, world names, argument counts, unit mismatches and effects in every world. Some findings come with a fix: a misspelt name (the one defined name a typo away), a file effect a world does not permit (<code>allow</code>), <code>random</code> without a seed (<code>seed 42</code>), an effect missing from a <code>uses</code> list, and an override that drops its unit. <code>--fix</code> applies them in place and checks again. <code>--signatures</code> prints each function's inferred types and units. <code>--json</code> prints the findings (code, message, hint, line, column, byte range), the signatures and the type of every definition as one JSON object, for tools and AI agents.</td></tr>
+      <tr><td><code>mundivar explain file.mdv</code></td><td>Run and print the evidence log as JSON.</td></tr>
+      <tr><td><code>mundivar replay file.mdv out.json</code></td><td>Re-run with the recorded seed and report whether every evidence line is reproduced.</td></tr>
+      <tr><td><code>mundivar world list file.mdv [--json]</code></td><td>List worlds with parent and semantic id.</td></tr>
+      <tr><td><code>mundivar world compare file.mdv a b</code></td><td>Show the definitions that differ between two worlds.</td></tr>
+      <tr><td><code>mundivar repl</code></td><td>Interactive session.</td></tr>
     </tbody>
   </table></div>
 
@@ -89,7 +89,7 @@
   </table></div>
 
   <h2 id="statements">Statements</h2>
-<pre class="wlt">x = 1                              # assignment
+<pre class="mdv">x = 1                              # assignment
 fn name(a, b) = a + b              # one-line function
 fn speed(d: km, t: h) -> [km/h] = d / t   # declared units
 fn same(a: 'u, b: 'u) -> 'u = a + b      # unit variables
@@ -145,7 +145,7 @@ require:
   </table></div>
 
   <h2 id="errors">Errors and warnings</h2>
-  <p>Errors stop the program. Warnings come from <code>weltra check</code>; each names the
+  <p>Errors stop the program. Warnings come from <code>mundivar check</code>; each names the
   error the program would raise if that line ran.</p>
   <div class="table-wrap"><table>
     <thead><tr><th>Code</th><th>Area</th></tr></thead>
@@ -155,14 +155,14 @@ require:
       <tr><td>E0201–E0214</td><td>values and operators: overflow, division by zero, types, units, uncertain conditions</td></tr>
       <tr><td>E0215–E0217</td><td>unit definitions, conversions, declared units</td></tr>
       <tr><td>E0301–E0362</td><td>names, worlds, calls, queries, <code>merge</code> conflicts</td></tr>
-      <tr><td>E0399</td><td>a listed builtin with no implementation: a bug in Weltra, not in the program</td></tr>
+      <tr><td>E0399</td><td>a listed builtin with no implementation: a bug in Mundivar, not in the program</td></tr>
       <tr><td>E0401–E0404</td><td>contracts</td></tr>
       <tr><td>E0501–E0506</td><td>attribution and sensitivity (E0506: <code>by variance</code> on a result that is not uncertain)</td></tr>
-      <tr><td>E0601–E0605</td><td>effects; E0604: an effect a function's <code>uses</code> does not declare; E0605: an effect the host turned off (<code>weltra mcp</code> without <code>--allow-read</code>/<code>--allow-write</code>)</td></tr>
+      <tr><td>E0601–E0605</td><td>effects; E0604: an effect a function's <code>uses</code> does not declare; E0605: an effect the host turned off (<code>mundivar mcp</code> without <code>--allow-read</code>/<code>--allow-write</code>)</td></tr>
       <tr><td>E0331</td><td>more steps than <code>--max-steps</code> allows</td></tr>
       <tr><td>E0701–E0708</td><td>builtins and data (E0708: a file is not valid JSON)</td></tr>
       <tr><td>E0720–E0725</td><td>publishing and loading worlds</td></tr>
-      <tr><td>E0901, E0902</td><td><code>weltra fmt</code> declined to format (the file is left unchanged)</td></tr>
+      <tr><td>E0901, E0902</td><td><code>mundivar fmt</code> declined to format (the file is left unchanged)</td></tr>
       <tr><td>W0301</td><td>a name never defined, or a world&#39;s name read outside any world</td></tr>
       <tr><td>W0210, W0211, W0216, W0217</td><td>a unit mismatch in some world</td></tr>
       <tr><td>W0219</td><td>a function with unit variables that only works for some units</td></tr>
@@ -184,13 +184,13 @@ require:
   per distribution; source files up to 16 MiB.</p>
 </main>
 <footer>
-  <p>Weltra 1.0 release candidate; see the <a href="https://github.com/mqfarooqi1/weltra/blob/master/COMPATIBILITY.md">compatibility promise</a>. Dual-licensed under MIT or Apache-2.0. Every runnable
+  <p>Mundivar 1.0 release candidate; see the <a href="https://github.com/mqfarooqi1/mundivar/blob/master/COMPATIBILITY.md">compatibility promise</a>. Dual-licensed under MIT or Apache-2.0. Every runnable
   sample on this site is checked against the interpreter by the test-suite.</p>
   <nav aria-label="More">
     <a href="playground.html">Playground</a>
     <a href="ai.html">For AI agents</a>
     <a href="llms.txt">llms.txt</a>
-    <a href="https://github.com/mqfarooqi1/weltra">Source</a>
+    <a href="https://github.com/mqfarooqi1/mundivar">Source</a>
   </nav>
 </footer>
 <script src="generated.js"></script>

@@ -1,0 +1,5 @@
+$ mundivar check examples/dashboard_metric.mdv
+--- stdout ---
+examples/dashboard_metric.mdv: 0 error(s), 0 warning(s)
+--- stderr ---
+--- exit 0 ---

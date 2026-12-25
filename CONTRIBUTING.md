@@ -20,14 +20,14 @@ Thank you for your interest.
 4. Update LANGUAGE_SPECIFICATION.md for any language change, and
    IMPLEMENTATION_STATUS.md for any change in what works.
    If a change alters what a command prints, the golden test fails; run
-   `WELTRA_BLESS=1 cargo test -p weltra-cli --test golden`, then review the
-   diff of `crates/weltra-cli/tests/golden/` before committing it.
-   Every example must pass `weltra check` cleanly; an example that shows
+   `MUNDIVAR_BLESS=1 cargo test -p mundivar-cli --test golden`, then review the
+   diff of `crates/mundivar-cli/tests/golden/` before committing it.
+   Every example must pass `mundivar check` cleanly; an example that shows
    an error on purpose lists the warnings it expects in a comment line
    `# expect-check: W0601`.
    A change that alters a sample's output on the website fails
-   `cargo test -p weltra-runtime --test site`; re-record with
-   `WELTRA_BLESS=1 cargo test -p weltra-runtime --test site` and review
+   `cargo test -p mundivar-runtime --test site`; re-record with
+   `MUNDIVAR_BLESS=1 cargo test -p mundivar-runtime --test site` and review
    the diff of `site/`.
 5. Record significant design decisions in `docs/adr/`.
 

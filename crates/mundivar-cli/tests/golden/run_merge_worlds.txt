@@ -1,0 +1,31 @@
+$ mundivar run examples/merge_worlds.mdv
+--- stdout ---
+World: plan
+Budget: 380000
+
+World: engineering
+Budget: 560000
+
+Change from plan: +180000
+
+Changed input:
+    hires: 4 -> 6
+
+World: it_team
+Budget: 395000
+
+Change from plan: +15000
+
+Changed input:
+    tools: 20000 -> 35000
+
+World: combined
+Budget: 575000
+
+Change from plan: +195000
+
+Changed inputs:
+    hires: 4 -> 6
+    tools: 20000 -> 35000
+--- stderr ---
+--- exit 0 ---

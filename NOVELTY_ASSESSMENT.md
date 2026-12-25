@@ -1,7 +1,7 @@
 # Novelty assessment
 
 This assessment is deliberately conservative. It does **not** claim that
-Weltra is the first language of its kind.
+Mundivar is the first language of its kind.
 
 ## What is not new
 
@@ -92,7 +92,7 @@ differences by assumption.
   was done on 2026-12-16; see RESEARCH_AND_PRIOR_ART.md §12–16 for what it
   read and what it did not cover. It moved one claimed point (units with
   uncertainty) to prior art and found close precedents for others. The
-  honest claim remains: *Weltra is an integration of known ideas whose
+  honest claim remains: *Mundivar is an integration of known ideas whose
   combination we have not found elsewhere in the sources listed in
   RESEARCH_AND_PRIOR_ART.md.* It is not "the first" of anything.
 - No user study supports any usability benefit.

@@ -1,0 +1,4 @@
+# A loop that never ends: `mundivar run` stops it at the step limit.
+x = 0
+while true:
+    x = x + 1

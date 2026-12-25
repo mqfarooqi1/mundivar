@@ -1,5 +1,0 @@
-$ weltra check examples/merge_worlds.wlt
---- stdout ---
-examples/merge_worlds.wlt: 0 error(s), 0 warning(s)
---- stderr ---
---- exit 0 ---

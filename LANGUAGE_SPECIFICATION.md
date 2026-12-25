@@ -1,4 +1,4 @@
-# Weltra language specification (1.0, frozen)
+# Mundivar language specification (1.0, frozen)
 
 This specification is frozen for 1.x. What a program can rely on across
 1.x releases is set out in COMPATIBILITY.md; changes after 1.0.0 are
@@ -8,13 +8,13 @@ This document specifies the language as implemented in this repository. Where
 the implementation and this text disagree, that is a bug in one of them;
 please report it. The semantics of worlds are in [WORLD_ALGEBRA.md](WORLD_ALGEBRA.md).
 
-Weltra source files use the extension `.wlt`.
+Mundivar source files use the extension `.mdv`.
 
 ## 1. Writing style
 
-Weltra borrows its look from three languages its users already read:
+Mundivar borrows its look from three languages its users already read:
 
-| From | What Weltra takes |
+| From | What Mundivar takes |
 |---|---|
 | Python | blocks by indentation after `:`; no braces, no semicolons |
 | SQL | queries as expressions: `from rows where … select … order by … limit …` |
@@ -36,7 +36,7 @@ compare profit across baseline, discount
 sensitivity profit in baseline by 10%
 ```
 
-`weltra fmt` lays a program out in this style: four-space blocks, one
+`mundivar fmt` lays a program out in this style: four-space blocks, one
 statement per line, single spaces around operators and after commas, a blank
 line around every top-level block, at most one blank line in a row, and a
 query written over several lines (or longer than 88 characters) one clause
@@ -298,10 +298,10 @@ definitions read (name, value, defining world, kind), effects, functions
 called, checks, data sources (path, FNV-1a hash, size, rows) and the evidence
 of tracked values it was derived from.
 
-`weltra run --evidence out.json` writes
-`{"weltra_evidence_version": 2, "seed": n, "source_fnv64": "…", "records": [...]}`.
+`mundivar run --evidence out.json` writes
+`{"mundivar_evidence_version": 2, "seed": n, "source_fnv64": "…", "records": [...]}`.
 `compare` records separate `recorded` dependencies from the `inferred` change
-summary. `weltra replay file.wlt out.json` re-runs with the recorded seed and
+summary. `mundivar replay file.mdv out.json` re-runs with the recorded seed and
 reports whether every evidence line is reproduced, and whether the source
 changed since.
 
@@ -376,7 +376,7 @@ to move inputs by a value named `variance`, write an expression such as
 Distributions are not an effect: their samples are a deterministic function
 of the program seed and source position.
 
-`weltra check` finds these failures before the program runs. For each
+`mundivar check` finds these failures before the program runs. For each
 world's own definitions it collects the effects they can reach, through
 named functions at any depth, and warns when the world (with its ancestors)
 does not grant them: W0601 predicts E0601 and W0602 predicts E0602. A
@@ -392,7 +392,7 @@ A function that declares its effects with `uses` is limited to them while it
 runs, including through the functions it calls: reaching another effect is
 E0604, reported for the innermost declaring function. `uses none` declares a
 pure function. Reading `now()` counts as `clock` even in a world with a fixed
-`asof` time. `print` and `show` are not limited. `weltra check` compares each
+`asof` time. `print` and `show` are not limited. `mundivar check` compares each
 declaration with the effects the body can reach (W0604, predicting E0604), so
 a declaration is a checked part of the function's signature, and a world's
 permission and a function's declaration are checked independently.
@@ -428,32 +428,32 @@ line with a caret, and a hint where one helps.
 | E0101–E0112 | parsing (unexpected token, unclosed bracket, chained comparison, nesting, duplicates, missing block, bad unit, `group by` without `select`, a result unit variable no parameter fixes, an unknown effect after `uses`) |
 | E0201–E0214 | values and operators (overflow, division by zero, types, units, uncertain conditions, distribution parameters) |
 | E0301–E0362 | names, worlds, calls, queries, `merge` conflicts |
-| E0399 | a listed builtin with no implementation: a bug in Weltra, not in the program |
+| E0399 | a listed builtin with no implementation: a bug in Mundivar, not in the program |
 | E0401–E0404 | contracts |
 | E0501–E0506 | attribution and sensitivity |
-| E0601–E0605 | effects (E0604: a function reaches an effect its `uses` list does not declare; E0605: the host running the program turned the effect off everywhere, as `weltra mcp` does for file access unless started with `--allow-read` or `--allow-write`) |
+| E0601–E0605 | effects (E0604: a function reaches an effect its `uses` list does not declare; E0605: the host running the program turned the effect off everywhere, as `mundivar mcp` does for file access unless started with `--allow-read` or `--allow-write`) |
 | E0701–E0708 | builtins and data |
 | E0215–E0217 | unit definitions, `as` / `in` conversions, declared units |
 | E0217 | an argument or result does not have its declared unit |
 | E0720–E0725 | publishing and loading worlds |
-| E0901, E0902 | `weltra fmt`: the result would not be the same program (the file is left unchanged); a multi-line function inside an expression |
-| W0301 | `weltra check`: a name never defined anywhere, or one that only worlds define read where no world is (at top level or in a function written there); predicts E0301 |
-| W0210, W0211, W0216, W0217 | `weltra check`: a unit mismatch that fails with E0210, E0211, E0216 or E0217 if that line runs in that world |
-| W0601 | `weltra check`: a world definition reaches an effect (`read_file`, `write_file`, `random`) that the world does not permit; predicts E0601 |
-| W0602 | `weltra check`: a world definition reaches `now()` in a world without `asof`; predicts E0602 |
-| W0604 | `weltra check`: a function's body reaches an effect its `uses` list does not declare; predicts E0604 |
-| W0203, W0204, W0205, W0206 | `weltra check`: a value whose type is certain used where it fails: a number, string, list or record as a condition or beside `and`, `or`, `not` (E0203; E0212 for an uncertain value or comparison, even one that holds in every sample), a number or bool looped over (E0204), arithmetic on a string, list, record or bool, or `==` between a distribution and one of these other than `+` joining two strings or two lists (E0205; a bool beside a distribution is accepted, since it then counts as 1 or 0), ordering anything but two numbers or two strings (E0206) |
-| W0207 | `weltra check`: a builtin given a kind of value it always refuses, such as `sqrt(4 usd)`, `sum(3)`, `sum(["a"])` or `round(normal(5, 1))`; predicts E0207 |
-| W0322, W0323, W0324 | `weltra check`: a field that a record written in the program does not have (E0322), a field of a number, string or bool (E0323), or indexing a value that cannot be indexed that way (E0324) |
-| W0313 | `weltra check`: an override (`x = …` or `do x = …` in a world derived from another) that changes the type or unit of the definition it replaces; a world-type rule, not a prediction of a runtime error |
-| W0321 | `weltra check`: a call to a named function or builtin with a number of arguments it cannot take; predicts E0321 |
-| W0219 | `weltra check`: a function with unit variables whose body works only for some units (a signature problem; it fails at run time only for the units that clash) |
-| W0311 | `weltra check`: a function compared across a world that lacks one of its parameters (E0311 at run time) |
-| W0312 | `weltra check`: a function, metric, bundle or plain value used where a world is expected |
+| E0901, E0902 | `mundivar fmt`: the result would not be the same program (the file is left unchanged); a multi-line function inside an expression |
+| W0301 | `mundivar check`: a name never defined anywhere, or one that only worlds define read where no world is (at top level or in a function written there); predicts E0301 |
+| W0210, W0211, W0216, W0217 | `mundivar check`: a unit mismatch that fails with E0210, E0211, E0216 or E0217 if that line runs in that world |
+| W0601 | `mundivar check`: a world definition reaches an effect (`read_file`, `write_file`, `random`) that the world does not permit; predicts E0601 |
+| W0602 | `mundivar check`: a world definition reaches `now()` in a world without `asof`; predicts E0602 |
+| W0604 | `mundivar check`: a function's body reaches an effect its `uses` list does not declare; predicts E0604 |
+| W0203, W0204, W0205, W0206 | `mundivar check`: a value whose type is certain used where it fails: a number, string, list or record as a condition or beside `and`, `or`, `not` (E0203; E0212 for an uncertain value or comparison, even one that holds in every sample), a number or bool looped over (E0204), arithmetic on a string, list, record or bool, or `==` between a distribution and one of these other than `+` joining two strings or two lists (E0205; a bool beside a distribution is accepted, since it then counts as 1 or 0), ordering anything but two numbers or two strings (E0206) |
+| W0207 | `mundivar check`: a builtin given a kind of value it always refuses, such as `sqrt(4 usd)`, `sum(3)`, `sum(["a"])` or `round(normal(5, 1))`; predicts E0207 |
+| W0322, W0323, W0324 | `mundivar check`: a field that a record written in the program does not have (E0322), a field of a number, string or bool (E0323), or indexing a value that cannot be indexed that way (E0324) |
+| W0313 | `mundivar check`: an override (`x = …` or `do x = …` in a world derived from another) that changes the type or unit of the definition it replaces; a world-type rule, not a prediction of a runtime error |
+| W0321 | `mundivar check`: a call to a named function or builtin with a number of arguments it cannot take; predicts E0321 |
+| W0219 | `mundivar check`: a function with unit variables whose body works only for some units (a signature problem; it fails at run time only for the units that clash) |
+| W0311 | `mundivar check`: a function compared across a world that lacks one of its parameters (E0311 at run time) |
+| W0312 | `mundivar check`: a function, metric, bundle or plain value used where a world is expected |
 
 ## 14. Static checks
 
-`weltra check file.wlt` parses a program and reports, without running it:
+`mundivar check file.mdv` parses a program and reports, without running it:
 undefined names (W0301), unknown or duplicate parent worlds (E0318, E0314),
 the compare and world-name warnings above, calls with the wrong number of
 arguments (W0321; names a function, parameter or local has redefined are
@@ -473,7 +473,7 @@ no tie; W0601 resolved by adding `allow fs_read` / `allow fs_write`, or
 finding; W0604 by adding the effect to the function's `uses` list
 (replacing `none`); W0313 by giving a plain number the unit of the
 definition it overrides. A fix changes what the program means, so it is a
-proposal: `weltra check --fix` applies every fix that does not overlap
+proposal: `mundivar check --fix` applies every fix that does not overlap
 another, checks again (up to four rounds), and writes the file.
 
 A world's type is the record of its definitions' types and units. A world
@@ -484,7 +484,7 @@ change between different units, and `do price = 12` replacing `10 usd`
 silently drops the unit from everything computed from it). Another unit of
 the same dimension (`3000 m` for `5 km`) keeps the type. New names are free.
 
-`weltra check --signatures` also prints each function's unit signature,
+`mundivar check --signatures` also prints each function's unit signature,
 inferred from its body: every parameter without a declared unit gets a unit
 variable, the equal units that `+`, `-`, comparisons and differing `return`
 values demand become equations, and the equations are solved over unit
@@ -500,7 +500,7 @@ inferred with type variables (TYPE_SYSTEM.md, "Static types"):
 `fn twice(f, x) = f(f(x))` gives `fn twice(f: fn(T) -> T, x: T) -> T`, and
 `fn add(x, y) = x + y` gives `fn add(x: T, y: T) -> T`, because `+` also
 joins strings and lists. A number is still shown by its unit. Hover in
-`weltra lsp` and `weltra doc` show the same signatures.
+`mundivar lsp` and `mundivar doc` show the same signatures.
 
 The unit check follows every world definition in every world that inherits
 it, through calls to named functions and top-level lambdas, one-line or
@@ -522,7 +522,7 @@ Parser nesting depth 32; at most 4,096 operators, calls, fields and indexes
 chained along one path through a statement (E0104, like nesting: a chain
 such as `1 + 1 + ... + 1` makes a tree as deep as it is long); call and
 evaluation depth 300; 10,000,000 steps,
-where a step is one loop iteration or one function call (E0331; `weltra run
+where a step is one loop iteration or one function call (E0331; `mundivar run
 --max-steps n` changes the limit, 0 removes it; a count, not a time, so a
 program stops at the same place on every machine); `range` at most
 10,000,000 items; exact attribution up to 12 factors, at most 63; 2,000
