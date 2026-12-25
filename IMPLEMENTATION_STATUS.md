@@ -55,10 +55,10 @@ reports no warnings; `cargo fmt` clean; no `unsafe` code.
 Platforms: the CI workflow passed on 1ca7df0 (run 51599972496, 2026-12-25):
 every test on Linux, macOS and Windows, every test with Rust 1.75, and the
 playground build. The release workflow
-ran once by hand on 7f2e275 (run 51601634116): all five archives were built and
-the Windows one runs. It showed that `weltra.exe` needed VCRUNTIME140.dll and
-that the archived README had dead links; the workflow was changed for both and
-has not been run since.
+passed when started by hand on a5303c7 (run 51695312714, nothing published):
+five archives, `weltra.exe` needs only DLLs that Windows includes, and it runs
+every example as expected. The step that drafts a release runs only on a tag
+and has not been run.
 
 ## Build
 
