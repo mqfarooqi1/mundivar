@@ -58,8 +58,8 @@ playground build. The release workflow
 passed when started by hand on a5303c7 (run 51695312714, nothing published):
 five archives, `mundivar.exe` needs only DLLs that Windows includes, and it runs
 every example as expected. The step that drafts a release runs only on a tag
-and has not been run. Both workflows last ran before the rename to Mundivar
-(ADR 0008).
+and has not been run. After the rename to Mundivar both
+workflows passed on d6a6b6d (CI run 51861013434, release run 51861016209).
 
 ## Build
 
