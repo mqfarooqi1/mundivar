@@ -447,6 +447,34 @@ TMview, which covers the EU, UK, US, Australia, WIPO and other offices):
 Whether WELLTRA or WULTRA is close enough to matter for a programming language
 is a legal judgement that this search does not make.
 
+### Candidates for a new name (2026-12-25)
+
+About fifty coined or rare words were screened: crates.io, PyPI, npm and
+GitHub account names, then address records for .com, .org, .dev and .io. The
+survivors were searched in TMview for similar live marks in classes 9 and 42.
+None has been adopted.
+
+| Name | From | Similar live marks in classes 9 and 42 |
+|---|---|---|
+| **Mundivar** (preferred) | Latin *mundi*, of the world, and *vary* | MUNDIAR (Brazil, class 9) |
+| Plurimund | Latin *plures* and *mundus*, many worlds | none found |
+| Leibnar | Leibniz, who wrote of possible worlds | none found |
+| Varldic | Swedish *värld*, world | none found |
+| Verdivar | Norwegian *verden*, world, and *vary* | none found; VERDIVA is common in other classes |
+
+Mundivar also has no US record (USPTO), no GitHub repository or account, no
+web page found under the name, and no registration for its .com, .org, .dev or
+.io domain (404 from each domain registry). In other classes the nearest marks
+are MUNDIVER, MUNDIVA and MUNDIVAC.
+
+Rejected: Altermund (ALTERMIND, class 42), Worldfork (GitHub projects on
+counterfactual worlds already use it, and WorldForge is a game project),
+Compossible (GitHub projects use it, and the .com is registered), Supposit
+(reads as "suppository"), Jahanor and Mondiff (weaker fit).
+
+GitHub's Linguist already assigns `.wlt` to another language; it lists no
+language for `.mdv`.
+
 These are searches, not a legal trademark clearance. Because another
 software product uses the name, a formal clearance search, at least in
 classes 9 and 42, is advisable before a public release.
