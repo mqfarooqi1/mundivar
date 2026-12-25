@@ -422,6 +422,31 @@ Checks repeated on 2026-12-20, before the 1.0 work:
   WELTRIXA (UK, class 21). The USPTO, EUIPO and WIPO databases were not
   searched directly.
 
+Trademark registers searched on 2026-12-25 (USPTO Trademark Search, and
+TMview, which covers the EU, UK, US, Australia, WIPO and other offices):
+
+- **No live mark spelled WELTRA was found in class 9 or 42.** Exact matches
+  are a live Indian mark in class 5 (2313703), an expired Hungarian one in
+  classes 35, 36 and 42 (M9201081), and WELTRA SENIOR LIVING, abandoned in the
+  US (78445132, class 35).
+- **WELLTRA is a live US registration in class 9** (serial 98257183,
+  registration 7750055, ABTEK GROUP INC), one letter away: "Downloadable
+  computer application software for mobile phones, namely, software for health
+  and wellness monitoring and vital signs measurement."
+- **WULTRA is registered in classes 9, 35, 42 and 45** by Wultra s.r.o., which
+  sells authentication and fraud-prevention software to banks: EU (017926644,
+  018282648), UK and WIPO (1485411, 1584384, 1685985, 1896770), among others.
+- Further away but live in class 9 or 42: VELTRA (Japan, Australia, Brazil),
+  WELTRAP (Argentina, class 42), WELTA (US and others), CELTRA (US, class 42).
+- WIPO's own Global Brand Database was not searched, because it asked for a
+  human check. Unregistered use, such as Weltra CRM, gives no register entry.
+- `weltra.ai` was registered by someone on 2026-11-27 and shows a parking
+  page; `weltra.org`, `weltra.dev`, `weltra.io`, `weltra.com` and `weltra.app`
+  still have no address record.
+
+Whether WELLTRA or WULTRA is close enough to matter for a programming language
+is a legal judgement that this search does not make.
+
 These are searches, not a legal trademark clearance. Because another
 software product uses the name, a formal clearance search, at least in
 classes 9 and 42, is advisable before a public release.
