@@ -1,5 +1,5 @@
 $ mundivar version
 --- stdout ---
-mundivar 1.0.0-rc.1
+mundivar 1.0.0-rc.2
 --- stderr ---
 --- exit 0 ---

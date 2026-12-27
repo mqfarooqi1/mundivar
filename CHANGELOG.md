@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased
+## 1.0.0-rc.2 — 2026-12-27
+
+Fixes from using rc.1 the way a newcomer would. Replace rc.1 with it: rc.1
+can give a false reason for a change in `compare` and can change data from CSV
+and JSON files without saying so. The language is the same.
 
 - Files that start with a byte order mark work, as some Windows programs save
   them: before, such a program did not run, and `load_csv` on a file saved by
