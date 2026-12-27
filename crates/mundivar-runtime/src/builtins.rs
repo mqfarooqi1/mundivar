@@ -828,7 +828,7 @@ pub fn call(it: &mut Interp, name: &'static str, args: Vec<Value>, span: Span) -
             arity(name, &args, 1, 1, span)?;
             let path = str_arg(name, &args[0], span)?.to_string();
             let text = read_text(it, &path, span)?;
-            let data = crate::json::parse(without_bom(&text))
+            let data = crate::json::parse_data(without_bom(&text))
                 .map_err(|m| err("E0708", format!("`{path}` is not valid JSON: {m}"), span))?;
             let rows = match &data {
                 crate::json::Json::Arr(xs) => Some(xs.len()),

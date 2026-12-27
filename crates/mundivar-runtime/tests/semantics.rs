@@ -1193,3 +1193,60 @@ fn a_start_keeps_the_unit_of_an_empty_sum() {
     assert_eq!(e.code, "E0210");
     assert!(e.hint.as_deref().unwrap_or("").contains("sum(xs, 0 usd)"), "{e:?}");
 }
+
+#[test]
+fn a_changed_definition_is_never_called_unused() {
+    let src =
+        "world a:\n    x = 2\n    p = x * 2\n    idle = 1\nworld b from a:\n    x = 5\n    p = x * 3\n    idle = 2\n";
+    let out = run(&format!("{src}compare p across a, b\n"));
+    assert!(
+        out.stdout.ends_with(
+            "Change: +11\n\nChanged definition:\n    p: x * 2 -> x * 3\n\nChanged input:\n    x: 2 -> 5\n\nChanged but not used by this result:\n    idle: 1 -> 2\n"
+        ),
+        "{}",
+        out.stdout
+    );
+    assert!(out.evidence.pretty().contains("\"changed_definition\""));
+    // an input compared directly
+    let out = ok(&format!("{src}compare x across a, b\n"));
+    assert!(out.contains("Changed definition:\n    x: 2 -> 5\n"), "{out}");
+    assert!(!out.contains("No input used"), "{out}");
+}
+
+#[test]
+fn small_changes_are_not_shown_as_zero() {
+    let src = "world a:\n    r = 0.00000001\nworld b from a:\n    r = 0.00000005\nfn f(r) = r * 2\n";
+    let out = ok(&format!(
+        "{src}compare f across a, b\nexplain f from a to b\nsensitivity f in a\n"
+    ));
+    for want in [
+        "Change: +0.00000008\n",
+        "0.00000002 -> 0.0000001 (+0.00000008)",
+        "r: +0.00000008 (alone: +0.00000008)",
+        "swing 0.000000004\n",
+    ] {
+        assert!(out.contains(want), "{want}: {out}");
+    }
+    // rounding error is still 0
+    let out = ok("world a:\n    x = 0.1 + 0.2\n    y = x\nworld b from a:\n    x = 0.3\ncompare y across a, b\n");
+    assert!(out.contains("Change: +0\n"), "{out}");
+    assert!(
+        out.contains("x: 0.3 -> 0.3 (they differ beyond the digits shown)"),
+        "{out}"
+    );
+}
+
+#[test]
+fn sensitivity_marks_an_input_that_is_zero() {
+    let out = ok("world a:\n    x = 0\n    y = 3\n    p = x + y\nsensitivity p in a\n");
+    assert!(out.contains("not tried: it is 0"), "{out}");
+    assert_eq!(out.matches("not tried").count(), 1, "{out}");
+}
+
+#[test]
+fn a_float_shows_its_whole_part() {
+    assert_eq!(
+        ok("show 12345678901234.5\nshow -9007199254740991.0\nshow 55.00000000000001\n"),
+        "12345678901235\n-9007199254740991\n55\n"
+    );
+}

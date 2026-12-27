@@ -80,7 +80,7 @@ yet (E0902).
 | Type | Examples | Notes |
 |---|---|---|
 | `int` | `3`, `-7` | 64-bit; overflow is an error (E0201) |
-| `float` | `0.5`, `12%` | IEEE-754 double; display rounds to 12 significant digits, computation does not |
+| `float` | `0.5`, `12%` | IEEE-754 double; display rounds to 12 significant digits but never rounds the whole part below 2^53; computation does not round |
 | `bool` | `true`, `false` | |
 | `none` | `none` | absence of a value |
 | `str` | `"north"`, `"p = {p}"` | immutable |
@@ -257,6 +257,8 @@ numbers broadcast; a comparison yields a probability (a boolean distribution).
   need uncertain numbers, not booleans (E0207). The result keeps `y`'s unit.
 - Display: `298100 ± 130000 [90%: 79400 … 523000]` — mean ± standard
   deviation and the 5th–95th percentile range, rounded for display only.
+- A change, attribution or swing smaller than 0.001 is shown with six
+  significant digits; one below 1e-12 of the values compared is shown as 0.
 - `compare` reports a change between uncertain results as mean ± sd and
   `P(increase)`. Attribution and sensitivity use means.
 
@@ -347,7 +349,8 @@ Contributions sum to the total change. JSON output carries
 
 `sensitivity t in w [by 10%]` moves each input that `t` read in `w` down and
 up by the fraction (default 10%), one at a time, in hypothetical child worlds,
-and lists the inputs by the swing of `t`. It shows no interactions. An input
+and lists the inputs by the swing of `t`. It shows no interactions, and an
+input that is 0 is marked as not tried, because a percentage of 0 is 0. An input
 drawn with a builtin (`normal(100, 10)`) counts as an input.
 
 `sensitivity t in w by variance` splits the variance of an uncertain `t`
@@ -424,8 +427,10 @@ with a different number of cells than the header, two columns with one name,
 an unclosed quote, and columns separated by semicolons or tabs are E0707.
 
 `load_json(path)` reads a JSON file: `null` is `none`, a number without a
-fraction or exponent is an `int` and any other number a `float`, arrays are
-lists and objects are records. A file that is not valid JSON is E0708.
+fraction or exponent is an `int` (beyond 64 bits it stays text) and any other
+number a `float`, arrays are lists and objects are records. A file that is not
+valid JSON, repeats a key in one object, or holds a number too large for a
+`float` is E0708.
 
 ## 13. Diagnostics
 

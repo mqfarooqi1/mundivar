@@ -11,6 +11,17 @@
   `NaN` and `inf` became numbers; they stay text. Files separated by semicolons
   or tabs are refused with advice, where they could load as one column. Quoted
   cells may hold line breaks, and errors give the line of the file.
+- **`compare` no longer says a changed definition was not used.** When the
+  compared name itself is defined differently in the two worlds, it is shown
+  as "Changed definition" (`changed_definition` in the evidence); it was
+  listed under "Changed but not used by this result". Values that differ only
+  beyond the digits shown say so.
+- Small changes are no longer shown as 0: `compare`, `explain` and
+  `sensitivity` rounded to six decimals, so a change from 1e-8 to 5e-8 read
+  "+0". `sensitivity` marks an input that is 0 as not tried.
+- `load_json` keeps integers beyond 64 bits as text instead of rounding them,
+  and refuses repeated keys and numbers too large for a float.
+- A large float shows its whole part: 12345678901234.5 read 12345678901200.
 - Messages say what to write instead of habits from other languages (`//`,
   `**`, `+=`, `&&`, `$100`, `1,000,000`, `'text'`, `def`, `let`, `else if`,
   `True`), suggest the closest name for a misspelled binding or parent world,

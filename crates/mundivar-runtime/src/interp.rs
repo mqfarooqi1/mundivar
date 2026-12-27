@@ -1687,7 +1687,10 @@ impl Interp {
                 if differs {
                     let kind = self.binding_kind(self.find_def(Some(*w), n), n);
                     let show = |v: &Option<Value>| v.as_ref().map(|x| x.repr()).unwrap_or_else(|| "(undefined)".into());
-                    let suffix = if kind == "derived" { " (derived)" } else { "" };
+                    let mut suffix = String::from(if kind == "derived" { " (derived)" } else { "" });
+                    if show(&a) == show(&b) {
+                        suffix.push_str(" (they differ beyond the digits shown)");
+                    }
                     changed.push(format!("    {n}: {} -> {}{suffix}", show(&a), show(&b)));
                     changed_json.push(Json::obj(vec![
                         ("name", Json::str(n)),
@@ -1697,8 +1700,21 @@ impl Interp {
                     ]));
                 }
             }
+            // The compared name's own definition may be what differs.
+            let own = match &target.kind {
+                ExprKind::Ident(t) if self.find_def(Some(base_w), t) != self.find_def(Some(*w), t) => {
+                    let (a, b) = (self.def_text(base_w, t), self.def_text(*w, t));
+                    (a != b).then(|| (t.clone(), a, b))
+                }
+                _ => None,
+            };
+            if let Some((n, a, b)) = &own {
+                text.push_str(&format!("\nChanged definition:\n    {n}: {a} -> {b}\n"));
+            }
             if changed.is_empty() {
-                text.push_str("\nNo input used by this result changed.\n");
+                if own.is_none() {
+                    text.push_str("\nNo input used by this result changed.\n");
+                }
             } else {
                 let title = if changed.len() == 1 {
                     "Changed input"
@@ -1713,7 +1729,10 @@ impl Interp {
             let mut unused = Vec::new();
             let mut unused_json = Vec::new();
             for n in all {
-                if names.contains(&n) || self.find_def(Some(base_w), &n) == self.find_def(Some(*w), &n) {
+                if names.contains(&n)
+                    || own.as_ref().is_some_and(|o| o.0 == n)
+                    || self.find_def(Some(base_w), &n) == self.find_def(Some(*w), &n)
+                {
                     continue;
                 }
                 let (a, b) = (self.def_text(base_w, &n), self.def_text(*w, &n));
@@ -1733,13 +1752,24 @@ impl Interp {
                     unused.join("\n")
                 ));
             }
-            change_json.push(Json::obj(vec![
+            let mut fields = vec![
                 ("from_world", Json::str(self.worlds[base_w].name())),
                 ("to_world", Json::str(self.worlds[*w].name())),
                 ("change", Json::str(&change)),
-                ("changed_inputs", Json::Arr(changed_json)),
-                ("changed_but_unused", Json::Arr(unused_json)),
-            ]));
+            ];
+            if let Some((n, a, b)) = &own {
+                fields.push((
+                    "changed_definition",
+                    Json::obj(vec![
+                        ("name", Json::str(n)),
+                        ("from", Json::str(a)),
+                        ("to", Json::str(b)),
+                    ]),
+                ));
+            }
+            fields.push(("changed_inputs", Json::Arr(changed_json)));
+            fields.push(("changed_but_unused", Json::Arr(unused_json)));
+            change_json.push(Json::obj(fields));
         }
         self.emit_block(&text)?;
         self.log(Json::obj(vec![
@@ -1999,11 +2029,12 @@ impl Interp {
         })?;
 
         let (aname, bname) = (self.worlds[a].name(), self.worlds[b].name());
+        let scale = before.abs().max(after.abs());
         let mut text = format!(
             "Change in {label} from {aname} to {bname}: {} -> {} ({})\n",
-            fmt_num(before),
-            fmt_num(after),
-            fmt_signed(after - before)
+            fmt_scaled(before, scale),
+            fmt_scaled(after, scale),
+            fmt_signed_scaled(after - before, scale)
         );
         let method_text = match &result.method {
             Method::Exact { evaluations } => format!(
@@ -2025,7 +2056,7 @@ impl Interp {
         let mut players_json = Vec::new();
         for i in order {
             let se = match &result.method {
-                Method::Sampled { std_err, .. } => format!(" ± {}", fmt_num(std_err[i])),
+                Method::Sampled { std_err, .. } => format!(" ± {}", fmt_scaled(std_err[i], scale)),
                 _ => String::new(),
             };
             let members: Vec<&str> = players[i].1.iter().map(|f| factors[*f].as_str()).collect();
@@ -2037,8 +2068,8 @@ impl Interp {
             text.push_str(&format!(
                 "    {}{member_note}: {}{se} (alone: {})\n",
                 players[i].0,
-                fmt_signed(result.shapley[i]),
-                fmt_signed(result.alone[i])
+                fmt_signed_scaled(result.shapley[i], scale),
+                fmt_signed_scaled(result.alone[i], scale)
             ));
             players_json.push(Json::obj(vec![
                 ("player", Json::str(&players[i].0)),
@@ -2055,7 +2086,7 @@ impl Interp {
         }
         text.push_str(&format!(
             "Interaction (total minus one-at-a-time effects): {}\n",
-            fmt_signed(result.interaction())
+            fmt_signed_scaled(result.interaction(), scale)
         ));
         text.push_str(
             "Note: this attributes a computed change to changed definitions in the program.\n      It is not an estimate of real-world causal effects.\n",
@@ -2138,6 +2169,8 @@ impl Interp {
             }
         }
         let mut rows: Vec<(String, f64, f64)> = Vec::new();
+        // a percentage of 0 is 0, so these were not really tried
+        let mut unmoved: Vec<String> = Vec::new();
         for n in &inputs {
             let v = match self.world_value(w, n, span)? {
                 Some(v) if numeric::summary(&v).is_some() => v,
@@ -2153,6 +2186,9 @@ impl Interp {
                 let (r, _) = self.eval_target(target, h, span)?;
                 ends[k] = numeric::summary(&r).unwrap_or(f64::NAN);
             }
+            if numeric::summary(&v) == Some(0.0) {
+                unmoved.push(n.clone());
+            }
             rows.push((n.clone(), ends[0], ends[1]));
         }
         rows.sort_by(|x, y| {
@@ -2163,18 +2199,24 @@ impl Interp {
                 .then_with(|| x.0.cmp(&y.0))
         });
         let pct = fmt_float(numeric::sig(delta * 100.0, 6));
+        let scale = rows.iter().fold(base.abs(), |m, r| m.max(r.1.abs()).max(r.2.abs()));
         let mut text = format!(
             "Sensitivity of {label} in {wname} (each input moved -{pct}% and +{pct}%, one at a time)\nBase: {}\n",
-            fmt_num(numeric::sig(base, 6))
+            fmt_scaled(numeric::sig(base, 6), scale)
         );
         let width = rows.iter().map(|r| r.0.len()).max().unwrap_or(0);
         let mut rows_json = Vec::new();
         for (n, lo, hi) in &rows {
             text.push_str(&format!(
-                "    {n:<width$}  {} .. {}   swing {}\n",
-                fmt_num(numeric::sig(*lo, 6)),
-                fmt_num(numeric::sig(*hi, 6)),
-                fmt_num(numeric::sig((hi - lo).abs(), 6))
+                "    {n:<width$}  {} .. {}   swing {}{}\n",
+                fmt_scaled(numeric::sig(*lo, 6), scale),
+                fmt_scaled(numeric::sig(*hi, 6), scale),
+                fmt_scaled(numeric::sig((hi - lo).abs(), 6), scale),
+                if unmoved.contains(n) {
+                    "  (not tried: it is 0, and a percentage of 0 is 0)"
+                } else {
+                    ""
+                }
             ));
             rows_json.push(Json::obj(vec![
                 ("input", Json::str(n)),
@@ -2707,7 +2749,10 @@ fn describe_change(a: &Value, b: &Value) -> String {
             Some(d) => d.to_string(),
             None => fmt_signed(*y as f64 - *x as f64),
         },
-        _ if a.is_numeric() && b.is_numeric() => fmt_signed(b.as_f64().unwrap() - a.as_f64().unwrap()),
+        _ if a.is_numeric() && b.is_numeric() => {
+            let (x, y) = (a.as_f64().unwrap(), b.as_f64().unwrap());
+            fmt_signed_scaled(y - x, x.abs().max(y.abs()))
+        }
         _ if a.equals(b) => "unchanged".into(),
         _ => format!("{} -> {}", a.repr(), b.repr()),
     }

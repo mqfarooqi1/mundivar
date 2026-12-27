@@ -70,7 +70,8 @@ changes. **(tested)**
 `Δ(A, B, t)` is the set of names `x` that the evaluation of `t` read in `A` or in
 `B` (recorded dependencies, not static analysis) such that `⟦x⟧A ≠ ⟦x⟧B`.
 Names that differ but were not read are reported separately as "changed but
-not used". Because dependencies are recorded dynamically, a name read only on a
+not used". When `t` is itself a name whose definition differs between `A` and
+`B`, that is reported on its own, as the "changed definition". Because dependencies are recorded dynamically, a name read only on a
 branch not taken in either world is not reported.
 
 ## 6. Identity

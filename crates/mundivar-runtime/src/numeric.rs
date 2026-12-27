@@ -12,7 +12,7 @@
 //!   then reflects the change, not sampling noise.
 
 use crate::interp::{err, fail, fail_hint, R};
-use crate::value::{fmt_float, fmt_signed, Dist, Quantity, Value};
+use crate::value::{fmt_float, fmt_signed_scaled, Dist, Quantity, Value};
 use mundivar_syntax::ast::{unit_text, BinOp, Unit};
 use mundivar_syntax::Span;
 use std::collections::HashMap;
@@ -364,6 +364,8 @@ pub fn describe_change(a: &Value, b: &Value) -> Option<String> {
     };
     let d = binop(BinOp::Sub, b, a, span).ok()?;
     let (mag, unit) = split(&d);
+    let size = |v: &Value| summary(v).unwrap_or(0.0).abs();
+    let scale = size(a).max(size(b));
     let u = if unit.is_empty() {
         String::new()
     } else {
@@ -374,12 +376,12 @@ pub fn describe_change(a: &Value, b: &Value) -> Option<String> {
             let p = dd.xs.iter().filter(|x| **x > 0.0).count() as f64 / dd.xs.len().max(1) as f64;
             format!(
                 "{}{u} ± {} (P(increase) = {})",
-                fmt_signed(sig(mean(&dd.xs), 4)),
+                fmt_signed_scaled(sig(mean(&dd.xs), 4), scale),
                 fmt_float(sig(sd(&dd.xs), 2)),
                 fmt_float(sig(p, 3))
             )
         }
-        other => format!("{}{u}", fmt_signed(other.as_f64()?)),
+        other => format!("{}{u}", fmt_signed_scaled(other.as_f64()?, scale)),
     })
 }
 

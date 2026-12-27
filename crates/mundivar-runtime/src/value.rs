@@ -240,10 +240,14 @@ impl Value {
 
 /// Display text for a float. Values are rounded to 12 significant digits
 /// for display only (so `55.00000000000001` shows as `55`); computation and
-/// equality always use the exact binary value.
+/// equality always use the exact binary value. The whole part is never
+/// rounded while a float can hold it exactly (below 2^53).
 pub fn fmt_float(f: f64) -> String {
     if !f.is_finite() || f == 0.0 {
         return format!("{f}");
+    }
+    if (1e12..9_007_199_254_740_992.0).contains(&f.abs()) {
+        return format!("{}", f.round());
     }
     let rounded: f64 = format!("{f:.11e}").parse().unwrap_or(f);
     format!("{rounded}")
@@ -263,8 +267,28 @@ pub fn fmt_num(x: f64) -> String {
     s.trim_end_matches('0').trim_end_matches('.').to_string()
 }
 
+/// `fmt_num` for a number that belongs with others of size `scale`: a small
+/// one keeps six significant digits instead of six decimals, and one that is
+/// only rounding error at that scale is 0.
+pub fn fmt_scaled(x: f64, scale: f64) -> String {
+    if x.abs() <= scale.abs() * 1e-12 {
+        "0".into()
+    } else if x.abs() < 1e-3 {
+        fmt_float(crate::numeric::sig(x, 6))
+    } else {
+        fmt_num(x)
+    }
+}
+
 pub fn fmt_signed(x: f64) -> String {
-    let s = fmt_num(x);
+    signed(fmt_num(x))
+}
+
+pub fn fmt_signed_scaled(x: f64, scale: f64) -> String {
+    signed(fmt_scaled(x, scale))
+}
+
+fn signed(s: String) -> String {
     if s.starts_with('-') {
         s
     } else {

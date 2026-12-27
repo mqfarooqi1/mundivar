@@ -163,7 +163,19 @@ fn write_str(s: &str, out: &mut String) {
 /// Parse a JSON document. Numbers without a fraction or exponent that fit
 /// in an `i64` become `Json::Int`; all others `Json::Num`.
 pub fn parse(text: &str) -> Result<Json, String> {
+    parse_with(text, false)
+}
+
+/// Parse someone's data, where nothing may change unseen: an integer beyond
+/// 64 bits becomes its text, and a repeated key or a number too large for a
+/// float is an error.
+pub fn parse_data(text: &str) -> Result<Json, String> {
+    parse_with(text, true)
+}
+
+fn parse_with(text: &str, data: bool) -> Result<Json, String> {
     let mut p = JsonParser {
+        data,
         s: text.as_bytes(),
         i: 0,
         depth: 0,
@@ -178,6 +190,7 @@ pub fn parse(text: &str) -> Result<Json, String> {
 }
 
 struct JsonParser<'a> {
+    data: bool,
     s: &'a [u8],
     i: usize,
     depth: usize,
@@ -244,6 +257,7 @@ impl JsonParser<'_> {
             Some(b'{') => {
                 self.i += 1;
                 let mut fields = Vec::new();
+                let mut keys = std::collections::HashSet::new();
                 if !self.eat(b'}') {
                     loop {
                         self.ws();
@@ -251,6 +265,9 @@ impl JsonParser<'_> {
                             return self.err("expected a key");
                         }
                         let k = self.string()?;
+                        if self.data && !keys.insert(k.clone()) {
+                            return self.err(&format!("the key `{k}` appears twice in one object, before the value"));
+                        }
                         if !self.eat(b':') {
                             return self.err("expected `:`");
                         }
@@ -288,6 +305,13 @@ impl JsonParser<'_> {
             if let Ok(v) = t.parse::<i64>() {
                 return Ok(Json::Int(v));
             }
+            let digits = t.strip_prefix('-').unwrap_or(t);
+            if self.data && !digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit()) {
+                return Ok(Json::Str(t.to_string()));
+            }
+        }
+        if self.data && t.parse::<f64>().is_ok_and(|x| x.is_infinite()) {
+            return Err(format!("the number `{t}` at byte {start} is too large"));
         }
         t.parse::<f64>()
             .map(Json::Num)
@@ -352,6 +376,18 @@ impl JsonParser<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn data_never_changes_unseen() {
+        let big = "12345678901234567890";
+        assert!(parse_data(big).unwrap() == Json::Str(big.into()));
+        assert!(parse_data("-7").unwrap() == Json::Int(-7));
+        assert!(parse_data("{\"a\": 1, \"b\": {\"a\": 2}}").is_ok());
+        for bad in ["{\"a\": 1, \"a\": 2}", "[1e999]", "[-1e999]"] {
+            assert!(parse_data(bad).is_err(), "{bad}");
+            assert!(parse(bad).is_ok(), "{bad}");
+        }
+    }
 
     #[test]
     fn parse_round_trips_the_printer() {
