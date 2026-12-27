@@ -146,6 +146,7 @@ fn newcomer_mistakes_get_advice() {
             "world base:\n    x = 1\nworld b from bsae:\n    x = 2\n",
             "did you mean `base`",
         ),
+        ("column", "rows = [{qty: 1}]\nshow sum(rows)\n", "r => r.qty"),
         ("world_name", "world a:\n    x = 1\nshow x\n", "write `a.x`"),
     ] {
         let file = scratch(&format!("habit_{name}.mdv"));

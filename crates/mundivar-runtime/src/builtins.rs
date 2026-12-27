@@ -21,7 +21,7 @@ use crate::interp::{err, fail, fail_hint, Interp, Unwind, R};
 use crate::numeric;
 use crate::value::Value;
 use mundivar_syntax::Span;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 
 pub const BUILTINS: &[&str] = &[
@@ -201,11 +201,18 @@ fn arity(name: &str, args: &[Value], min: usize, max: usize, span: Span) -> R<()
 fn list_arg<'a>(name: &str, v: &'a Value, span: Span) -> R<&'a Rc<Vec<Value>>> {
     match v.plain() {
         Value::List(xs) => Ok(xs),
-        other => fail(
-            "E0207",
-            format!("`{name}` needs a list, found a {}", other.type_name()),
-            span,
-        ),
+        other => {
+            let d = err(
+                "E0207",
+                format!("`{name}` needs a list, found a {}", other.type_name()),
+                span,
+            );
+            Err(if matches!(name, "sum" | "mean") {
+                hinted(d, COLUMN_HINT)
+            } else {
+                d
+            })
+        }
     }
 }
 
@@ -228,6 +235,15 @@ fn num_arg(name: &str, v: &Value, span: Span) -> R<f64> {
             span,
         )
     })
+}
+
+const COLUMN_HINT: &str = "to use one field of a list of records, write e.g. `sum(map(rows, r => r.qty))`";
+
+fn hinted(e: Unwind, hint: &str) -> Unwind {
+    match e {
+        Unwind::Err(d) => Unwind::Err(d.with_hint(hint)),
+        other => other,
+    }
 }
 
 fn sum_values(xs: &[Value], span: Span) -> R<Value> {
@@ -262,9 +278,10 @@ fn sum_values(xs: &[Value], span: Span) -> R<Value> {
                 )
             }
             other => {
-                return fail(
+                return fail_hint(
                     "E0207",
                     format!("`sum` needs numbers, found a {}", other.type_name()),
+                    COLUMN_HINT,
                     span,
                 )
             }
@@ -329,7 +346,14 @@ fn fnv_hex(bytes: &[u8]) -> String {
 
 pub(crate) fn read_text(it: &mut Interp, path: &str, span: Span) -> R<String> {
     effect(it, "fs_read", span)?;
-    std::fs::read_to_string(path).map_err(|e| err("E0701", format!("cannot read `{path}`: {e}"), span))
+    std::fs::read_to_string(path).map_err(|e| {
+        let d = mundivar_syntax::Diagnostic::error("E0701", format!("cannot read `{path}`: {e}"), Some(span));
+        Unwind::Err(if e.kind() == std::io::ErrorKind::InvalidData {
+            d.with_hint("save the file as UTF-8; in Excel, choose \"CSV UTF-8\"")
+        } else {
+            d
+        })
+    })
 }
 
 /// `text` without the byte order mark some Windows programs, Excel among
@@ -353,54 +377,112 @@ pub(crate) fn record_source(it: &mut Interp, path: &str, text: &str, rows: Optio
 }
 
 /// Split one CSV line, honouring double quotes and `""` escapes.
-fn split_csv(line: &str) -> Vec<String> {
+/// The records of a CSV file, each with the line it starts on. A quoted
+/// field may hold commas, doubled quotes and line breaks. Blank lines are
+/// skipped.
+fn csv_records(text: &str) -> Result<Vec<(usize, Vec<String>)>, String> {
     let mut out = Vec::new();
+    let mut fields: Vec<String> = Vec::new();
     let mut cur = String::new();
-    let mut quoted = false;
-    let mut chars = line.chars().peekable();
-    while let Some(c) = chars.next() {
-        match c {
-            '"' if quoted && chars.peek() == Some(&'"') => {
-                cur.push('"');
-                chars.next();
+    let mut opened: Option<usize> = None;
+    let (mut line, mut start) = (1, 1);
+    let mut chars = text.chars().peekable();
+    loop {
+        let c = chars.next();
+        if let (Some(_), Some(ch)) = (opened, c) {
+            match ch {
+                '"' if chars.peek() == Some(&'"') => {
+                    cur.push('"');
+                    chars.next();
+                }
+                '"' => opened = None,
+                '\r' if chars.peek() == Some(&'\n') => {}
+                _ => {
+                    line += usize::from(ch == '\n');
+                    cur.push(ch);
+                }
             }
-            '"' => quoted = !quoted,
-            ',' if !quoted => out.push(std::mem::take(&mut cur)),
-            c => cur.push(c),
+            continue;
+        }
+        match c {
+            // a quote opens a quoted field only at the start of the field
+            Some('"') if cur.trim().is_empty() => {
+                cur.clear();
+                opened = Some(line);
+            }
+            Some(',') => fields.push(std::mem::take(&mut cur)),
+            Some('\r') if chars.peek() == Some(&'\n') => {}
+            Some('\n') | None => {
+                if let Some(at) = opened {
+                    return Err(format!("the quote opened on line {at} is never closed"));
+                }
+                if !fields.is_empty() || !cur.trim().is_empty() {
+                    fields.push(std::mem::take(&mut cur));
+                    out.push((start, std::mem::take(&mut fields)));
+                }
+                cur.clear();
+                if c.is_none() {
+                    return Ok(out);
+                }
+                line += 1;
+                start = line;
+            }
+            Some(ch) => cur.push(ch),
         }
     }
-    out.push(cur);
-    out
 }
 
+/// A cell as a value. A number is read only when that keeps what was
+/// written: `02139` and an integer beyond 64 bits stay text, as codes and
+/// identifiers must, and so do `NaN` and `inf`.
 fn csv_value(s: &str) -> Value {
     let t = s.trim();
+    let digits = t.strip_prefix(['-', '+']).unwrap_or(t);
+    let numeric = digits.starts_with(|c: char| c.is_ascii_digit() || c == '.');
+    let leading_zero = digits.len() > 1 && digits.starts_with('0') && digits.as_bytes()[1].is_ascii_digit();
     if t.is_empty() {
-        Value::None
-    } else if let Ok(i) = t.parse::<i64>() {
-        Value::Int(i)
-    } else if let Ok(f) = t.parse::<f64>() {
-        Value::Float(f)
-    } else if t == "true" || t == "false" {
-        Value::Bool(t == "true")
-    } else {
-        Value::str(t)
+        return Value::None;
     }
+    if t == "true" || t == "false" {
+        return Value::Bool(t == "true");
+    }
+    if numeric && !leading_zero {
+        if let Ok(i) = t.parse::<i64>() {
+            return Value::Int(i);
+        }
+        if !digits.bytes().all(|b| b.is_ascii_digit()) {
+            if let Some(f) = t.parse::<f64>().ok().filter(|f| f.is_finite()) {
+                return Value::Float(f);
+            }
+        }
+    }
+    Value::str(t)
 }
 
 pub fn parse_csv(text: &str) -> Result<Vec<Value>, String> {
-    let mut lines = text.lines().filter(|l| !l.trim().is_empty());
-    let header: Vec<String> = match lines.next() {
-        Some(h) => split_csv(h).into_iter().map(|s| s.trim().to_string()).collect(),
+    let mut records = csv_records(text)?.into_iter();
+    let header: Vec<String> = match records.next() {
+        Some((_, h)) => h.into_iter().map(|s| s.trim().to_string()).collect(),
         None => return Ok(Vec::new()),
     };
+    if let [only] = header.as_slice() {
+        for (sep, name) in [(';', "semicolons"), ('\t', "tabs")] {
+            if only.contains(sep) {
+                return Err(format!(
+                    "its columns are separated by {name}; save it with commas, and `.` in decimal numbers"
+                ));
+            }
+        }
+    }
+    let mut seen = BTreeSet::new();
+    if let Some(twice) = header.iter().find(|h| !h.is_empty() && !seen.insert(h.as_str())) {
+        return Err(format!("two columns are named `{twice}`; rename one of them"));
+    }
     let mut rows = Vec::new();
-    for (i, line) in lines.enumerate() {
-        let fields = split_csv(line);
+    for (line, fields) in records {
         if fields.len() != header.len() {
             return Err(format!(
-                "row {} has {} fields but the header has {}",
-                i + 1,
+                "line {line} has {} fields but the header has {}",
                 fields.len(),
                 header.len()
             ));
@@ -1050,6 +1132,61 @@ mod tests {
         assert_eq!(rows[0].repr(), "{amount: 12, name: \"Smith, J\", ok: true}");
         assert_eq!(rows[1].repr(), "{amount: 3.5, name: \"Lee\", ok: none}");
         assert!(parse_csv("a,b\n1\n").is_err());
+    }
+
+    #[test]
+    fn csv_cells_keep_what_was_written() {
+        let one = |cell: &str| {
+            let rows = parse_csv(&format!("v\n{cell}\n")).unwrap();
+            match rows[0].plain() {
+                Value::Record(r) => format!("{} {}", r["v"].type_name(), r["v"].display()),
+                _ => unreachable!(),
+            }
+        };
+        for text in [
+            "02139",
+            "007",
+            "99999999999999999999",
+            "NaN",
+            "inf",
+            "-inf",
+            "$12",
+            "1e999",
+        ] {
+            assert_eq!(one(text), format!("string {text}"));
+        }
+        for (text, want) in [
+            ("0", "int 0"),
+            ("-3", "int -3"),
+            ("+4", "int 4"),
+            ("0.5", "float 0.5"),
+            (".5", "float 0.5"),
+            ("1e3", "float 1000"),
+        ] {
+            assert_eq!(one(text), want);
+        }
+    }
+
+    #[test]
+    fn csv_quoted_fields_and_refusals() {
+        let shown = |t: &str| Value::list(parse_csv(t).unwrap()).display();
+        assert_eq!(
+            shown("a,b\r\n\"one\r\ntwo\",1\r\n\r\n\"x \"\"y\"\"\",2\r\n"),
+            "[{a: \"one\\ntwo\", b: 1}, {a: \"x \\\"y\\\"\", b: 2}]"
+        );
+        assert_eq!(shown("a,b\n5\" pipe,1"), "[{a: \"5\\\" pipe\", b: 1}]");
+        for (text, want) in [
+            ("a,b\n1,2\n\"x\ny\",2\n3\n", "line 5 has 1 fields"),
+            ("a,b\n1,2\n\"x,1\ny,2\n", "opened on line 3"),
+            ("x,x\n1,2\n", "two columns are named `x`"),
+            ("a;b\n1;2\n", "semicolons"),
+            ("a\tb\n1\t2\n", "tabs"),
+        ] {
+            let Err(e) = parse_csv(text) else {
+                panic!("{text:?} was read")
+            };
+            assert!(e.contains(want), "{text:?}: {e}");
+        }
     }
 
     #[test]

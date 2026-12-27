@@ -414,6 +414,15 @@ has no unit to give. `sum(xs, start)` adds the values to `start`, a number,
 quantity or distribution, so `sum(xs, 0 usd)` is in `usd` whatever `xs`
 holds.
 
+`load_csv(path)` reads a file of comma-separated values as a list of records,
+one per line after the header. Spaces around a cell are dropped, an empty
+cell is `none`, and `true` and `false` are booleans. A cell is a number only
+when that keeps what was written: `02139` and an integer beyond 64 bits stay
+strings, and so do `NaN`, `inf`, `$5` and `1,200`. A cell in double quotes may
+hold commas, doubled quotes and line breaks. Blank lines are skipped. A row
+with a different number of cells than the header, two columns with one name,
+an unclosed quote, and columns separated by semicolons or tabs are E0707.
+
 `load_json(path)` reads a JSON file: `null` is `none`, a number without a
 fraction or exponent is an `int` and any other number a `float`, arrays are
 lists and objects are records. A file that is not valid JSON is E0708.

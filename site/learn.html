@@ -435,7 +435,8 @@ show by_region
 <pre class="out">[{region: "north", revenue: 480}, {region: "south", revenue: 375}]
 [{region: "north", total: 70}, {region: "south", total: 25}, {region: "east", total: 10}]
 </pre>
-  <p>Data from files comes in with <code>load_csv("file.csv")</code>, a list of records, or
+  <p>Data from files comes in with <code>load_csv("file.csv")</code>, a list of records (codes
+  such as <code>02139</code> stay text), or
   <code>load_json("file.json")</code>, whose objects become records and arrays lists. A world
   that reads a file says so with <code>allow fs_read</code>. A query can be a world
   definition, and is then re-run in each world.</p>

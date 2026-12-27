@@ -5,6 +5,12 @@
 - Files that start with a byte order mark work, as some Windows programs save
   them: before, such a program did not run, and `load_csv` on a file saved by
   Excel as "CSV UTF-8" added an invisible character to the first column's name.
+- **`load_csv` no longer changes data silently.** Of two columns with one name,
+  one was dropped; that is now an error. Codes such as `02139` lost their
+  leading zero and integers beyond 64 bits were rounded; both now stay text.
+  `NaN` and `inf` became numbers; they stay text. Files separated by semicolons
+  or tabs are refused with advice, where they could load as one column. Quoted
+  cells may hold line breaks, and errors give the line of the file.
 - Messages say what to write instead of habits from other languages (`//`,
   `**`, `+=`, `&&`, `$100`, `1,000,000`, `'text'`, `def`, `let`, `else if`,
   `True`), suggest the closest name for a misspelled binding or parent world,
