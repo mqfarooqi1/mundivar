@@ -3,7 +3,7 @@
 Last updated: 2026-12-16. This file is the hand-off point between development
 sessions: read it first.
 
-## Working and tested (1.0.0-rc.2)
+## Working and tested (1.0.0-rc.3)
 
 | Area | State | Tests |
 |---|---|---|

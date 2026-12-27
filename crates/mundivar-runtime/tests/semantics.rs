@@ -984,7 +984,9 @@ fn a_long_chain_of_worlds_is_checked_in_reasonable_time() {
     long.push_str("world bad from w1999:\n    x = 2 eur\n");
     let t = std::time::Instant::now();
     let found = mundivar_runtime::check::check(&mundivar_syntax::parse(&long).unwrap());
-    assert!(t.elapsed().as_secs() < 30, "{:?}", t.elapsed());
+    // about 20 s in a debug build, more on a busy machine; the cubic version
+    // took 16 s for 1,600 worlds even in a release build
+    assert!(t.elapsed().as_secs() < 60, "{:?}", t.elapsed());
     // the override in `bad` still reaches the definitions that read `x`
     let codes: Vec<&str> = found.iter().map(|d| d.code).collect();
     assert!(codes.contains(&"W0210"), "{codes:?}");

@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## 1.0.0-rc.3 — 2026-12-28
+
+Replace rc.1 and rc.2 with it: both can print a wrong value. The language is
+the same.
 
 - **A world could be given its parent's result by mistake.** With `k = 3` at
   the top level, `p = k * 2` in `a`, and a child `b` that sets `k = 5`,
