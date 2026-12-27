@@ -1400,3 +1400,34 @@ fn a_failed_equality_of_close_numbers_says_why() {
     let e = run("x = 4\nverify x == 3\n").error.unwrap();
     assert!(!e.hint.unwrap().contains("tolerance"));
 }
+
+#[test]
+fn sensitivity_counts_top_level_inputs() {
+    let src = "rate = 5 +- 2\nbase = 10\nworld a:\n    x = 1 +- 0.1\n    y = x + rate + base\n";
+    let out = ok(&format!("{src}sensitivity y in a by variance\n"));
+    let s = shares(&out);
+    assert_eq!(s[0].0, "rate", "{out}");
+    assert!(s[0].1 > 0.95 && s.len() == 2, "{out}");
+    let out = ok(&format!("{src}sensitivity y in a\nshow base\n"));
+    let order: Vec<&str> = out
+        .lines()
+        .filter(|l| l.contains("swing"))
+        .map(|l| l.split_whitespace().next().unwrap())
+        .collect();
+    assert_eq!(order, ["base", "rate", "x"], "{out}");
+    // moving it in a hypothetical world leaves the top-level value alone
+    assert!(out.ends_with("10\n"), "{out}");
+    // a world's own definition wins over the top-level one
+    let out = ok("k = 3\nworld a:\n    k = 4\n    p = k * 2\nsensitivity p in a\n");
+    assert_eq!(out.matches("swing").count(), 1, "{out}");
+    assert!(out.contains("7.2 .. 8.8"), "{out}");
+    let out = ok("k = 3\nfn f(x) = x + k\nworld a:\n    p = f(1 + 1)\nsensitivity p in a\n");
+    assert!(out.contains("inside functions are not listed"), "{out}");
+    // a definition that builds only on its own earlier value is an input
+    let out = ok("k = 3\nworld a:\n    k = k * 2\n    p = k + 1\nworld b from a:\n    n = 5\n    k = k + n\nsensitivity p in a\nsensitivity p in b\n");
+    assert!(out.contains("k  6.4 .. 7.6"), "{out}");
+    assert!(
+        out.contains("n  11.5 .. 12.5") && out.contains("this definition is built on: k"),
+        "{out}"
+    );
+}

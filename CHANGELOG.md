@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **`sensitivity` counts top-level values.** An input set at the top level and
+  read by a world was left out without a word, in both forms: with
+  `rate = 5 +- 2` at the top level, `by variance` gave its share as "inputs
+  acting together". It is now moved and ranked like the world's own inputs.
+
 ## 1.0.0-rc.3 — 2026-12-28
 
 Replace rc.1 and rc.2 with it: both can print a wrong value. The language is

@@ -355,7 +355,11 @@ Contributions sum to the total change. JSON output carries
 up by the fraction (default 10%), one at a time, in hypothetical child worlds,
 and lists the inputs by the swing of `t`. It shows no interactions, and an
 input that is 0 is marked as not tried, because a percentage of 0 is 0. An input
-drawn with a builtin (`normal(100, 10)`) counts as an input.
+drawn with a builtin (`normal(100, 10)`) counts as an input, and so does a
+top-level value that the world's definitions read; it is moved for `w` only.
+Top-level values that only a function's body reads are not listed. A definition
+that builds only on its own earlier value (`price = price * 1.1`) is an input;
+one that also reads other names is named as not moved.
 
 `sensitivity t in w by variance` splits the variance of an uncertain `t`
 between the uncertain inputs it reads: for each, the share that input explains

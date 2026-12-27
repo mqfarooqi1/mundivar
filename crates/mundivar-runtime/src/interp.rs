@@ -2267,6 +2267,47 @@ impl Interp {
         Ok(())
     }
 
+    /// Top-level names that a result read through world `w`, which does not
+    /// define them. They are inputs of the result like the world's own; a
+    /// child world that defines one changes it for that world only.
+    fn top_level_reads(&self, rec: &Recorder, w: usize) -> Vec<String> {
+        let vars = self.globals.vars.borrow();
+        let mut names: Vec<String> = Vec::new();
+        for (mw, _, n) in &rec.missed {
+            if *mw == w && vars.contains_key(n) && self.find_def(Some(w), n).is_none() && !names.contains(n) {
+                names.push(n.clone());
+            }
+        }
+        names
+    }
+
+    /// What the definition of `name` in `w` reads: `(own, others)`, whether it
+    /// builds on its own earlier value, and whether it, or a definition it
+    /// builds on that way, reads any other name.
+    fn reads_itself_or_others(&self, w: usize, name: &str) -> (bool, bool) {
+        let (mut own, mut others) = (false, false);
+        for link in self.definition_chain(w, name) {
+            if let Binding::Def(e) = &link {
+                let mut ids = Vec::new();
+                free_idents(e, &mut ids);
+                for n in ids {
+                    if n == name {
+                        own = true;
+                    } else if crate::builtins::lookup(&n).is_none() || self.find_def(Some(w), &n).is_some() {
+                        others = true;
+                    }
+                }
+            }
+        }
+        (own, others)
+    }
+
+    /// `name` as world `w` sees it: its own value, or the top-level one.
+    fn seen_value(&mut self, w: usize, name: &str, span: Span) -> R<Option<Value>> {
+        let own = self.world_value(w, name, span)?;
+        Ok(own.or_else(|| self.globals.vars.borrow().get(name).cloned()))
+    }
+
     /// One-at-a-time sensitivity: move each input the target reads by ±δ in
     /// a hypothetical child of `world` and report the target's range.
     fn sensitivity(&mut self, target: &Expr, world: &Expr, by: Option<&Expr>, span: Span, env: &Env) -> R<()> {
@@ -2300,21 +2341,32 @@ impl Interp {
             )
         })?;
         let mut inputs: Vec<String> = Vec::new();
+        // definitions that change their own earlier value and read more
+        let mut built_on: Vec<String> = Vec::new();
         for d in rec.deps.iter() {
             let is_target = matches!(&target.kind, ExprKind::Ident(t) if *t == d.name);
             if d.name.starts_with('@') || is_target || inputs.contains(&d.name) {
                 continue;
             }
-            let kind = self.binding_kind(self.find_def(Some(w), &d.name), &d.name);
-            if kind == "input" || kind == "intervention" {
-                inputs.push(d.name.clone());
+            if d.world != w || self.find_def(Some(w), &d.name).is_none() {
+                continue;
+            }
+            match self.reads_itself_or_others(w, &d.name) {
+                (_, false) => inputs.push(d.name.clone()),
+                (true, true) if !built_on.contains(&d.name) => built_on.push(d.name.clone()),
+                _ => {}
+            }
+        }
+        for n in self.top_level_reads(&rec, w) {
+            if !inputs.contains(&n) {
+                inputs.push(n);
             }
         }
         let mut rows: Vec<(String, f64, f64)> = Vec::new();
         // a percentage of 0 is 0, so these were not really tried
         let mut unmoved: Vec<String> = Vec::new();
         for n in &inputs {
-            let v = match self.world_value(w, n, span)? {
+            let v = match self.seen_value(w, n, span)? {
                 Some(v) if numeric::summary(&v).is_some() => v,
                 _ => continue,
             };
@@ -2367,7 +2419,18 @@ impl Interp {
             ]));
         }
         if rows.is_empty() {
-            text.push_str("    (this result reads no numeric inputs)\n");
+            text.push_str("    (no numeric input found; values read inside functions are not listed)\n");
+        }
+        if !built_on.is_empty() {
+            text.push_str(&format!(
+                "Not moved: the earlier value that {} built on: {}\n",
+                if built_on.len() == 1 {
+                    "this definition is"
+                } else {
+                    "these definitions are"
+                },
+                built_on.join(", ")
+            ));
         }
         text.push_str("Note: one input at a time; interactions between inputs are not shown.\n");
         self.emit_block(&text)?;
@@ -2411,14 +2474,15 @@ impl Interp {
         }
         // the uncertain definitions this result reads
         let mut cands: Vec<String> = Vec::new();
-        for d in rec.deps.iter() {
-            let is_target = matches!(&target.kind, ExprKind::Ident(t) if *t == d.name);
-            if d.name.starts_with('@') || is_target || cands.contains(&d.name) {
+        let read: Vec<String> = rec.deps.iter().map(|d| d.name.clone()).collect();
+        for n in read.into_iter().chain(self.top_level_reads(&rec, w)) {
+            let is_target = matches!(&target.kind, ExprKind::Ident(t) if *t == n);
+            if n.starts_with('@') || is_target || cands.contains(&n) {
                 continue;
             }
-            if let Some(v) = self.world_value(w, &d.name, span)? {
+            if let Some(v) = self.seen_value(w, &n, span)? {
                 if matches!(numeric::split(&v).0.plain(), Value::Dist(x) if !x.boolean && x.xs.len() == ys.len()) {
-                    cands.push(d.name.clone());
+                    cands.push(n);
                 }
             }
         }
@@ -2455,7 +2519,7 @@ impl Interp {
         sources.retain(|s| !replaced.contains(s));
         let mut rows: Vec<(String, f64)> = Vec::new();
         for n in &sources {
-            if let Some(v) = self.world_value(w, n, span)? {
+            if let Some(v) = self.seen_value(w, n, span)? {
                 if let Value::Dist(d) = numeric::split(&v).0.plain() {
                     rows.push((n.clone(), numeric::first_order_index(&d.xs, &ys)));
                 }
@@ -2481,7 +2545,7 @@ impl Interp {
             rows_json.push(Json::obj(vec![("input", Json::str(n)), ("first_order", Json::Num(*s))]));
         }
         if rows.is_empty() {
-            text.push_str("    (this result reads no uncertain inputs)\n");
+            text.push_str("    (no uncertain input found; values read inside functions are not listed)\n");
         } else if together > 1.02 {
             text.push_str(&format!(
                 "Together: {}, more than all of it, because correlated inputs share credit.\n",
@@ -2495,7 +2559,7 @@ impl Interp {
         } else {
             let rest = (1.0 - together).max(0.0);
             text.push_str(&format!(
-                "Together: {}; the other {} is inputs acting together, or estimation error.\n",
+                "Together: {}; the other {} is inputs acting together, values not listed (read inside a function, or by a definition under its own name), or estimation error.\n",
                 pct(together),
                 pct(rest)
             ));

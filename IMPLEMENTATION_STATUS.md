@@ -49,7 +49,7 @@ sessions: read it first.
 | Examples (10) | run in tests | `tests/examples.rs` |
 | Benchmarks | measured | BENCHMARKS.md |
 
-Totals at last run: 192 tests passing, 0 failing; `cargo clippy --all-targets`
+Totals at last run: 193 tests passing, 0 failing; `cargo clippy --all-targets`
 reports no warnings; `cargo fmt` clean; no `unsafe` code.
 
 Platforms: the CI workflow passed on 1ca7df0 (run 51599972496, 2026-12-25):
@@ -67,6 +67,11 @@ same day (release run 52088882343, checked the same way), with fixes for wrong
 both on 2026-12-28 (release run 52116695370, checked the same way), because
 they could print a wrong value; see CHANGELOG.md. Its Intel macOS program ran
 the acceptance example on an Intel Mac; the full tests do not run there.
+
+Two scripts compare the program with separate Python models of the rules, on
+random programs: `scripts/model_worlds.py` and `scripts/model_values.py`. On
+2026-12-28 they agreed on 2,200 and 2,500 programs. They do not cover
+`by variance`, publishing or effects.
 
 ## Build
 
