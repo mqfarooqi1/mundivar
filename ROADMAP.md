@@ -38,8 +38,8 @@ Mundivar 1.0 is done when all of these hold:
    repository. The name was checked in the trademark registers, which is not
    legal clearance. *Status: the repository is public since 2026-12-27.
    The release workflow builds Windows, macOS and Linux archives into a draft
-   release on a version tag (RELEASING.md); no tag has been pushed yet. `cargo install --git`
-   works today.*
+   release on a version tag (RELEASING.md); v1.0.0-rc.1 was
+   published with it as a pre-release. `cargo install --git` works too.*
 8. **Honest claims, reviewed.** NOVELTY_ASSESSMENT.md is re-done after the
    tools in RESEARCH_AND_PRIOR_ART.md §17 have been run, not just read about,
    and an outside reviewer has read it. *Status: open. An internal pass on

@@ -57,9 +57,11 @@ every test on Linux, macOS and Windows, every test with Rust 1.75, and the
 playground build. The release workflow
 passed when started by hand on a5303c7 (run 51695312714, nothing published):
 five archives, `mundivar.exe` needs only DLLs that Windows includes, and it runs
-every example as expected. The step that drafts a release runs only on a tag
-and has not been run. After the rename to Mundivar both
+every example as expected. After the rename to Mundivar both
 workflows passed on d6a6b6d (CI run 51861013434, release run 51861016209).
+v1.0.0-rc.1 was published as a pre-release on 2026-12-27 from release run
+52037693373, after its five archives were checked while still a draft. The
+Intel macOS program has been built but never run.
 
 ## Build
 
