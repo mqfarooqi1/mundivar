@@ -52,8 +52,9 @@
   arithmetic on a list, record or string beside a value it knows nothing
   about (`p * [1, 1]`), a right side of `and` or `or` that is not true or
   false, and `sum` or `mean` of values that are not numbers.
-- RELEASING.md lists the steps for going public, and the workflows pin
-  third-party actions to exact commits.
+- The repository is public, with the website at
+  <https://mqfarooqi1.github.io/mundivar/>. CI runs on every push and pull
+  request, and the workflows pin third-party actions to exact commits.
 - Release archives: `mundivar.exe` no longer needs the Visual C++ runtime
   installed, links in the archived documents work, and the README states what
   each system needs.

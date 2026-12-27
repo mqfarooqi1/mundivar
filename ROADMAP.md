@@ -35,11 +35,10 @@ Mundivar 1.0 is done when all of these hold:
    feature, and every code sample on it is run by the test-suite, so the
    guide cannot drift from the language.
 7. **Release builds.** Binaries for Windows, macOS and Linux, and a public
-   repository. Going public needs the owner's go-ahead. The name was checked in
-   the trademark registers, which is not legal clearance. *Status: ready.
+   repository. The name was checked in the trademark registers, which is not
+   legal clearance. *Status: the repository is public since 2026-12-27.
    The release workflow builds Windows, macOS and Linux archives into a draft
-   release on a version tag (RELEASING.md); no tag has been pushed,
-   because the owner has not yet decided to go public. `cargo install --git`
+   release on a version tag (RELEASING.md); no tag has been pushed yet. `cargo install --git`
    works today.*
 8. **Honest claims, reviewed.** NOVELTY_ASSESSMENT.md is re-done after the
    tools in RESEARCH_AND_PRIOR_ART.md §17 have been run, not just read about,

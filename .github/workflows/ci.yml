@@ -1,11 +1,12 @@
 # Tests, lints and the minimum Rust version on Windows, macOS and Linux.
 #
-# It runs only when started by hand (Actions > CI > Run workflow): while the
-# repository is private, every run uses billed Actions minutes. When the
-# repository goes public, add `push` and `pull_request` to `on:`.
+# It runs on every push to master, on every pull request, and by hand.
 name: CI
 
 on:
+  push:
+    branches: [master]
+  pull_request:
   workflow_dispatch:
 
 permissions:

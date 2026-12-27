@@ -5,6 +5,8 @@ Programs declare **worlds** (named sets of definitions), derive new worlds
 from old ones, evaluate the same code in each, and report **what changed and
 why**, with a machine-readable record of the evidence behind each result.
 
+**Website, guide and playground:** <https://mqfarooqi1.github.io/mundivar/>
+
 It reads like Python, queries like SQL, and treats units and uncertainty as
 part of arithmetic:
 
