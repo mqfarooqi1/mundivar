@@ -27,7 +27,7 @@ show "P(discount loses money) = {prob(discount.profit < 0 usd)}"
 sensitivity profit in baseline by 10%
 ```
 
-Status: **1.0.0-rc.3, release candidate.** The language is frozen; what
+Status: **1.0.0-rc.4, release candidate.** The language is frozen; what
 programs can rely on across 1.x is in [COMPATIBILITY.md](COMPATIBILITY.md).
 The implementation is a tree-walking interpreter in Rust with no third-party
 dependencies, and has not yet had users outside the project. See

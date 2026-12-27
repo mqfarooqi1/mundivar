@@ -1,6 +1,6 @@
 $ mundivar repl
 --- stdout ---
-mundivar 1.0.0-rc.3 repl — enter statements; :quit to leave
+mundivar 1.0.0-rc.4 repl — enter statements; :quit to leave
 > > 6 usd
 > . . > 2
 > > --- stderr ---

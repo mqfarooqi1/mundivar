@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.0.0-rc.4 — 2026-12-28
+
+Replace the earlier candidates with it. The language is the same.
 
 - **`sensitivity` counts top-level values.** An input set at the top level and
   read by a world was left out without a word, in both forms: with

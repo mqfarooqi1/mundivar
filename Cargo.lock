@@ -4,7 +4,7 @@ version = 3
 
 [[package]]
 name = "mundivar-cli"
-version = "1.0.0-rc.3"
+version = "1.0.0-rc.4"
 dependencies = [
  "mundivar-runtime",
  "mundivar-syntax",
@@ -12,18 +12,18 @@ dependencies = [
 
 [[package]]
 name = "mundivar-runtime"
-version = "1.0.0-rc.3"
+version = "1.0.0-rc.4"
 dependencies = [
  "mundivar-syntax",
 ]
 
 [[package]]
 name = "mundivar-syntax"
-version = "1.0.0-rc.3"
+version = "1.0.0-rc.4"
 
 [[package]]
 name = "mundivar-web"
-version = "1.0.0-rc.3"
+version = "1.0.0-rc.4"
 dependencies = [
  "mundivar-runtime",
  "mundivar-syntax",
