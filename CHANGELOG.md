@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.0.0-rc.1 — 2026-12-27
+
+The first published version, a release candidate for 1.0.
 
 - **The project is renamed Mundivar** (from Weltra, one letter away from two
   live software trademarks; RESEARCH_AND_PRIOR_ART.md, Naming, and ADR 0008).
@@ -122,9 +124,9 @@
   and writing turned off (E0605), a limit of 2,000,000 steps, and its output
   discarded; a value that needs a file or does not finish is left out.
 
-## 1.0.0-rc.1 — 2026-12-20
+### Prepared on 2026-12-20, not published then
 
-Release candidate for 1.0. The specification is frozen, and COMPATIBILITY.md
+The specification is frozen, and COMPATIBILITY.md
 states what programs, scripts and tools can rely on across 1.x. The final
 1.0.0 follows once the repository is public and others have read it
 (ADR 0007).

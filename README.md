@@ -104,7 +104,9 @@ The comparison lists only inputs the result actually read.
 
 ## Install, build and run
 
-With Rust 1.75 or later:
+Download the archive for your system from the
+[releases page](https://github.com/mqfarooqi1/mundivar/releases), or, with
+Rust 1.75 or later:
 
 ```
 cargo install --git https://github.com/mqfarooqi1/mundivar mundivar-cli
@@ -120,7 +122,9 @@ target/release/mundivar run examples/units_and_uncertainty.mdv
 ```
 
 A release archive holds the `mundivar` program, the licences and the examples;
-unpack it and run the program from any folder. No release is published yet.
+unpack it and run the program from any folder. `SHA256SUMS.txt` on the same
+page has the checksums. The programs are not code-signed, so Windows and macOS
+warn the first time one is opened.
 
 | System | Needs |
 |---|---|
