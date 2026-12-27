@@ -4,6 +4,28 @@ Releases are built by `.github/workflows/release.yml`. Nothing is published
 automatically: the workflow makes a **draft** release, which only people
 with write access can see until someone presses Publish.
 
+## Going public
+
+Making the repository public shows its whole history, and that cannot be
+taken back. Only the owner decides it. The history was scanned on 2026-12-27
+(every version of every file, and every commit message): no secrets, no email
+address except GitHub's no-reply one, and one old mention of a local folder.
+Scan the commits made since, then:
+
+1. Register the domain that will be used, before the name is public.
+2. Settings, General, Danger Zone, Change visibility.
+3. Settings, Security: turn on private vulnerability reporting, which
+   SECURITY.md relies on, and secret scanning with push protection.
+4. In `ci.yml`, add `push` and `pull_request` to `on:`. Runs are then free.
+5. Protect `master`: require CI to pass and block force pushes.
+6. Publish `site/` with GitHub Pages, and link it from the README and the
+   repository's About box.
+7. From a machine without access to the account, open the README, run the
+   `cargo install --git` command it gives, and open the website.
+
+Actions made by others are pinned to a commit in the workflows; when updating
+one, change the commit and the comment beside it.
+
 ## Before a release
 
 1. The owner has agreed to publish under the name. The register searches in
