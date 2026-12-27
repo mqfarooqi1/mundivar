@@ -98,3 +98,64 @@ fn explain_prints_machine_readable_evidence() {
     assert!(t.contains("\"mundivar_evidence_version\": 2"));
     assert!(t.contains("\"causal_claim\": false"));
 }
+
+#[test]
+fn files_with_a_byte_order_mark_work() {
+    let csv = scratch("bom.csv");
+    std::fs::write(&csv, "\u{feff}name,qty\npen,2\n").unwrap();
+    let json = scratch("bom.json");
+    std::fs::write(&json, "\u{feff}{\"a\": 1}").unwrap();
+    let quoted = |p: &Path| p.to_str().unwrap().replace('\\', "/");
+    let file = scratch("bom.mdv");
+    let src = format!(
+        "\u{feff}rows = load_csv(\"{}\")\nshow rows[0].name\nshow load_json(\"{}\").a\n",
+        quoted(&csv),
+        quoted(&json)
+    );
+    std::fs::write(&file, src).unwrap();
+    let out = mundivar(&["run", file.to_str().unwrap()]);
+    assert_eq!(text(&out.stdout), "pen\n1\n", "{}", text(&out.stderr));
+}
+
+#[test]
+fn newcomer_mistakes_get_advice() {
+    for (name, src, want) in [
+        ("def", "def f(x):\n    return x\n", "declared with `fn`"),
+        ("let", "let x = 5\n", "write `x = ...`"),
+        ("import", "import math\n", "no imports"),
+        ("print", "print \"hi\"\n", "write `show ...`"),
+        ("case", "World a:\n    x = 1\n", "write `world`"),
+        ("comment", "// note\n", "starts with `#`"),
+        ("power", "show 2 ** 8\n", "x ^ 2"),
+        ("add_assign", "x = 1\nx += 1\n", "x = x + 1"),
+        ("thousands", "x = 1,000,000\n", "1_000_000"),
+        ("else_if", "if true:\n    show 1\nelse if true:\n    show 2\n", "`elif`"),
+        ("true", "show True\n", "write `true`"),
+        (
+            "binding",
+            "world a:\n    price = 1\nshow a.pirce\n",
+            "did you mean `price`",
+        ),
+        (
+            "inherited",
+            "world a:\n    price = 1\nworld b from a:\n    q = 1\nshow b.pirce\n",
+            "did you mean `price`",
+        ),
+        (
+            "parent",
+            "world base:\n    x = 1\nworld b from bsae:\n    x = 2\n",
+            "did you mean `base`",
+        ),
+        ("world_name", "world a:\n    x = 1\nshow x\n", "write `a.x`"),
+    ] {
+        let file = scratch(&format!("habit_{name}.mdv"));
+        std::fs::write(&file, src).unwrap();
+        let out = mundivar(&["run", file.to_str().unwrap()]);
+        let err = text(&out.stderr);
+        assert_eq!(out.status.code(), Some(1), "{name}: {err}");
+        assert!(err.contains("hint:") && err.contains(want), "{name}: {err}");
+    }
+    let out = mundivar(&["hello.mdv"]);
+    assert_eq!(out.status.code(), Some(2));
+    assert!(text(&out.stderr).contains("mundivar run hello.mdv"));
+}

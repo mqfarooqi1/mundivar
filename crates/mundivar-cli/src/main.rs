@@ -47,6 +47,9 @@ fn usage_error(msg: &str) -> ExitCode {
 fn read_source(path: &str) -> Result<String, ExitCode> {
     std::fs::read_to_string(path).map_err(|e| {
         eprintln!("error: cannot read `{path}`: {e}");
+        if e.kind() == std::io::ErrorKind::InvalidData {
+            eprintln!("  = hint: save the file as UTF-8");
+        }
         ExitCode::from(1)
     })
 }
@@ -558,6 +561,10 @@ fn real_main() -> ExitCode {
         Some("help" | "--help" | "-h") | None => {
             println!("{USAGE}");
             ExitCode::SUCCESS
+        }
+        Some(file) if file.ends_with(".mdv") => {
+            eprintln!("error: unknown command `{file}`\n  = hint: to run a program, write `mundivar run {file}`");
+            ExitCode::from(2)
         }
         Some(other) => usage_error(&format!("unknown command `{other}`")),
     }

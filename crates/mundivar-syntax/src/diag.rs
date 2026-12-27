@@ -92,7 +92,12 @@ impl Diagnostic {
             if let Some(text) = source.lines().nth(span.line.saturating_sub(1) as usize) {
                 let num = span.line.to_string();
                 let pad = " ".repeat(num.len());
-                let width = span.end.saturating_sub(span.start).max(1);
+                // the span is in bytes, the carets are per character
+                let width = source
+                    .get(span.start..span.end)
+                    .map_or(span.end.saturating_sub(span.start), |s| s.chars().count())
+                    .max(1);
+                let text = text.strip_prefix('\u{feff}').unwrap_or(text);
                 let remaining = text.chars().count().saturating_sub(span.col as usize - 1).max(1);
                 let carets = "^".repeat(width.min(remaining));
                 out.push_str(&format!(" {pad} |\n"));

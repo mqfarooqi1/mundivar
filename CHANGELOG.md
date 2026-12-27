@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- Files that start with a byte order mark work, as some Windows programs save
+  them: before, such a program did not run, and `load_csv` on a file saved by
+  Excel as "CSV UTF-8" added an invisible character to the first column's name.
+- Messages say what to write instead of habits from other languages (`//`,
+  `**`, `+=`, `&&`, `$100`, `1,000,000`, `'text'`, `def`, `let`, `else if`,
+  `True`), suggest the closest name for a misspelled binding or parent world,
+  and `mundivar file.mdv` says to write `mundivar run file.mdv`.
+
 ## 1.0.0-rc.1 — 2026-12-27
 
 The first published version, a release candidate for 1.0.

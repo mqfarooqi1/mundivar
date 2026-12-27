@@ -332,6 +332,12 @@ pub(crate) fn read_text(it: &mut Interp, path: &str, span: Span) -> R<String> {
     std::fs::read_to_string(path).map_err(|e| err("E0701", format!("cannot read `{path}`: {e}"), span))
 }
 
+/// `text` without the byte order mark some Windows programs, Excel among
+/// them, write at the start of a file.
+fn without_bom(text: &str) -> &str {
+    text.strip_prefix('\u{feff}').unwrap_or(text)
+}
+
 pub(crate) fn record_source(it: &mut Interp, path: &str, text: &str, rows: Option<usize>) {
     if let Some(top) = it.recorders.last_mut() {
         let rec = SourceRecord {
@@ -732,7 +738,7 @@ pub fn call(it: &mut Interp, name: &'static str, args: Vec<Value>, span: Span) -
             arity(name, &args, 1, 1, span)?;
             let path = str_arg(name, &args[0], span)?.to_string();
             let text = read_text(it, &path, span)?;
-            let rows = parse_csv(&text).map_err(|m| err("E0707", format!("`{path}`: {m}"), span))?;
+            let rows = parse_csv(without_bom(&text)).map_err(|m| err("E0707", format!("`{path}`: {m}"), span))?;
             record_source(it, &path, &text, Some(rows.len()));
             Ok(Value::list(rows))
         }
@@ -740,7 +746,7 @@ pub fn call(it: &mut Interp, name: &'static str, args: Vec<Value>, span: Span) -
             arity(name, &args, 1, 1, span)?;
             let path = str_arg(name, &args[0], span)?.to_string();
             let text = read_text(it, &path, span)?;
-            let data = crate::json::parse(&text)
+            let data = crate::json::parse(without_bom(&text))
                 .map_err(|m| err("E0708", format!("`{path}` is not valid JSON: {m}"), span))?;
             let rows = match &data {
                 crate::json::Json::Arr(xs) => Some(xs.len()),

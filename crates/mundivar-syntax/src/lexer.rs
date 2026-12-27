@@ -224,7 +224,9 @@ struct Raw {
 }
 
 pub fn lex(src: &str) -> Result<Vec<Token>, Diagnostic> {
-    let raw = raw_tokens(src)?;
+    // Some Windows programs start a UTF-8 file with a byte order mark.
+    let skip = usize::from(src.starts_with('\u{feff}'));
+    let raw = raw_tokens(src, skip)?;
     layout(raw, src.len())
 }
 
@@ -240,7 +242,7 @@ pub fn lex_fragment(text: &str, origin: Span) -> Result<Vec<Token>, Diagnostic> 
         s.end += origin.start;
         s
     };
-    let raw = raw_tokens(text).map_err(|mut d| {
+    let raw = raw_tokens(text, 0).map_err(|mut d| {
         d.span = d.span.map(shift);
         d
     })?;
@@ -266,7 +268,27 @@ pub fn lex_fragment(text: &str, origin: Span) -> Result<Vec<Token>, Diagnostic> 
     Ok(out)
 }
 
-fn raw_tokens(src: &str) -> Result<Vec<Raw>, Diagnostic> {
+/// What to write instead of a character that starts no token.
+fn character_hint(c: char) -> Option<&'static str> {
+    Some(match c {
+        '$' | '€' | '£' | '¥' => "a currency is a unit after the number, e.g. `100 usd`",
+        '“' | '”' | '„' => "use straight double quotes, e.g. `\"text\"`",
+        '\'' | '‘' | '’' | '`' => "strings are written in double quotes, e.g. `\"text\"`",
+        '−' | '–' | '—' => "write a minus sign as `-`",
+        '×' => "write multiplication as `*`",
+        '÷' => "write division as `/`",
+        '≤' => "write `<=`",
+        '≥' => "write `>=`",
+        '≠' => "write `!=`",
+        '&' => "write `and`",
+        '|' => "write `or`",
+        '!' => "write `not`",
+        _ => return None,
+    })
+}
+
+/// The tokens of `src` after its first `skip` characters.
+fn raw_tokens(src: &str, skip: usize) -> Result<Vec<Raw>, Diagnostic> {
     if src.len() > MAX_SOURCE_BYTES {
         return Err(Diagnostic::error(
             "E0001",
@@ -277,7 +299,7 @@ fn raw_tokens(src: &str) -> Result<Vec<Raw>, Diagnostic> {
     let chars: Vec<(usize, char)> = src.char_indices().collect();
     let byte_at = |idx: usize| chars.get(idx).map(|c| c.0).unwrap_or(src.len());
     let mut toks: Vec<Raw> = Vec::new();
-    let mut i = 0;
+    let mut i = skip;
     let mut line: u32 = 1;
     let mut col: u32 = 1;
     let mut at_line_start = true;
@@ -418,6 +440,14 @@ fn raw_tokens(src: &str) -> Result<Vec<Raw>, Diagnostic> {
                 text.push(chars[i].1);
                 i += 1;
                 col += 1;
+            }
+            if chars.get(i).is_some_and(|d| d.1 == '\'') {
+                return Err(Diagnostic::error(
+                    "E0005",
+                    format!("`'{text}'` is in single quotes"),
+                    Some(mk_span(i + 1)),
+                )
+                .with_hint(format!("strings are written in double quotes: `\"{text}\"`")));
             }
             Tok::UnitVar(text)
         } else if c.is_alphabetic() || c == '_' {
@@ -584,11 +614,11 @@ fn raw_tokens(src: &str) -> Result<Vec<Raw>, Diagnostic> {
                 (':', _) => (Sym::Colon, 1),
                 (';', _) => (Sym::Semi, 1),
                 _ => {
-                    return Err(Diagnostic::error(
-                        "E0005",
-                        format!("unexpected character `{c}`"),
-                        Some(mk_span(i + 1)),
-                    ))
+                    let d = Diagnostic::error("E0005", format!("unexpected character `{c}`"), Some(mk_span(i + 1)));
+                    return Err(match character_hint(c) {
+                        Some(h) => d.with_hint(h),
+                        None => d,
+                    });
                 }
             };
             i += len;
@@ -775,5 +805,32 @@ mod tests {
         assert_eq!(lex("99999999999999999999").unwrap_err().code, "E0002");
         assert_eq!(lex("if a:\n\tb\n").unwrap_err().code, "E0006");
         assert_eq!(lex("if a:\n    b\n  c\n").unwrap_err().code, "E0007");
+    }
+
+    #[test]
+    fn a_byte_order_mark_is_skipped_only_at_the_start() {
+        let t = lex("\u{feff}x = 1").unwrap();
+        assert_eq!(t[0].tok, Tok::Ident("x".into()));
+        assert_eq!((t[0].span.start, t[0].span.col), (3, 1));
+        assert_eq!(lex("x = \u{feff}1").unwrap_err().code, "E0005");
+    }
+
+    #[test]
+    fn foreign_characters_say_what_to_write() {
+        for (src, want) in [
+            ("price = $100", "100 usd"),
+            ("show “hi”", "straight double quotes"),
+            ("show 'hi'", "`\"hi\"`"),
+            ("show 'two words'", "double quotes"),
+            ("show 5 − 3", "`-`"),
+            ("a && b", "`and`"),
+            ("a || b", "`or`"),
+            ("!a", "`not`"),
+        ] {
+            let d = lex(src).unwrap_err();
+            assert_eq!(d.code, "E0005", "{src}");
+            assert!(d.hint.as_deref().unwrap_or("").contains(want), "{src}: {:?}", d.hint);
+        }
+        assert!(lex("fn f(x: 'u) -> 'u = x").is_ok());
     }
 }

@@ -47,7 +47,8 @@ yet (E0902).
 
 ## 2. Lexical structure
 
-- Source is UTF-8, at most 16 MiB. Comments run from `#` to the end of the line.
+- Source is UTF-8, at most 16 MiB; a byte order mark at the start is skipped,
+  as it is in files read by `load_csv` and `load_json`. Comments run from `#` to the end of the line.
 - Integers: `42`, `1_000_000` (64-bit signed). Floats: `3.5`, `1e-3`.
 - **Percent literal:** a number immediately followed by `%`, with no operand
   after it, is a fraction: `10%` is `0.1`. `7 % 2` (with an operand) is the

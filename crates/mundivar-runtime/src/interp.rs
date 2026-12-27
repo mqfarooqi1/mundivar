@@ -756,8 +756,28 @@ impl Interp {
         let mut known: Vec<String> = self.globals.vars.borrow().keys().cloned().collect();
         known.extend(builtins::BUILTINS.iter().map(|s| s.to_string()));
         let d = Diagnostic::error("E0301", format!("unknown name `{name}`"), Some(span));
-        Err(Unwind::Err(match closest(name, &known) {
-            Some(s) => d.with_hint(format!("did you mean `{s}`?")),
+        let foreign = match name {
+            "True" | "TRUE" => Some("true"),
+            "False" | "FALSE" => Some("false"),
+            "null" | "nil" | "None" | "NULL" => Some("none"),
+            _ => None,
+        };
+        let in_world = || {
+            let w = self
+                .worlds
+                .iter()
+                .find(|w| w.origin == "declared" && w.bindings.contains_key(name))?;
+            Some(format!(
+                "worlds such as `{0}` define `{name}`: write `{0}.{name}`, or in a function take `{name}` as a parameter",
+                w.name()
+            ))
+        };
+        let hint = foreign
+            .map(|s| format!("write `{s}`"))
+            .or_else(in_world)
+            .or_else(|| closest(name, &known).map(|s| format!("did you mean `{s}`?")));
+        Err(Unwind::Err(match hint {
+            Some(h) => d.with_hint(h),
             None => d,
         }))
     }
@@ -881,14 +901,22 @@ impl Interp {
                     };
                     match me.world_lookup(&frame, name, span)? {
                         Some(v) => Ok(v),
-                        None => fail(
-                            "E0315",
-                            format!(
+                        None => {
+                            let message = format!(
                                 "world `{}` has no binding or metric named `{name}`",
                                 me.worlds[id].name()
-                            ),
-                            span,
-                        ),
+                            );
+                            let mut known: Vec<String> = me.metrics.keys().cloned().collect();
+                            let mut at = Some(id);
+                            while let Some(w) = at {
+                                known.extend(me.worlds[w].bindings.keys().cloned());
+                                at = me.worlds[w].parent;
+                            }
+                            match closest(name, &known) {
+                                Some(s) => fail_hint("E0315", message, format!("did you mean `{s}`?"), span),
+                                None => fail("E0315", message, span),
+                            }
+                        }
                     }
                 })
             }
@@ -993,12 +1021,12 @@ impl Interp {
             Some(p) => match self.world_by_name(p) {
                 Some(id) => Some(id),
                 None => {
-                    return fail_hint(
-                        "E0318",
-                        format!("unknown parent world `{p}`"),
-                        "a parent must be declared before the worlds that extend it",
-                        span,
-                    )
+                    let known: Vec<String> = self.world_names.keys().cloned().collect();
+                    let hint = match closest(p, &known) {
+                        Some(s) => format!("did you mean `{s}`?"),
+                        None => "a parent must be declared before the worlds that extend it".to_string(),
+                    };
+                    return fail_hint("E0318", format!("unknown parent world `{p}`"), hint, span);
                 }
             },
         };

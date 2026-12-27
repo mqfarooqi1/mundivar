@@ -137,8 +137,57 @@ impl Parser {
         );
         if matches!(t.tok, Tok::Sym(Sym::LBrace)) && expected.contains("block") {
             d = d.with_hint("Mundivar uses `:` and indentation for blocks, not braces");
+        } else if let Some(h) = self.habit_hint() {
+            d = d.with_hint(h);
         }
         d
+    }
+    /// What to write instead, when the unexpected token is a habit from
+    /// another language.
+    fn habit_hint(&self) -> Option<String> {
+        let starts_line = |i: usize| {
+            i == 0
+                || matches!(
+                    self.toks[i - 1].tok,
+                    Tok::Newline | Tok::Indent | Tok::Dedent | Tok::Sym(Sym::Semi)
+                )
+        };
+        let here = self.peek();
+        let before = self.pos.checked_sub(1).map(|i| &self.toks[i]);
+        match (before.map(|t| &t.tok), &here.tok) {
+            (_, Tok::Sym(Sym::SlashSlash)) if starts_line(self.pos) => Some("a comment starts with `#`".into()),
+            (Some(Tok::Sym(Sym::Star)), Tok::Sym(Sym::Star)) if here.glued => Some("write a power as `x ^ 2`".into()),
+            (Some(Tok::Sym(op @ (Sym::Plus | Sym::Minus | Sym::Star | Sym::Slash))), Tok::Sym(Sym::Assign))
+                if here.glued =>
+            {
+                let op = op.text();
+                Some(format!("there is no `{op}=`; write `x = x {op} 1`"))
+            }
+            (Some(Tok::Int(_)), Tok::Sym(Sym::Comma)) if here.glued && self.peek_at(1).glued => {
+                Some("write a large number with `_` or without separators: `1_000_000`".into())
+            }
+            (Some(Tok::Kw(Kw::Else)), Tok::Kw(Kw::If)) => Some("write `elif`".into()),
+            (Some(Tok::Ident(w)), found) if starts_line(self.pos - 1) => {
+                let lower = w.to_lowercase();
+                match (w.as_str(), found) {
+                    ("def" | "func" | "function", Tok::Ident(_)) => {
+                        Some("a function is declared with `fn`, e.g. `fn double(x) = x * 2`".into())
+                    }
+                    ("let" | "var" | "const" | "val", Tok::Ident(n)) => {
+                        Some(format!("no keyword is needed: write `{n} = ...`"))
+                    }
+                    ("import" | "use" | "using" | "include", _) => {
+                        Some("there are no imports; the built-in functions are always available".into())
+                    }
+                    ("print" | "echo", _) => Some("write `show ...`".into()),
+                    _ if lower != *w && (crate::lexer::keywords().any(|k| k == lower) || lower == "show") => {
+                        Some(format!("write `{lower}`: capital letters matter"))
+                    }
+                    _ => None,
+                }
+            }
+            _ => None,
+        }
     }
     fn expect_sym(&mut self, s: Sym, what: &str) -> PResult<Span> {
         if self.is_sym(s) {
