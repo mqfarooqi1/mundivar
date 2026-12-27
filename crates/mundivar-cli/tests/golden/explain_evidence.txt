@@ -91,6 +91,7 @@ $ mundivar explain examples/evidence.mdv
         }
       ],
       "interaction": -575.9999999999964,
+      "only_in_one_world": [],
       "causal_claim": false
     }
   ]

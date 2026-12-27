@@ -342,7 +342,11 @@ the file is an `fs_read` effect recorded as a data source.
 `explain t from a to b [by f1, f2]` finds the definitions that differ
 between `a` and `b` (or the bundles and names listed after `by`; unclaimed
 definitions form `other`), builds hybrid worlds taking each subset from `b`
-and the rest from `a`, and reports Shapley values: exact up to 12 factors,
+and the rest from `a`, and reports Shapley values. Definitions are taken over,
+not their results, so a changed formula is not credited with the effect of a
+changed input it reads. Names only one world has are listed and counted with
+the definitions that read them; changes that form a cycle when taken one at a
+time are E0502 and need a `bundle`. The values are exact up to 12 factors,
 256 sampled permutations with a fixed seed and standard errors above that.
 Contributions sum to the total change. JSON output carries
 `"causal_claim": false`.

@@ -1233,6 +1233,9 @@ impl Interp {
         };
         let def = self.find_def(start, name);
         if def.is_none() && !self.metrics.contains_key(name) {
+            if let Some(top) = self.recorders.last_mut() {
+                top.add_missed(frame.world, start, name);
+            }
             return Ok(None);
         }
         self.eval_slot(frame.world, name, start, def, span).map(Some)
@@ -1384,7 +1387,11 @@ impl Interp {
                     && e.rec
                         .deps
                         .iter()
-                        .all(|d| d.world != pw || d.start != Some(pw) || self.find_def(Some(w), &d.name) == d.def);
+                        .all(|d| d.world != pw || d.start != Some(pw) || self.find_def(Some(w), &d.name) == d.def)
+                    && e.rec
+                        .missed
+                        .iter()
+                        .all(|(mw, start, n)| *mw != pw || *start != Some(pw) || self.find_def(Some(w), n).is_none());
                 if valid {
                     let pname = self.worlds[pw].name();
                     let mut rec = (*e.rec).clone();
@@ -1393,6 +1400,14 @@ impl Interp {
                             d.world = w;
                             if d.start == Some(pw) {
                                 d.start = Some(w);
+                            }
+                        }
+                    }
+                    for m in rec.missed.iter_mut() {
+                        if m.0 == pw {
+                            m.0 = w;
+                            if m.1 == Some(pw) {
+                                m.1 = Some(w);
                             }
                         }
                     }
@@ -1426,6 +1441,46 @@ impl Interp {
             Some(Binding::Fixed(v, _)) => v.repr(),
             None => "(undefined)".into(),
         }
+    }
+
+    /// The definitions that decide `name` in world `w`, first to last: its
+    /// own, and the ones before it for as long as each reads its own name.
+    fn definition_chain(&self, w: usize, name: &str) -> Vec<Binding> {
+        let mut chain = Vec::new();
+        let mut at = self.find_def(Some(w), name);
+        let mut open = true;
+        while let Some(d) = at {
+            let b = self.worlds[d].bindings[name].clone();
+            open = match &b {
+                Binding::Def(e) => {
+                    let mut ids = Vec::new();
+                    free_idents(e, &mut ids);
+                    ids.iter().any(|i| i == name)
+                }
+                Binding::Fixed(..) => false,
+            };
+            chain.push(b);
+            if !open {
+                break;
+            }
+            at = self.find_def(self.worlds[d].parent, name);
+        }
+        if open {
+            if let Some(v) = self.globals.vars.borrow().get(name) {
+                chain.push(Binding::Fixed(v.clone(), "the top-level value".into()));
+            }
+        }
+        chain.reverse();
+        chain
+    }
+
+    fn same_chain(&self, a: &[Binding], b: &[Binding]) -> bool {
+        a.len() == b.len()
+            && a.iter().zip(b).all(|(x, y)| match (x, y) {
+                (Binding::Def(x), Binding::Def(y)) => expr_to_string(x) == expr_to_string(y),
+                (Binding::Fixed(x, _), Binding::Fixed(y, _)) => x.equals(y),
+                _ => false,
+            })
     }
 
     fn chain_names(&self, w: usize) -> BTreeSet<String> {
@@ -1677,8 +1732,11 @@ impl Interp {
             let mut changed = Vec::new();
             let mut changed_json = Vec::new();
             for n in &names {
-                let a = self.world_value(base_w, n, span)?;
-                let b = self.world_value(*w, n, span)?;
+                // A name only one of the worlds defines has its top-level
+                // value, if any, in the other.
+                let top = self.globals.vars.borrow().get(n).cloned();
+                let a = self.world_value(base_w, n, span)?.or_else(|| top.clone());
+                let b = self.world_value(*w, n, span)?.or(top);
                 let differs = match (&a, &b) {
                     (Some(x), Some(y)) => !x.same_input(y),
                     (None, None) => false,
@@ -1888,31 +1946,66 @@ impl Interp {
         let mut names = self.chain_names(a);
         names.extend(self.chain_names(b));
         let mut factors: Vec<String> = Vec::new();
-        let mut after_values: Vec<Value> = Vec::new();
+        let mut taken: Vec<Vec<Binding>> = Vec::new();
+        // Names only one of the worlds has. Nothing the other world defines
+        // can read them, so their effect belongs to the definitions that do.
+        let mut one_sided: Vec<(String, bool)> = Vec::new();
+        let mut added: Vec<(String, Vec<Binding>)> = Vec::new();
         for n in names {
             if self.find_def(Some(a), &n) == self.find_def(Some(b), &n) {
                 continue;
             }
-            let vb = match self.world_value(b, &n, span)? {
-                Some(v) => v,
-                None => {
-                    return fail(
-                        "E0502",
-                        format!(
-                            "cannot attribute: `{n}` is defined in `{}` but not in `{}`",
-                            self.worlds[a].name(),
-                            self.worlds[b].name()
-                        ),
-                        span,
-                    )
+            let outside = self.globals.vars.borrow().contains_key(&n) || self.metrics.contains_key(&n);
+            let (in_a, in_b) = (
+                self.find_def(Some(a), &n).is_some(),
+                self.find_def(Some(b), &n).is_some(),
+            );
+            if !in_b {
+                if outside {
+                    // In the other world the name has its top-level meaning.
+                    let top = self.globals.vars.borrow().get(&n).cloned();
+                    let meaning = match top {
+                        Some(v) => Binding::Fixed(v, "the top-level value".into()),
+                        None => Binding::Def(self.metrics[&n].clone()),
+                    };
+                    factors.push(n);
+                    taken.push(vec![meaning]);
+                    continue;
                 }
+                one_sided.push((n, false));
+                continue;
+            }
+            let chain = self.definition_chain(b, &n);
+            if in_a && self.same_chain(&self.definition_chain(a, &n), &chain) {
+                continue;
+            }
+            // A result that depends on more than definitions (a random draw,
+            // the world's time) is taken as the value it had.
+            self.recorders.push(Recorder::default());
+            let vb = self.world_value(b, &n, span);
+            let rec = self.recorders.pop().unwrap();
+            let vb = vb?.expect("defined in this world");
+            let pinned = !rec.is_repeatable() || rec.deps.iter().any(|d| d.name.starts_with('@'));
+            let constant = |me: &Self, w: usize| me.binding_kind(me.find_def(Some(w), &n), &n) != "derived";
+            if in_a && (pinned || (constant(self, a) && constant(self, b))) {
+                let va = self.world_value(a, &n, span)?;
+                if va.is_some_and(|x| x.equals(&vb)) {
+                    continue;
+                }
+            }
+            let chain = if pinned {
+                let note = format!("attribution: value of {n} from `{}`", self.worlds[b].name());
+                vec![Binding::Fixed(vb, note)]
+            } else {
+                chain
             };
-            let va = self.world_value(a, &n, span)?;
-            if va.as_ref().map(|x| x.equals(&vb)).unwrap_or(false) {
+            if !in_a && !outside {
+                one_sided.push((n.clone(), true));
+                added.push((n, chain));
                 continue;
             }
             factors.push(n);
-            after_values.push(vb);
+            taken.push(chain);
         }
 
         // Players: groups or single factors; unclaimed factors become "other".
@@ -1991,7 +2084,9 @@ impl Interp {
             })
         };
         let (va, _) = self.eval_target(target, a, span)?;
-        let (vb, _) = self.eval_target(target, b, span)?;
+        let (vb, rec_b) = self.eval_target(target, b, span)?;
+        // Debug builds check that all changes together give `b` itself.
+        let check_full = cfg!(debug_assertions) && rec_b.is_repeatable();
         let before = numeric(&va, &self.worlds[a].name(), span)?;
         let after = numeric(&vb, &self.worlds[b].name(), span)?;
         let n = players.len();
@@ -2001,7 +2096,7 @@ impl Interp {
             if mask == 0 {
                 return Ok(before);
             }
-            if mask == full {
+            if mask == full && !check_full {
                 return Ok(after);
             }
             let mut picked = Vec::new();
@@ -2011,21 +2106,51 @@ impl Interp {
                 }
             }
             let hname = format!("{}+[{}]", self.worlds[a].name(), picked.join(","));
-            let h = self.new_world(hname, Some(a), "hybrid", span.line);
+            let mut chains: Vec<(&String, &Vec<Binding>)> = added.iter().map(|(n, c)| (n, c)).collect();
             for (pi, (_, idx)) in players.iter().enumerate() {
-                if mask & (1 << pi) == 0 {
-                    continue;
-                }
-                for &fi in idx {
-                    let note = format!("attribution: value of {} from `{}`", factors[fi], self.worlds[b].name());
-                    self.worlds[h]
-                        .bindings
-                        .insert(factors[fi].clone(), Binding::Fixed(after_values[fi].clone(), note));
+                if mask & (1 << pi) != 0 {
+                    chains.extend(idx.iter().map(|&fi| (&factors[fi], &taken[fi])));
                 }
             }
-            let (v, _) = self.eval_target(target, h, span)?;
+            // One world per link, so that a definition reading its own name
+            // finds the parent's value it had in `b`.
+            let mut h = a;
+            for link in 0..chains.iter().map(|c| c.1.len()).max().unwrap_or(0) {
+                h = self.new_world(hname.clone(), Some(h), "hybrid", span.line);
+                for (n, chain) in &chains {
+                    if let Some(d) = chain.get(link) {
+                        self.worlds[h].bindings.insert((*n).clone(), d.clone());
+                    }
+                }
+            }
+            let (v, _) = self.eval_target(target, h, span).map_err(|e| match e {
+                Unwind::Err(d) if d.code == "E0310" => Unwind::Err(
+                    Diagnostic::error(
+                        "E0502",
+                        format!(
+                            "cannot attribute one definition at a time: with only `{}` taken from `{}`, there is a {}",
+                            picked.join("`, `"),
+                            self.worlds[b].name(),
+                            d.message
+                        ),
+                        Some(span),
+                    )
+                    .with_hint(
+                        "name the definitions that belong together: `bundle together = [x, y]`, then `explain ... by together`",
+                    ),
+                ),
+                other => other,
+            })?;
             let hn = self.worlds[h].name();
-            numeric(&v, &hn, span)
+            let x = numeric(&v, &hn, span)?;
+            if mask == full {
+                debug_assert!(
+                    x == after || x.is_nan() || (x - after).abs() <= 1e-9 * after.abs(),
+                    "all changes together give {x}, not {after}"
+                );
+                return Ok(after);
+            }
+            Ok(x)
         })?;
 
         let (aname, bname) = (self.worlds[a].name(), self.worlds[b].name());
@@ -2079,9 +2204,22 @@ impl Interp {
             ]));
         }
         for p in &empty_players {
-            text.push_str(&format!("    {p}: +0 (no definition in this group changed)\n"));
+            let members = self.groups.get(p).cloned().unwrap_or_else(|| vec![p.clone()]);
+            if !one_sided.iter().any(|(n, _)| members.contains(n)) {
+                text.push_str(&format!("    {p}: +0 (no definition in this group changed)\n"));
+            }
         }
-        if n == 0 {
+        for (new, w) in [(true, &bname), (false, &aname)] {
+            let ns: Vec<&str> = one_sided.iter().filter(|o| o.1 == new).map(|o| o.0.as_str()).collect();
+            if !ns.is_empty() {
+                text.push_str(&format!(
+                    "    only in {w}, counted with the definitions that read {}: {}\n",
+                    if ns.len() == 1 { "it" } else { "them" },
+                    ns.join(", ")
+                ));
+            }
+        }
+        if n == 0 && one_sided.is_empty() {
             text.push_str("    (no definitions differ between these worlds)\n");
         }
         text.push_str(&format!(
@@ -2120,6 +2258,10 @@ impl Interp {
             ("method", method_json),
             ("players", Json::Arr(players_json)),
             ("interaction", Json::Num(result.interaction())),
+            (
+                "only_in_one_world",
+                Json::Arr(one_sided.iter().map(|o| Json::str(&o.0)).collect()),
+            ),
             ("causal_claim", Json::Bool(false)),
         ]));
         Ok(())
@@ -2353,7 +2495,7 @@ impl Interp {
         } else {
             let rest = (1.0 - together).max(0.0);
             text.push_str(&format!(
-                "Together: {}; the other {} comes from inputs acting together.\n",
+                "Together: {}; the other {} is inputs acting together, or estimation error.\n",
                 pct(together),
                 pct(rest)
             ));
@@ -2634,7 +2776,22 @@ impl Interp {
         Err(Unwind::Err(if values.is_empty() {
             d
         } else {
-            d.with_hint(format!("with {}", values.join(", ")))
+            let near = match &e.kind {
+                ExprKind::Binary(BinOp::Eq, x, y) => match (self.eval(x, env), self.eval(y, env)) {
+                    (Ok(x), Ok(y)) => x.repr() == y.repr(),
+                    _ => false,
+                },
+                _ => false,
+            };
+            d.with_hint(format!(
+                "with {}{}",
+                values.join(", "),
+                if near {
+                    "; the two sides differ beyond the digits shown, so compare them with a tolerance, e.g. `abs(x - y) < 1e-9`"
+                } else {
+                    ""
+                }
+            ))
         }))
     }
 
@@ -2883,6 +3040,9 @@ pub(crate) fn binop(op: BinOp, a: &Value, b: &Value, span: Span) -> R<Value> {
                 .and_then(|y| x.checked_pow(y))
                 .ok_or_else(overflow)?),
             _ if both_num => {
+                if fa == 0.0 && fb < 0.0 {
+                    return fail("E0202", "division by zero (0 to a negative power)", span);
+                }
                 let r = fa.powf(fb);
                 if r.is_nan() {
                     return fail(

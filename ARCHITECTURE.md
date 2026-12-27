@@ -51,7 +51,8 @@ No third-party crates are used.
 
 1. If cached for `(world, name, start)`, return it (`cache hits`).
 2. Else try **inherited reuse**: find an ancestor's cached result whose recorded
-   dependencies resolve to the same definitions from this world, and which
+   dependencies resolve to the same definitions from this world, whose names
+   not found in a world are not found from this world either, and which
    performed no effects (`inherited reuses`).
 3. Else detect cycles (an in-progress set; E0310).
 4. Else push a `Recorder`, evaluate the definition in a scope whose world frame

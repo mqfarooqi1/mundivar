@@ -1,5 +1,26 @@
 # Changelog
 
+## Unreleased
+
+- **A world could be given its parent's result by mistake.** With `k = 3` at
+  the top level, `p = k * 2` in `a`, and a child `b` that sets `k = 5`,
+  `b.p` was 10 when read first and 6 when `a.p` had been read before it. The
+  same happened through metrics. It affects rc.1 and rc.2. Programs in which
+  the parent world defines the name itself were not affected. A new test
+  evaluates random programs in several orders.
+- **`explain` credits each definition with its own change only.** When an
+  input and a formula reading it had both changed, the formula was credited
+  with part of the input's effect, because it was taken over as a finished
+  value. It is now taken over as a definition. The parts still add up to the
+  same total. `explain` also accepts worlds that do not define the same names,
+  and asks for a `bundle` where changes only work together.
+- `0 ^ -1` is a division by zero, not `inf`; a fractional power of an
+  uncertain value with negative samples is an error, not `NaN`.
+- A `verify x == y` that fails on two numbers that look the same says to
+  compare with a tolerance.
+- Release builds of the Intel macOS program run on an Intel Mac before they
+  are packaged.
+
 ## 1.0.0-rc.2 — 2026-12-27
 
 Fixes from using rc.1 the way a newcomer would. Replace rc.1 with it: rc.1

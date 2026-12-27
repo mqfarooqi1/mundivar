@@ -93,7 +93,8 @@ collision-resistant against adversaries.
 
 When `⟦x⟧C` is needed and an ancestor `P` already has a cached result for `x`
 whose recorded dependencies all resolve to the *same definitions* from `C` as
-from `P`, and whose evaluation performed no effects, the cached value is reused
+from `P`, whose names that no world defined are not defined from `C` either,
+and whose evaluation performed no effects, the cached value is reused
 (`inherited_reuses` in `--stats`). **(tested)** Function-target results are
 cached per closure, argument values and assignment epoch; any global
 assignment advances the epoch and invalidates them. **(tested)**
@@ -101,8 +102,11 @@ assignment advances the epoch and invalidates them. **(tested)**
 ## 8. Attribution
 
 For changed factors `N = {1..n}` (definitions or groups), let `h(S)` be the
-world taking factors in `S` from `B` and the rest from `A` (factors pinned as
-values computed in their source world). With `v(S) = ⟦t⟧h(S)`, the reported
+world taking the definitions of the factors in `S` from `B` and the rest from
+`A`. A definition that reads its own name brings the ones it builds on. A
+definition whose result depends on a random draw or the world's time is taken
+as the value it had in `B`. A name that only one of the worlds defines is not a
+factor; its effect belongs to the definitions that read it. With `v(S) = ⟦t⟧h(S)`, the reported
 contribution of factor `i` is the Shapley value
 
     φ_i = Σ_{S ⊆ N∖{i}} |S|! (n−|S|−1)! / n! · (v(S ∪ {i}) − v(S))

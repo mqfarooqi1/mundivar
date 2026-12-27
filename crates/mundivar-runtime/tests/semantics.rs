@@ -918,7 +918,7 @@ fn variance_sensitivity_matches_known_indices() {
     let out =
         ok("world s:\n    a = normal(0, 1)\n    b = normal(0, 1)\n    z = a * b\nsensitivity z in s by variance\n");
     assert!(shares(&out).iter().all(|(_, x)| *x < 0.05), "{out}");
-    assert!(out.contains("comes from inputs acting together"), "{out}");
+    assert!(out.contains("is inputs acting together"), "{out}");
     // a plain input and a derived uncertain value are not listed as sources
     let out = ok("world s:\n    k = 3\n    a = normal(10, 1)\n    m = a * k\n    z = m + uniform(0, 1)\nsensitivity z in s by variance\n");
     let names: Vec<String> = shares(&out).into_iter().map(|x| x.0).collect();
@@ -1249,4 +1249,152 @@ fn a_float_shows_its_whole_part() {
         ok("show 12345678901234.5\nshow -9007199254740991.0\nshow 55.00000000000001\n"),
         "12345678901235\n-9007199254740991\n55\n"
     );
+}
+
+// ------------------------------------------- order, reuse and attribution
+
+#[test]
+fn a_world_that_overrides_a_top_level_name_is_not_given_its_parents_result() {
+    let top = "k = 3\nworld a:\n    p = k * 2\nworld b from a:\n    k = 5\n";
+    assert_eq!(ok(&format!("{top}show b.p\n")), "10\n");
+    assert_eq!(ok(&format!("{top}show a.p\nshow b.p\n")), "6\n10\n");
+    // through a metric, a world function and a third world
+    let more = "k = 3\nmetric m = k * 2\nworld a:\n    z = 1\n    q = m + z\nworld b from a:\n    z = 1\nworld c from b:\n    k = 5\n";
+    assert_eq!(ok(&format!("{more}show a.q\nshow b.q\nshow c.q\n")), "7\n7\n11\n");
+    let out = ok(&format!("{top}compare p across a, b\n"));
+    assert!(out.contains("Change: +4") && out.contains("k: 3 -> 5"), "{out}");
+    let out = ok(&format!("{top}explain p from a to b\n"));
+    assert!(out.contains("k: +4"), "{out}");
+}
+
+/// The next number below `n` from a small generator, so the programs are the
+/// same on every run.
+fn pick(state: &mut u64, n: u64) -> u64 {
+    *state = state
+        .wrapping_mul(6364136223846793005)
+        .wrapping_add(1442695040888963407);
+    (*state >> 33) % n
+}
+
+/// Four worlds over the names v0..v5. Each definition reads only names with
+/// a lower number, or its own, so no program has a cycle.
+fn random_worlds(seed: u64) -> String {
+    let mut r = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) + 1;
+    let mut src = String::from("fn f(x) = x + v0\n");
+    for i in 0..6 {
+        src.push_str(&format!("v{i} = {}\n", i + 2));
+    }
+    src.push_str("metric t = v1 + v5 * 2\n");
+
+    for w in 0..4 {
+        if w == 0 {
+            src.push_str("world w0:\n    base = 1\n");
+        } else {
+            let parent = pick(&mut r, w as u64);
+            src.push_str(&format!("world w{w} from w{parent}:\n    own{w} = 1\n"));
+        }
+        for i in 0..6 {
+            if pick(&mut r, 2) == 0 {
+                continue;
+            }
+            let low = |r: &mut u64| {
+                if i == 0 {
+                    "1".to_string()
+                } else {
+                    format!("v{}", pick(r, i))
+                }
+            };
+            let (a, b) = (low(&mut r), low(&mut r));
+            let n = pick(&mut r, 9) + 1;
+            let e = match pick(&mut r, 6) {
+                0 => format!("{n}"),
+                1 => format!("{a} + {b}"),
+                2 => format!("{a} * {n}"),
+                3 => format!("v{i} + {n}"),
+                4 => format!("f({a}) - {b}"),
+                _ => format!("if {a} > {n} then {b} else {n}"),
+            };
+            src.push_str(&format!("    v{i} = {e}\n"));
+        }
+    }
+    src
+}
+
+#[test]
+fn a_value_does_not_depend_on_what_was_evaluated_before_it() {
+    let mut reused = 0;
+    for seed in 0..150 {
+        let src = random_worlds(seed);
+        let alone: Vec<String> = (0..4).map(|w| ok(&format!("{src}show w{w}.t\n"))).collect();
+        for order in [[0, 1, 2, 3], [3, 2, 1, 0], [1, 0, 3, 2]] {
+            let shows: String = order.iter().map(|w| format!("show w{w}.t\n")).collect();
+            let out = run(&format!("{src}{shows}"));
+            reused += out.stats.inherited_reuses;
+            let want: String = order.iter().map(|w| alone[*w].clone()).collect();
+            assert_eq!(out.stdout, want, "seed {seed}, order {order:?}\n{src}");
+        }
+    }
+    assert!(reused > 150, "the programs must exercise reuse: {reused}");
+}
+
+#[test]
+fn attribution_uses_definitions_and_ends_at_the_target_world() {
+    // `p` changed from `x * 2` to `x * 3`: taken alone it is worth 2, and it
+    // must not carry the effect of the new `x` with it.
+    let src = "world a:\n    x = 2\n    p = x * 2\nworld b from a:\n    x = 5\n    p = x * 3\n";
+    let out = ok(&format!("{src}explain p from a to b\n"));
+    assert!(
+        out.contains("x: +7.5 (alone: +6)") && out.contains("p: +3.5 (alone: +2)"),
+        "{out}"
+    );
+    // a definition that reads its own name means the parent's value
+    let out = ok("world a:\n    p = 1\nworld b from a:\n    p = p + 10\nworld c from b:\n    p = p * 2\nexplain p from a to c\nexplain p from c to a\n");
+    assert!(out.contains("p: +21") && out.contains("p: -21"), "{out}");
+    // names only one world has are counted with what reads them
+    let src = "world a:\n    x = 2\n    p = x * 2\nworld b from a:\n    k = 7\n    p = x * k\n";
+    for (from, to, change) in [("a", "b", "+10"), ("b", "a", "-10")] {
+        let out = ok(&format!("{src}explain p from {from} to {to}\n"));
+        assert!(
+            out.contains(&format!("p: {change}")) && out.contains("only in b, counted with"),
+            "{out}"
+        );
+    }
+    // definitions that only work together must be named together
+    let src = "bundle both = [x, y]\nworld a:\n    x = 1\n    y = x + 1\nworld b from a:\n    y = 5\n    x = y + 1\n";
+    assert_eq!(err_code(&format!("{src}explain x from a to b\n")), "E0502");
+    assert!(ok(&format!("{src}explain x from a to b by both\n")).contains("+5"));
+}
+
+#[test]
+fn taking_every_definition_gives_the_target_world() {
+    // Debug builds evaluate the world that takes every changed definition and
+    // assert that it gives the value of the world being explained.
+    for seed in 0..100 {
+        let src = random_worlds(seed);
+        let src = format!("bundle one = [v0, v1, v2]\nbundle two = [v3, v4, v5]\n{src}");
+        for (a, b) in [(0, 3), (3, 1)] {
+            for by in ["", " by one, two"] {
+                let r = run(&format!("{src}explain t from w{a} to w{b}{by}\n"));
+                // changes that need each other are refused, never miscounted
+                let refused = r.error.as_ref().is_some_and(|e| e.code == "E0502") && by.is_empty();
+                assert!(r.error.is_none() || refused, "seed {seed}: {:?}\n{src}", r.error);
+            }
+        }
+    }
+}
+
+#[test]
+fn powers_without_a_value_are_errors() {
+    assert_eq!(err_code("show 0 ^ -1\n"), "E0202");
+    assert_eq!(err_code("show 0.0 ^ -0.5\n"), "E0202");
+    assert_eq!(err_code("show (0 +- 1) ^ 0.5\n"), "E0209");
+    assert_eq!(ok("show 2 ^ -1\n"), "0.5\n");
+}
+
+#[test]
+fn a_failed_equality_of_close_numbers_says_why() {
+    let e = run("x = 0.1 + 0.2\nverify x == 0.3\n").error.unwrap();
+    assert!(e.hint.unwrap().contains("tolerance"));
+    let e = run("x = 4\nverify x == 3\n").error.unwrap();
+    assert!(!e.hint.unwrap().contains("tolerance"));
 }

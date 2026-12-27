@@ -262,7 +262,20 @@ fn dist_binop(op: BinOp, a: &Value, b: &Value, span: Span) -> R<Value> {
                     _ => x - y * (x / y).floor(),
                 }
             }
-            BinOp::Pow => x.powf(y),
+            BinOp::Pow => {
+                let r = x.powf(y);
+                if r.is_nan() && !x.is_nan() && !y.is_nan() {
+                    return fail(
+                        "E0209",
+                        "in at least one sample this power has no real value (a negative base with a fractional exponent)",
+                        span,
+                    );
+                }
+                if x == 0.0 && y < 0.0 {
+                    return fail("E0202", "division by zero (in at least one sample)", span);
+                }
+                r
+            }
             BinOp::Eq => (x == y) as u8 as f64,
             BinOp::Ne => (x != y) as u8 as f64,
             BinOp::Lt => (x < y) as u8 as f64,

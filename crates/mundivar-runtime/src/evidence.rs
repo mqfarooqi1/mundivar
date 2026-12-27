@@ -85,6 +85,9 @@ pub struct SourceRecord {
 #[derive(Default, Clone)]
 pub struct Recorder {
     pub deps: Vec<Dep>,
+    /// Names looked for in a world and not found there: (world, where the
+    /// search started, name). A child that defines one gets another result.
+    pub missed: Vec<(usize, Option<usize>, String)>,
     pub reads: Vec<ReadRecord>,
     /// Effects that make a result unrepeatable or externally visible.
     pub effects: BTreeSet<&'static str>,
@@ -95,6 +98,12 @@ pub struct Recorder {
 }
 
 impl Recorder {
+    pub fn add_missed(&mut self, world: usize, start: Option<usize>, name: &str) {
+        if !self.missed.iter().any(|m| m.0 == world && m.1 == start && m.2 == name) {
+            self.missed.push((world, start, name.to_string()));
+        }
+    }
+
     pub fn add_dep(&mut self, d: Dep) {
         if !self.deps.contains(&d) {
             self.deps.push(d);
@@ -108,6 +117,9 @@ impl Recorder {
     pub fn merge(&mut self, o: &Recorder) {
         for d in &o.deps {
             self.add_dep(d.clone());
+        }
+        for (w, start, name) in &o.missed {
+            self.add_missed(*w, *start, name);
         }
         for r in &o.reads {
             self.add_read(r.clone());
