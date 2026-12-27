@@ -18,6 +18,8 @@ a hypothetical must not have unintended real-world effects.**
 | … cannot use randomness unless the world has a `seed`, and then the stream is reproducible | E0601; per-world seeded generator |
 | … cannot observe real time; `now()` returns the world's `asof` | E0602 without `asof` |
 | A definition is evaluated at most once per world per run (like a spreadsheet cell), so `w.r` is stable; results that performed effects are never reused by a *different* world or from the function-result cache | slot cache; `Recorder::is_repeatable` |
+| The made-up worlds `explain` and `sensitivity` evaluate never write files, whatever they allow | effect check; E0606 |
+| A merged world has a file permission only if both sides have it | permissions withheld at the merge; E0601 |
 | Unknown capabilities in `allow` are rejected | E0319 |
 | A loaded world file cannot grant itself file access: a file whose worlds `allow fs_read`/`fs_write` loads only with `load_world(path, true)` | E0725 |
 | A published world file edited after publishing is refused | per-world semantic id check; E0724 |

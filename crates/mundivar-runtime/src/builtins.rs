@@ -163,6 +163,9 @@ pub(crate) fn effect(it: &mut Interp, kind: &'static str, span: Span) -> R<()> {
         if !ok {
             let wname = it.worlds[w].name();
             let hint = match kind {
+                _ if it.withholds(w, kind) => format!(
+                    "`{wname}` merges two worlds that do not both allow it; put `allow {kind}` in both, or in the world they share"
+                ),
                 "random" => format!("add a seed to the world, e.g. a line `seed 42` under `world {wname}:`, so results are reproducible"),
                 _ => format!(
                     "worlds are isolated by default; add `allow {kind}` to `{wname}` (or an ancestor) if this is intended"
@@ -172,6 +175,14 @@ pub(crate) fn effect(it: &mut Interp, kind: &'static str, span: Span) -> R<()> {
                 "E0601",
                 format!("effect `{kind}` is not permitted inside world `{wname}`"),
                 hint,
+                span,
+            );
+        }
+        if kind == "fs_write" && it.is_hypothetical(w) {
+            return fail_hint(
+                "E0606",
+                "this would write a file while trying out values that belong to no world",
+                "`explain` and `sensitivity` evaluate their target with made-up mixtures of inputs; compute the value in one definition and write it in another",
                 span,
             );
         }

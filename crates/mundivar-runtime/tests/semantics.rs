@@ -1431,3 +1431,40 @@ fn sensitivity_counts_top_level_inputs() {
         "{out}"
     );
 }
+
+#[test]
+fn trying_out_values_never_writes_a_file() {
+    let dir = std::env::temp_dir().join(format!("mundivar-hypothetical-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let base = dir.to_string_lossy().replace('\\', "/");
+    let files = || std::fs::read_dir(&dir).unwrap().count();
+    // the world's own evaluation writes; the made-up ones do not
+    let src = format!("world a:\n    allow fs_write\n    n = 2\n    r = n * len(str(write_file(\"{base}/{{n}}.txt\", \"x\")))\nsensitivity r in a\n");
+    assert_eq!(err_code(&src), "E0606");
+    assert_eq!(files(), 1);
+    // a changed definition the target cannot reach is not evaluated
+    let src = format!("world a:\n    allow fs_write\n    r = write_file(\"{base}/other.txt\", \"x\")\n    p = 1\nworld b:\n    r = 1 / 0\n    p = 2\nexplain p from a to b\nexplain p from b to a\n");
+    assert!(ok(&src).contains("p: +1"));
+    assert_eq!(files(), 1);
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_merged_world_has_only_the_permissions_both_sides_have() {
+    let file = std::env::temp_dir().join(format!("mundivar-merge-{}.txt", std::process::id()));
+    let w = format!("write_file(\"{}\", \"x\")", file.to_string_lossy().replace('\\', "/"));
+    let src = format!(
+        "world base:\n    p = 1\nworld x from base:\n    r = {w}\nworld y from base:\n    allow fs_write\n    q = 2\n"
+    );
+    for m in ["merge(x, y)", "merge(y, x)"] {
+        assert_eq!(err_code(&format!("{src}m = {m}\nshow m.r\n")), "E0601", "{m}");
+    }
+    assert!(!file.exists());
+    // granted by the shared parent, or again by a world derived from the merge
+    let shared = src.replace("    p = 1\n", "    p = 1\n    allow fs_write\n");
+    ok(&format!("{shared}m = merge(y, x)\nshow m.r\n"));
+    ok(&format!(
+        "{src}m = merge(y, x)\nworld k from m:\n    allow fs_write\nshow k.r\n"
+    ));
+    std::fs::remove_file(&file).unwrap();
+}

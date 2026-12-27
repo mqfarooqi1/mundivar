@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+- **Trying out values no longer writes files.** `sensitivity` and `explain`
+  evaluate their target with made-up inputs; a target that called `write_file`
+  in a world with `allow fs_write` wrote a file for each of them, and could
+  leave a report holding hypothetical numbers. That is now E0606.
+- **A merged world has only the permissions both sides have.** `merge(a, b)`
+  gave the definitions of `b` the file access of `a`. Put `allow` in both
+  worlds, or in the one they share, if a merged world needs it. A published
+  merged world keeps the limit; earlier versions refuse to load such a file.
+- `explain` no longer evaluates changed definitions that its target cannot
+  reach, so one that writes a file or fails does not affect the answer.
+
 ## 1.0.0-rc.4 — 2026-12-28
 
 Replace the earlier candidates with it. The language is the same.

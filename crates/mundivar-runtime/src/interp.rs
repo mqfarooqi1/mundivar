@@ -75,6 +75,9 @@ pub struct World {
     pub bindings: BTreeMap<String, Binding>,
     pub assumptions: Vec<Rc<Expr>>,
     pub allow: BTreeSet<String>,
+    /// Permissions an ancestor grants that stop here: a merged world has only
+    /// those both of its sides have.
+    pub withheld: BTreeSet<String>,
     pub asof: Option<Value>,
     pub seed: Option<i64>,
     /// "declared", "fork" or "hybrid" (built internally for attribution).
@@ -987,6 +990,7 @@ impl Interp {
             bindings: BTreeMap::new(),
             assumptions: Vec::new(),
             allow: BTreeSet::new(),
+            withheld: BTreeSet::new(),
             asof: None,
             seed: None,
             origin,
@@ -1128,6 +1132,34 @@ impl Interp {
         let mut cur = Some(w);
         while let Some(id) = cur {
             if self.worlds[id].allow.contains(cap) {
+                return true;
+            }
+            if self.worlds[id].withheld.contains(cap) {
+                return false;
+            }
+            cur = self.worlds[id].parent;
+        }
+        false
+    }
+
+    /// Whether a merge between `w` and the ancestor that grants `cap` stops it.
+    pub(crate) fn withholds(&self, w: usize, cap: &str) -> bool {
+        let mut cur = Some(w);
+        while let Some(id) = cur {
+            if self.worlds[id].withheld.contains(cap) {
+                return true;
+            }
+            cur = self.worlds[id].parent;
+        }
+        false
+    }
+
+    /// Whether `w` was made by `explain` or `sensitivity`, or derives from
+    /// such a world.
+    pub(crate) fn is_hypothetical(&self, w: usize) -> bool {
+        let mut cur = Some(w);
+        while let Some(id) = cur {
+            if self.worlds[id].origin == "hybrid" {
                 return true;
             }
             cur = self.worlds[id].parent;
@@ -1443,6 +1475,35 @@ impl Interp {
         }
     }
 
+    /// Every name that evaluating `target` could read through the definitions
+    /// of `a` or `b`, or any mixture of them.
+    fn reachable_names(&self, target: &Expr, a: usize, b: usize) -> BTreeSet<String> {
+        let mut todo = Vec::new();
+        free_idents(target, &mut todo);
+        if let ExprKind::Ident(n) = &target.kind {
+            if let Some(Value::Func(c)) = self.globals.vars.borrow().get(n).map(|v| v.plain().clone()) {
+                todo.extend(c.def.params.iter().cloned());
+            }
+        }
+        let mut seen = BTreeSet::new();
+        while let Some(n) = todo.pop() {
+            if !seen.insert(n.clone()) {
+                continue;
+            }
+            for w in [a, b] {
+                for link in self.definition_chain(w, &n) {
+                    if let Binding::Def(e) = &link {
+                        free_idents(e, &mut todo);
+                    }
+                }
+            }
+            if let Some(m) = self.metrics.get(&n) {
+                free_idents(m, &mut todo);
+            }
+        }
+        seen
+    }
+
     /// The definitions that decide `name` in world `w`, first to last: its
     /// own, and the ones before it for as long as each reads its own name.
     fn definition_chain(&self, w: usize, name: &str) -> Vec<Binding> {
@@ -1522,6 +1583,7 @@ impl Interp {
             allow.extend(self.worlds[id].allow.iter().cloned());
             cur = self.worlds[id].parent;
         }
+        allow.retain(|cap| self.allowed(w, cap));
         h.str("#assume");
         assumptions.iter().for_each(|a| h.str(a));
         h.str("#allow");
@@ -1918,6 +1980,12 @@ impl Interp {
                 w.allow.iter().cloned().collect::<Vec<_>>().join(", ")
             ));
         }
+        if !w.withheld.is_empty() {
+            s.push_str(&format!(
+                "  does not allow {} (not granted by both merged worlds)\n",
+                w.withheld.iter().cloned().collect::<Vec<_>>().join(", ")
+            ));
+        }
         if let Some(a) = &w.asof {
             s.push_str(&format!("  asof {}\n", a.repr()));
         }
@@ -1947,6 +2015,7 @@ impl Interp {
         names.extend(self.chain_names(b));
         let mut factors: Vec<String> = Vec::new();
         let mut taken: Vec<Vec<Binding>> = Vec::new();
+        let reachable = self.reachable_names(target, a, b);
         // Names only one of the worlds has. Nothing the other world defines
         // can read them, so their effect belongs to the definitions that do.
         let mut one_sided: Vec<(String, bool)> = Vec::new();
@@ -1976,6 +2045,15 @@ impl Interp {
                 continue;
             }
             let chain = self.definition_chain(b, &n);
+            // Nothing the target can read reaches this name, so it is worth 0.
+            // It is not evaluated: it may write a file, or fail.
+            if in_a && !reachable.contains(&n) {
+                if !self.same_chain(&self.definition_chain(a, &n), &chain) {
+                    factors.push(n);
+                    taken.push(chain);
+                }
+                continue;
+            }
             if in_a && self.same_chain(&self.definition_chain(a, &n), &chain) {
                 continue;
             }
@@ -2782,6 +2860,12 @@ impl Interp {
             self.worlds[id].bindings.insert(n, bnd);
         }
         self.worlds[id].assumptions.extend(assume_b);
+        // `a` must not lend its permissions to the definitions of `b`
+        for cap in crate::builtins::CAPABILITIES {
+            if self.allowed(a, cap) && !self.allowed(b, cap) {
+                self.worlds[id].withheld.insert(cap.to_string());
+            }
+        }
         Ok(Value::World(self.worlds[id].handle.clone()))
     }
 

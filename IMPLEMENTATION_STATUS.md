@@ -49,7 +49,7 @@ sessions: read it first.
 | Examples (10) | run in tests | `tests/examples.rs` |
 | Benchmarks | measured | BENCHMARKS.md |
 
-Totals at last run: 193 tests passing, 0 failing; `cargo clippy --all-targets`
+Totals at last run: 195 tests passing, 0 failing; `cargo clippy --all-targets`
 reports no warnings; `cargo fmt` clean; no `unsafe` code.
 
 Platforms: the CI workflow passed on 1ca7df0 (run 51599972496, 2026-12-25):

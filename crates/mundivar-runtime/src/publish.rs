@@ -241,6 +241,12 @@ pub(crate) fn publish(it: &mut Interp, w: usize, path: &str, span: Span) -> R<()
                 Json::Arr(wd.allow.iter().map(|c| Json::str(c.clone())).collect()),
             )]));
         }
+        if !wd.withheld.is_empty() {
+            items.push(Json::obj(vec![(
+                "withheld",
+                Json::Arr(wd.withheld.iter().map(|c| Json::str(c.clone())).collect()),
+            )]));
+        }
         if let Some(v) = &wd.asof {
             match value_json(v) {
                 Ok(j) => items.push(Json::obj(vec![("asof", j)])),
@@ -434,6 +440,15 @@ pub(crate) fn load_world(it: &mut Interp, path: &str, trust: bool, span: Span) -
                     match c {
                         Json::Str(c) if builtins::CAPABILITIES.contains(&c.as_str()) => {
                             it.worlds[id].allow.insert(c.clone());
+                        }
+                        _ => return bad("an unknown capability"),
+                    }
+                }
+            } else if let Some(Json::Arr(caps)) = item.get("withheld") {
+                for c in caps {
+                    match c {
+                        Json::Str(c) if builtins::CAPABILITIES.contains(&c.as_str()) => {
+                            it.worlds[id].withheld.insert(c.clone());
                         }
                         _ => return bad("an unknown capability"),
                     }

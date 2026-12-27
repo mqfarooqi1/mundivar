@@ -173,7 +173,8 @@ World items, one per line in the block (or `;`-separated on one line):
 `base with x = 1, do y = 2` derives an unnamed world; assigned to a variable
 it takes the variable's name. `merge(a, b)` derives a child of `a` that also
 carries what `b` changed since their common ancestor; a name changed
-differently on both sides is E0350.
+differently on both sides is E0350. The merged world has a file permission
+only if both `a` and `b` have it; a world derived from it can `allow` it again.
 
 Name resolution inside a world: local variables of the running function, then
 the world's definitions (walking up to the root), then global variables, then
@@ -385,6 +386,9 @@ to move inputs by a value named `variance`, write an expression such as
 | random | `random` | needs `seed` (E0601) | deterministic stream, `seed(n)` |
 | clock | `now` | returns `asof`; E0602 without it | real UTC time |
 
+The made-up worlds that `explain` and `sensitivity` evaluate never write a file,
+whatever they allow (E0606).
+
 Distributions are not an effect: their samples are a deterministic function
 of the program seed and source position.
 
@@ -454,7 +458,7 @@ line with a caret, and a hint where one helps.
 | E0399 | a listed builtin with no implementation: a bug in Mundivar, not in the program |
 | E0401–E0404 | contracts |
 | E0501–E0506 | attribution and sensitivity |
-| E0601–E0605 | effects (E0604: a function reaches an effect its `uses` list does not declare; E0605: the host running the program turned the effect off everywhere, as `mundivar mcp` does for file access unless started with `--allow-read` or `--allow-write`) |
+| E0601–E0606 | effects (E0604: a function reaches an effect its `uses` list does not declare; E0605: the host running the program turned the effect off everywhere, as `mundivar mcp` does for file access unless started with `--allow-read` or `--allow-write`) |
 | E0701–E0708 | builtins and data |
 | E0215–E0217 | unit definitions, `as` / `in` conversions, declared units |
 | E0217 | an argument or result does not have its declared unit |
