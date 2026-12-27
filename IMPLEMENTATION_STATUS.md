@@ -49,7 +49,7 @@ sessions: read it first.
 | Examples (10) | run in tests | `tests/examples.rs` |
 | Benchmarks | measured | BENCHMARKS.md |
 
-Totals at last run: 175 tests passing, 0 failing; `cargo clippy --all-targets`
+Totals at last run: 186 tests passing, 0 failing; `cargo clippy --all-targets`
 reports no warnings; `cargo fmt` clean; no `unsafe` code.
 
 Platforms: the CI workflow passed on 1ca7df0 (run 51599972496, 2026-12-25):
@@ -61,7 +61,9 @@ every example as expected. After the rename to Mundivar both
 workflows passed on d6a6b6d (CI run 51861013434, release run 51861016209).
 v1.0.0-rc.1 was published as a pre-release on 2026-12-27 from release run
 52037693373, after its five archives were checked while still a draft. The
-Intel macOS program has been built but never run.
+Intel macOS program has been built but never run. v1.0.0-rc.2 replaced it the
+same day (release run 52088882343, checked the same way), with fixes for wrong
+`compare` explanations and for data changed on loading.
 
 ## Build
 
