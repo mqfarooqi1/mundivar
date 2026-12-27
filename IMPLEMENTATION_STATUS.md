@@ -63,7 +63,10 @@ v1.0.0-rc.1 was published as a pre-release on 2026-12-27 from release run
 52037693373, after its five archives were checked while still a draft. The
 Intel macOS program has been built but never run. v1.0.0-rc.2 replaced it the
 same day (release run 52088882343, checked the same way), with fixes for wrong
-`compare` explanations and for data changed on loading.
+`compare` explanations and for data changed on loading. v1.0.0-rc.3 replaced
+both on 2026-12-28 (release run 52116695370, checked the same way), because
+they could print a wrong value; see CHANGELOG.md. Its Intel macOS program ran
+the acceptance example on an Intel Mac; the full tests do not run there.
 
 ## Build
 
