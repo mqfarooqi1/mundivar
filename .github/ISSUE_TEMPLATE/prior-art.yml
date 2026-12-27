@@ -1,0 +1,31 @@
+name: This already exists
+description: A tool, language or paper that does something Mundivar presents as unusual.
+labels: [prior art]
+body:
+  - type: markdown
+    attributes:
+      value: >
+        These reports are welcome. The claims are in
+        [NOVELTY_ASSESSMENT.md](https://github.com/mqfarooqi1/mundivar/blob/master/NOVELTY_ASSESSMENT.md),
+        and [the review guide](https://github.com/mqfarooqi1/mundivar/blob/master/docs/OUTSIDE_REVIEW.md)
+        has a small model to try elsewhere.
+  - type: input
+    id: what
+    attributes:
+      label: The tool, language or paper
+      description: With its version, if you used it.
+    validations:
+      required: true
+  - type: textarea
+    id: claim
+    attributes:
+      label: Which claim it affects, and how
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Where to see it
+      description: A link, a page number, a screenshot, or the steps you took.
+    validations:
+      required: true

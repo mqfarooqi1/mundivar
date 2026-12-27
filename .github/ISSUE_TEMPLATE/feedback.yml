@@ -1,0 +1,17 @@
+name: Hard to use or understand
+description: Something in the language, the guide or a message that confused you.
+labels: [question]
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: What you were trying to do
+    validations:
+      required: true
+  - type: textarea
+    id: stuck
+    attributes:
+      label: Where it got confusing
+      description: What you tried and what you thought it would do.
+    validations:
+      required: true

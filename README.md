@@ -188,6 +188,17 @@ and parses every other one, checks every link between pages, and checks that
 `site/generated.js` (the search index and the playground's examples) is
 current.
 
+## Feedback wanted
+
+This is a release candidate, and 1.0 will fix the language for a long time, so
+now is the time to object. The most useful things to
+[report](https://github.com/mqfarooqi1/mundivar/issues/new/choose):
+
+- a program that gives a wrong result, or a message that misled you;
+- something that was hard to write or to understand;
+- a tool that already does what Mundivar presents as unusual.
+  [The review guide](docs/OUTSIDE_REVIEW.md) has a small model to try in one.
+
 ## Documents
 
 [VISION](VISION.md) · [LANGUAGE_SPECIFICATION](LANGUAGE_SPECIFICATION.md) ·

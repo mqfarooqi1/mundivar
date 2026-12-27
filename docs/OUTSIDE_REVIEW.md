@@ -84,6 +84,10 @@ Checked on the vendors' pages on 2026-12-25; terms can change.
 
 ## Reporting back
 
+Open an issue with
+[This already exists](https://github.com/mqfarooqi1/mundivar/issues/new?template=prior-art.yml),
+or send your answers to whoever asked you.
+
 For each question: the tool and its version, yes or no, and a screenshot or
 the steps. "Could not find out" is a useful answer. Findings go into
 RESEARCH_AND_PRIOR_ART.md with the reviewer's name only if they agree.

@@ -1,0 +1,30 @@
+name: Something is wrong
+description: A wrong result, a crash, a misleading message, or a mistake in the guide.
+labels: [bug]
+body:
+  - type: textarea
+    id: program
+    attributes:
+      label: The program
+      description: The smallest program that shows it. A playground link (Copy link) works too.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened
+      description: The output or the message, copied as text.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version and system
+      description: What `mundivar --version` prints and your system, or "playground".

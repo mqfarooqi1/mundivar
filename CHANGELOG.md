@@ -52,6 +52,8 @@
   arithmetic on a list, record or string beside a value it knows nothing
   about (`p * [1, 1]`), a right side of `and` or `or` that is not true or
   false, and `sum` or `mean` of values that are not numbers.
+- Issue forms for wrong results, confusing parts and prior art, and
+  descriptions for search engines and link previews on every page.
 - The repository is public, with the website at
   <https://mqfarooqi1.github.io/mundivar/>. CI runs on every push and pull
   request, and the workflows pin third-party actions to exact commits.
