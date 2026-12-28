@@ -2,7 +2,7 @@
 
 This page says what a program, a script or a tool written against Mundivar 1.0
 can rely on for every later 1.x release. It takes effect with 1.0.0. The
-current version, 1.0.0-rc.4, is the candidate: the language is frozen, but
+current version, 1.0.0-rc.5, is the candidate: the language is frozen, but
 a problem found before 1.0.0 may still change it, and any such change will
 be listed in CHANGELOG.md.
 

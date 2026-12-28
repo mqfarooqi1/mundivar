@@ -1,6 +1,6 @@
 # Mundivar
 
-> Mundivar is a programming language at 1.0.0-rc.4, a release candidate with a frozen specification (a Rust interpreter with no dependencies) for what-if questions. A program states a baseline as a named *world*, derives alternative worlds that hold only what differs, and asks a question in one line. Answers name the inputs that changed them. Units and uncertainty are part of arithmetic, and runs leave a replayable evidence log.
+> Mundivar is a programming language at 1.0.0-rc.5, a release candidate with a frozen specification (a Rust interpreter with no dependencies) for what-if questions. A program states a baseline as a named *world*, derives alternative worlds that hold only what differs, and asks a question in one line. Answers name the inputs that changed them. Units and uncertainty are part of arithmetic, and runs leave a replayable evidence log.
 
 Not production software. Programs for Windows, macOS and Linux: https://github.com/mqfarooqi1/mundivar/releases. Or build from source: `cargo build --release`; the binary is `mundivar`.
 

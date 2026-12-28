@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.0.0-rc.5 — 2026-12-28
+
+Replace the earlier candidates with it.
 
 - **Trying out values no longer writes files.** `sensitivity` and `explain`
   evaluate their target with made-up inputs; a target that called `write_file`
