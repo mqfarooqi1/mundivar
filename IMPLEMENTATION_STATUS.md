@@ -68,7 +68,9 @@ both on 2026-12-28 (release run 52116695370, checked the same way), because
 they could print a wrong value; see CHANGELOG.md. Its Intel macOS program ran
 the acceptance example on an Intel Mac; the full tests do not run there.
 v1.0.0-rc.4 replaced it the same day (release run 52130199880, checked the same
-way), because `sensitivity` left out inputs set at the top level.
+way), because `sensitivity` left out inputs set at the top level. v1.0.0-rc.5
+replaced that one on 2026-12-28 (release run 52197172058, checked the same way),
+because of faults in file permissions; see CHANGELOG.md.
 
 Two scripts compare the program with separate Python models of the rules, on
 random programs: `scripts/model_worlds.py` and `scripts/model_values.py`. On
