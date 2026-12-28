@@ -10,6 +10,8 @@
   gave the definitions of `b` the file access of `a`. Put `allow` in both
   worlds, or in the one they share, if a merged world needs it. A published
   merged world keeps the limit; earlier versions refuse to load such a file.
+- A misspelled name in a world or function suggests the names defined there:
+  `prise` now gives `price`, not `print`.
 - `explain` no longer evaluates changed definitions that its target cannot
   reach, so one that writes a file or fails does not affect the answer.
 

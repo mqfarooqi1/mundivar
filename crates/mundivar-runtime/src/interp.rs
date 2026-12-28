@@ -757,6 +757,15 @@ impl Interp {
             );
         }
         let mut known: Vec<String> = self.globals.vars.borrow().keys().cloned().collect();
+        // the names this place can see: local ones and the world's definitions
+        let mut cur = Some(env.clone());
+        while let Some(s) = cur {
+            known.extend(s.vars.borrow().keys().cloned());
+            if let Some(frame) = &s.world {
+                known.extend(self.chain_names(frame.world));
+            }
+            cur = s.parent.clone();
+        }
         known.extend(builtins::BUILTINS.iter().map(|s| s.to_string()));
         let d = Diagnostic::error("E0301", format!("unknown name `{name}`"), Some(span));
         let foreign = match name {

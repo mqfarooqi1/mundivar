@@ -1468,3 +1468,12 @@ fn a_merged_world_has_only_the_permissions_both_sides_have() {
     ));
     std::fs::remove_file(&file).unwrap();
 }
+
+#[test]
+fn a_misspelled_name_suggests_the_names_in_reach() {
+    let hint = |src: &str| run(src).error.unwrap().hint.unwrap_or_default();
+    let h = hint("world shop:\n    price = 4\nworld sale from shop:\n    income = prise * 3\nshow sale.income\n");
+    assert!(h.contains("`price`"), "{h}");
+    let h = hint("fn f(total) = totl + 1\nshow f(2)\n");
+    assert!(h.contains("`total`"), "{h}");
+}
