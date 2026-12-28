@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Clearer error messages: "an int" instead of "a int", "takes 1 argument"
+  instead of "1 arguments".
+
 ## 1.0.0-rc.5 — 2026-12-28
 
 Replace the earlier candidates with it.

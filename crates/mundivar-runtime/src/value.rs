@@ -92,6 +92,15 @@ impl Value {
         }
     }
 
+    /// The type with its article, for messages: "an int", "a list".
+    pub fn a_type(&self) -> String {
+        match self.type_name() {
+            "none" => "none".to_string(),
+            "int" => "an int".to_string(),
+            name => format!("a {name}"),
+        }
+    }
+
     pub fn as_f64(&self) -> Option<f64> {
         match self.plain() {
             Value::Int(i) => Some(*i as f64),

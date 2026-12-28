@@ -358,7 +358,7 @@ impl Interp {
                     Value::List(xs) => xs.to_vec(),
                     Value::Record(fs) => fs.keys().map(|k| Value::str(k)).collect(),
                     Value::Str(s) => s.chars().map(|c| Value::str(&c.to_string())).collect(),
-                    other => return fail("E0204", format!("cannot loop over a {}", other.type_name()), iter.span),
+                    other => return fail("E0204", format!("cannot loop over {}", other.a_type()), iter.span),
                 };
                 for item in items {
                     self.step(s.span)?;
@@ -468,7 +468,7 @@ impl Interp {
             ),
             other => fail_hint(
                 "E0203",
-                format!("a condition must be true or false, but this is a {}", other.type_name()),
+                format!("a condition must be true or false, but this is {}", other.a_type()),
                 "compare explicitly, e.g. `x != 0` or `len(xs) > 0`",
                 e.span,
             ),
@@ -522,7 +522,7 @@ impl Interp {
                     (UnOp::Not, other) => {
                         return fail(
                             "E0203",
-                            format!("`not` needs true or false, found a {}", other.type_name()),
+                            format!("`not` needs true or false, found {}", other.a_type()),
                             e.span,
                         )
                     }
@@ -633,13 +633,8 @@ impl Interp {
                     );
                 }
                 let num = |v: &Value, sp: Span| -> R<f64> {
-                    v.as_f64().ok_or_else(|| {
-                        err(
-                            "E0207",
-                            format!("`+-` needs plain numbers, found a {}", v.type_name()),
-                            sp,
-                        )
-                    })
+                    v.as_f64()
+                        .ok_or_else(|| err("E0207", format!("`+-` needs plain numbers, found {}", v.a_type()), sp))
                 };
                 let (mean, spread) = (num(&mv, m.span)?, num(&sv, sd.span)?);
                 let seed = numeric::seed_for(self.base_seed, e.span, "+-");
@@ -801,7 +796,7 @@ impl Interp {
                 self.call_closure(&c, args, span)
             }
             Value::Builtin(n) => builtins::call(self, n, args, span),
-            other => fail("E0320", format!("a {} is not a function", other.type_name()), span),
+            other => fail("E0320", format!("{} is not a function", other.a_type()), span),
         }
     }
 
@@ -964,18 +959,14 @@ impl Interp {
                 }
                 Ok(Value::list(out))
             }
-            other => fail("E0323", format!("a {} has no fields", other.type_name()), span),
+            other => fail("E0323", format!("{} has no fields", other.a_type()), span),
         }
     }
 
     fn expect_world(&self, v: &Value, span: Span) -> R<usize> {
         match v.plain() {
             Value::World(h) => Ok(h.id),
-            other => fail(
-                "E0317",
-                format!("expected a world, found a {}", other.type_name()),
-                span,
-            ),
+            other => fail("E0317", format!("expected a world, found {}", other.a_type()), span),
         }
     }
 
@@ -1107,7 +1098,7 @@ impl Interp {
                         other => {
                             return fail(
                                 "E0205",
-                                format!("`seed` needs an int, found a {}", other.type_name()),
+                                format!("`seed` needs an int, found {}", other.a_type()),
                                 e.span,
                             )
                         }
@@ -1222,7 +1213,7 @@ impl Interp {
                     self.assumptions_checked.remove(&w);
                     return fail(
                         "E0402",
-                        format!("an assumption must be true or false, found a {}", other.type_name()),
+                        format!("an assumption must be true or false, found {}", other.a_type()),
                         expr.span,
                     );
                 }
@@ -2163,8 +2154,8 @@ impl Interp {
                 err(
                     "E0501",
                     format!(
-                        "change attribution needs a number, but `{label}` in `{wname}` is a {}",
-                        v.type_name()
+                        "change attribution needs a number, but `{label}` in `{wname}` is {}",
+                        v.a_type()
                     ),
                     sp,
                 )
@@ -2421,8 +2412,8 @@ impl Interp {
             err(
                 "E0501",
                 format!(
-                    "sensitivity needs a number, but `{label}` in `{wname}` is a {}",
-                    v0.type_name()
+                    "sensitivity needs a number, but `{label}` in `{wname}` is {}",
+                    v0.a_type()
                 ),
                 span,
             )
@@ -2547,8 +2538,8 @@ impl Interp {
                 return fail_hint(
                     "E0506",
                     format!(
-                        "`by variance` needs an uncertain result, but `{label}` in `{wname}` is a {}",
-                        other.type_name()
+                        "`by variance` needs an uncertain result, but `{label}` in `{wname}` is {}",
+                        other.a_type()
                     ),
                     "make an input uncertain, e.g. `demand = 20_000 +- 3_000`, or move inputs with `by 10%`",
                     span,
@@ -2675,7 +2666,7 @@ impl Interp {
             other => {
                 return fail(
                     "E0360",
-                    format!("`from` needs a list of records, found a {}", other.type_name()),
+                    format!("`from` needs a list of records, found {}", other.a_type()),
                     q.source.span,
                 )
             }
@@ -2885,7 +2876,7 @@ impl Interp {
             other => {
                 return fail(
                     "E0402",
-                    format!("`{kind}` needs a true/false condition, found a {}", other.type_name()),
+                    format!("`{kind}` needs a true/false condition, found {}", other.a_type()),
                     e.span,
                 )
             }
@@ -3144,7 +3135,7 @@ pub(crate) fn binop(op: BinOp, a: &Value, b: &Value, span: Span) -> R<Value> {
     let type_err = |verb: &str| {
         err(
             "E0205",
-            format!("cannot {verb} a {} and a {}", pa.type_name(), pb.type_name()),
+            format!("cannot {verb} {} and {}", pa.a_type(), pb.a_type()),
             span,
         )
     };
@@ -3224,7 +3215,7 @@ pub(crate) fn binop(op: BinOp, a: &Value, b: &Value, span: Span) -> R<Value> {
                 _ => {
                     return fail(
                         "E0206",
-                        format!("cannot compare a {} with a {}", pa.type_name(), pb.type_name()),
+                        format!("cannot compare {} with {}", pa.a_type(), pb.a_type()),
                         span,
                     )
                 }
@@ -3262,7 +3253,7 @@ fn index(v: &Value, i: &Value, span: Span) -> R<Value> {
         },
         (a, b) => fail(
             "E0324",
-            format!("cannot index a {} with a {}", a.type_name(), b.type_name()),
+            format!("cannot index {} with {}", a.a_type(), b.a_type()),
             span,
         ),
     }
@@ -3306,7 +3297,7 @@ fn fits(v: &Value, want: &Unit) -> bool {
 fn unit_mismatch<T>(v: &Value, what: &str, declared: &Unit, shown: &str, span: Span) -> R<T> {
     let (mag, have) = numeric::split(v);
     let found = if !is_number(&mag) {
-        format!("a {}", v.type_name())
+        v.a_type()
     } else if have.is_empty() {
         "a plain number".to_string()
     } else {

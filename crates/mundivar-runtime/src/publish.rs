@@ -84,7 +84,7 @@ fn value_json(v: &Value) -> Result<Json, String> {
             ("samples", Json::Arr(d.xs.iter().map(|x| float_json(*x)).collect())),
             ("boolean", Json::Bool(d.boolean)),
         ]),
-        other => return Err(format!("a {} cannot be written to a file", other.type_name())),
+        other => return Err(format!("{} cannot be written to a file", other.a_type())),
     })
 }
 

@@ -212,7 +212,7 @@ fn side<'a>(v: &'a Value, op: BinOp, span: Span) -> R<Side<'a>> {
         Value::Bool(b) => Ok(Side::S(if *b { 1.0 } else { 0.0 })),
         other => fail(
             "E0205",
-            format!("cannot {} a distribution and a {}", op_verb(op), other.type_name()),
+            format!("cannot {} a distribution and {}", op_verb(op), other.a_type()),
             span,
         ),
     }
@@ -300,7 +300,7 @@ pub fn neg(v: &Value, span: Span) -> R<Value> {
             .map(Value::Int)
             .ok_or_else(|| err("E0201", "integer overflow", span)),
         Value::Float(f) => Ok(Value::Float(-f)),
-        other => fail("E0205", format!("cannot negate a {}", other.type_name()), span),
+        other => fail("E0205", format!("cannot negate {}", other.a_type()), span),
     }
 }
 

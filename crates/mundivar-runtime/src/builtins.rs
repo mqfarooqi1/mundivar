@@ -202,7 +202,12 @@ fn arity(name: &str, args: &[Value], min: usize, max: usize, span: Span) -> R<()
         };
         return fail(
             "E0321",
-            format!("`{name}` takes {want} arguments but {} were given", args.len()),
+            format!(
+                "`{name}` takes {want} argument{} but {} {} given",
+                if min == 1 && max == 1 { "" } else { "s" },
+                args.len(),
+                if args.len() == 1 { "was" } else { "were" }
+            ),
             span,
         );
     }
@@ -215,7 +220,7 @@ fn list_arg<'a>(name: &str, v: &'a Value, span: Span) -> R<&'a Rc<Vec<Value>>> {
         other => {
             let d = err(
                 "E0207",
-                format!("`{name}` needs a list, found a {}", other.type_name()),
+                format!("`{name}` needs a list, found {}", other.a_type()),
                 span,
             );
             Err(if matches!(name, "sum" | "mean") {
@@ -232,20 +237,15 @@ fn str_arg<'a>(name: &str, v: &'a Value, span: Span) -> R<&'a str> {
         Value::Str(s) => Ok(s),
         other => fail(
             "E0207",
-            format!("`{name}` needs a string, found a {}", other.type_name()),
+            format!("`{name}` needs a string, found {}", other.a_type()),
             span,
         ),
     }
 }
 
 fn num_arg(name: &str, v: &Value, span: Span) -> R<f64> {
-    v.as_f64().ok_or_else(|| {
-        err(
-            "E0207",
-            format!("`{name}` needs a number, found a {}", v.type_name()),
-            span,
-        )
-    })
+    v.as_f64()
+        .ok_or_else(|| err("E0207", format!("`{name}` needs a number, found {}", v.a_type()), span))
 }
 
 const COLUMN_HINT: &str = "to use one field of a list of records, write e.g. `sum(map(rows, r => r.qty))`";
@@ -291,7 +291,7 @@ fn sum_values(xs: &[Value], span: Span) -> R<Value> {
             other => {
                 return fail_hint(
                     "E0207",
-                    format!("`sum` needs numbers, found a {}", other.type_name()),
+                    format!("`sum` needs numbers, found {}", other.a_type()),
                     COLUMN_HINT,
                     span,
                 )
@@ -312,7 +312,7 @@ fn uncertain_samples(name: &str, v: &Value, span: Span) -> R<Vec<f64>> {
         Value::Dist(d) if !d.boolean => Ok(d.xs.clone()),
         other => fail_hint(
             "E0207",
-            format!("`{name}` needs uncertain numbers, found a {}", other.type_name()),
+            format!("`{name}` needs uncertain numbers, found {}", other.a_type()),
             "make one with `normal`, `uniform`, `triangular` or `lognormal`",
             span,
         ),
@@ -341,11 +341,7 @@ pub(crate) fn order(a: &Value, b: &Value, span: Span) -> R<std::cmp::Ordering> {
             .unwrap()
             .partial_cmp(&b.as_f64().unwrap())
             .ok_or_else(|| err("E0206", "cannot order NaN", span)),
-        _ => fail(
-            "E0206",
-            format!("cannot order a {} and a {}", a.type_name(), b.type_name()),
-            span,
-        ),
+        _ => fail("E0206", format!("cannot order {} and {}", a.a_type(), b.a_type()), span),
     }
 }
 
@@ -539,7 +535,7 @@ pub fn call(it: &mut Interp, name: &'static str, args: Vec<Value>, span: Span) -
                 other => {
                     return fail(
                         "E0207",
-                        format!("`len` needs a list, string or record, found a {}", other.type_name()),
+                        format!("`len` needs a list, string or record, found {}", other.a_type()),
                         span,
                     )
                 }
@@ -556,7 +552,7 @@ pub fn call(it: &mut Interp, name: &'static str, args: Vec<Value>, span: Span) -
             if !matches!(number.plain(), Value::Int(_) | Value::Float(_) | Value::Dist(_)) {
                 return fail(
                     "E0207",
-                    format!("`sum` starts from a number, found a {}", start.type_name()),
+                    format!("`sum` starts from a number, found {}", start.a_type()),
                     span,
                 );
             }
@@ -649,11 +645,7 @@ pub fn call(it: &mut Interp, name: &'static str, args: Vec<Value>, span: Span) -
                 .iter()
                 .map(|a| match a.plain() {
                     Value::Int(i) => Ok(*i),
-                    other => fail(
-                        "E0207",
-                        format!("`range` needs ints, found a {}", other.type_name()),
-                        span,
-                    ),
+                    other => fail("E0207", format!("`range` needs ints, found {}", other.a_type()), span),
                 })
                 .collect::<R<_>>()?;
             let (lo, hi) = if ints.len() == 1 {
@@ -687,8 +679,8 @@ pub fn call(it: &mut Interp, name: &'static str, args: Vec<Value>, span: Span) -
                             return fail(
                                 "E0203",
                                 format!(
-                                    "`filter` needs a function returning true or false, got a {}",
-                                    other.type_name()
+                                    "`filter` needs a function returning true or false, got {}",
+                                    other.a_type()
                                 ),
                                 span,
                             )
@@ -739,7 +731,7 @@ pub fn call(it: &mut Interp, name: &'static str, args: Vec<Value>, span: Span) -
                 })),
                 other => fail(
                     "E0207",
-                    format!("`{name}` needs a record, found a {}", other.type_name()),
+                    format!("`{name}` needs a record, found {}", other.a_type()),
                     span,
                 ),
             }
@@ -759,11 +751,7 @@ pub fn call(it: &mut Interp, name: &'static str, args: Vec<Value>, span: Span) -
                     .parse::<i64>()
                     .map(Value::Int)
                     .map_err(|_| err("E0705", format!("cannot convert {:?} to an int", &**s), span)),
-                other => fail(
-                    "E0705",
-                    format!("cannot convert a {} to an int", other.type_name()),
-                    span,
-                ),
+                other => fail("E0705", format!("cannot convert {} to an int", other.a_type()), span),
             }
         }
         "float" => {
@@ -803,10 +791,7 @@ pub fn call(it: &mut Interp, name: &'static str, args: Vec<Value>, span: Span) -
                 other => {
                     return fail(
                         "E0207",
-                        format!(
-                            "`contains` needs a list, string or record, found a {}",
-                            other.type_name()
-                        ),
+                        format!("`contains` needs a list, string or record, found {}", other.a_type()),
                         span,
                     )
                 }
@@ -916,22 +901,14 @@ pub fn call(it: &mut Interp, name: &'static str, args: Vec<Value>, span: Span) -
                     it.set_seed(*s);
                     Ok(Value::None)
                 }
-                other => fail(
-                    "E0207",
-                    format!("`seed` needs an int, found a {}", other.type_name()),
-                    span,
-                ),
+                other => fail("E0207", format!("`seed` needs an int, found {}", other.a_type()), span),
             }
         }
         "semantic_id" => {
             arity(name, &args, 1, 1, span)?;
             match args[0].plain() {
                 Value::World(h) => Ok(Value::str(&format!("{:016x}", it.semantic_id(h.id)))),
-                other => fail(
-                    "E0317",
-                    format!("expected a world, found a {}", other.type_name()),
-                    span,
-                ),
+                other => fail("E0317", format!("expected a world, found {}", other.a_type()), span),
             }
         }
         "worlds" => {
@@ -1002,7 +979,7 @@ pub fn call(it: &mut Interp, name: &'static str, args: Vec<Value>, span: Span) -
                 Value::Bool(b) => Ok(Value::Float(if *b { 1.0 } else { 0.0 })),
                 other => fail_hint(
                     "E0207",
-                    format!("`prob` needs an uncertain condition, found a {}", other.type_name()),
+                    format!("`prob` needs an uncertain condition, found {}", other.a_type()),
                     "pass a comparison, e.g. `prob(profit > 0)`",
                     span,
                 ),
@@ -1044,7 +1021,7 @@ pub fn call(it: &mut Interp, name: &'static str, args: Vec<Value>, span: Span) -
                 )),
                 other => fail(
                     "E0207",
-                    format!("`samples` needs a distribution, found a {}", other.type_name()),
+                    format!("`samples` needs a distribution, found {}", other.a_type()),
                     span,
                 ),
             }
@@ -1069,8 +1046,8 @@ pub fn call(it: &mut Interp, name: &'static str, args: Vec<Value>, span: Span) -
                     return fail(
                         "E0205",
                         format!(
-                            "`load_world`'s second argument is `true` or `false`, found a {}",
-                            other.type_name()
+                            "`load_world`'s second argument is `true` or `false`, found {}",
+                            other.a_type()
                         ),
                         span,
                     )

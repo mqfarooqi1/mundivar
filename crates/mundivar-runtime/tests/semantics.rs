@@ -1477,3 +1477,11 @@ fn a_misspelled_name_suggests_the_names_in_reach() {
     let h = hint("fn f(total) = totl + 1\nshow f(2)\n");
     assert!(h.contains("`total`"), "{h}");
 }
+
+#[test]
+fn error_messages_read_as_sentences() {
+    let msg = |src: &str| run(src).error.unwrap().message;
+    assert_eq!(msg("n = 4\nshow n(3)\n"), "an int is not a function");
+    assert_eq!(msg("show abs(1, 2)\n"), "`abs` takes 1 argument but 2 were given");
+    assert_eq!(msg("show [1] < 2\n"), "cannot compare a list with an int");
+}
